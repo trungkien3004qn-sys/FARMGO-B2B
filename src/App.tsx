@@ -2,7 +2,6 @@ import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { SupplierDashboard } from './pages/supplier/SupplierDashboard';
 import { CustomerMarketplace } from './pages/customer/CustomerMarketplace';
 import { AdminPortalApp, TransportPortalApp } from './pages/auth/PortalApps';
-import { HtxPortal } from './pages/HtxPortal';
 import { FarmBioPage } from './pages/FarmBioPage';
 import { UnifiedAuthPage } from './pages/auth/UnifiedAuthPage';
 import { RealUserHeader } from './components/shared/RealUserHeader';
@@ -23,18 +22,7 @@ export default function App() {
     );
   }
 
-  // 2. Cổng riêng của HTX hoặc Farm Bio
-  if (location.pathname === '/htx' || location.pathname.startsWith('/htx/')) {
-    return (
-      <div className="app-container">
-        <RealUserHeader />
-        <main className="app-main">
-          <Routes><Route path="/htx/*" element={<HtxPortal />} /></Routes>
-        </main>
-      </div>
-    );
-  }
-
+  // 2. Trang Farm Bio
   if (location.pathname.startsWith('/farm')) {
     return (
       <div className="app-container">
@@ -69,7 +57,6 @@ export default function App() {
   const getRoleHomePage = () => {
     if (!currentUser) return '/login';
     if (currentUser.role === 'SUPPLIER') return '/supplier/products';
-    if (currentUser.role === 'FERTILIZER') return '/htx';
     if (currentUser.role === 'DRIVER') return '/transport/dashboard';
     if (currentUser.role === 'ADMIN') return '/admin';
     return '/customer';

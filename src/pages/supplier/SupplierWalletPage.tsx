@@ -1,6 +1,5 @@
 import { AccessibleDialog } from '../../components/shared/AccessibleDialog';
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { getSupplierWallet, withdrawSupplierWallet, type SupplierWallet } from '../../services/walletService';
 import { useDemoData } from '../../components/shared/useDemoData';
 import * as api from '../../services/demoService';
@@ -50,9 +49,6 @@ export function SupplierWalletPage() {
           <p>Quản lý dòng tiền bán hàng B2B, số dư ký quỹ Escrow chờ giải ngân và rút tiền ngân hàng.</p>
         </div>
         <div className="heading-actions">
-          <Link to="/supplier/htx-products" className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <LucideIcon name="sprout" size={15} /> Mua phân bón HTX
-          </Link>
           <button className="btn-primary" onClick={() => setWithdrawOpen(true)}>
             ↓ Rút tiền về ngân hàng
           </button>
@@ -73,7 +69,7 @@ export function SupplierWalletPage() {
             <span className="tooltip-badge" title="Tiền đơn hàng đã giao thành công và hoàn tất cửa sổ SLA 2h, đã trừ 3% phí sàn.">ℹ</span>
           </div>
           <div className="stat-value text-green">{money(wallet.availableBalanceVnd)}</div>
-          <div className="stat-desc">Sẵn sàng rút về tài khoản hoặc mua phân bón HTX</div>
+          <div className="stat-desc">Sẵn sàng rút về tài khoản ngân hàng</div>
         </div>
 
         <div className="seller-stat-card">
@@ -93,22 +89,6 @@ export function SupplierWalletPage() {
           </div>
           <div className="stat-value text-slate">{money(wallet.totalWithdrawnVnd)}</div>
           <div className="stat-desc">Đã chuyển khoản thành công qua cổng NAPAS 24/7</div>
-        </div>
-      </div>
-
-      {/* Banner Khép kín vòng tuần hoàn sinh học */}
-      <div className="circular-economy-banner">
-        <div className="banner-icon">
-          <LucideIcon name="recycle" size={32} />
-        </div>
-        <div className="banner-content">
-          <h3>Kinh tế tuần hoàn: Tái sử dụng doanh thu để nuôi dưỡng đất</h3>
-          <p>
-            Nhà vườn có thể dùng <strong>Số dư khả dụng ({money(wallet.availableBalanceVnd)})</strong> để mua phân hữu cơ vi sinh &amp; chế phẩm từ HTX Green. Không mất phí rút tiền, ưu đãi giá gốc và xe tải HTX chở giao tận vườn khi đến thu gom nông sản đợt kế tiếp!
-          </p>
-          <Link to="/supplier/htx-products" className="btn-circular-action">
-            Khám phá Sàn Phân Bón Vi Sinh →
-          </Link>
         </div>
       </div>
 

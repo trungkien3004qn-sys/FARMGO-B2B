@@ -17,7 +17,6 @@ export function SellerLayout({ children }: { children: ReactNode }) {
     ['/supplier', 'clock', 'Tổng quan & tài chính'],
     ['/supplier/wallet', 'creditCard', 'Ví FarmGoPay'],
     ['/supplier/products', 'package', 'Sản phẩm & báo giá'],
-    ['/supplier/htx-products', 'recycle', 'Sàn Phân Bón Vi Sinh'],
     ['/supplier/preorders', 'sprout', 'Đăng bán trước thu hoạch'],
     ['/supplier/orders', 'clipboardList', 'Xử lý đơn hàng'],
     ['/supplier/quality', 'shieldCheck', 'Chất lượng & QC'],

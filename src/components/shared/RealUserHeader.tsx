@@ -67,8 +67,6 @@ export function RealUserHeader() {
         to={
           user?.role === 'SUPPLIER'
             ? '/supplier'
-            : user?.role === 'FERTILIZER'
-            ? '/htx'
             : user?.role === 'DRIVER'
             ? '/transport/dashboard'
             : user?.role === 'ADMIN'

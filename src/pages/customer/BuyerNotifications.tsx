@@ -2,9 +2,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getCustomerOrders } from '../../services/demoService';
 import { getPreorderMarket } from '../../services/preorderService';
-import { getGreenAccount, greenRate } from '../../services/greenService';
 import { useDemoData } from '../../components/shared/useDemoData';
-import { money } from '../../components/shared/useCatalog';
 import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 
 const orderLabels = { PLACED: 'Đã đặt đơn', AGGREGATED: 'Đã gom đơn', SUPPLIER_CONFIRMED: 'Nhà vườn đã xác nhận',
@@ -16,7 +14,7 @@ type Receipt = { viewedAt: number; read: boolean };
 type Receipts = Record<string, Receipt>;
 
 async function loadNotices(customerId: string): Promise<Notice[]> {
-  const [orders, market, green] = await Promise.all([getCustomerOrders(customerId), getPreorderMarket('buyer'), getGreenAccount()]);
+  const [orders, market] = await Promise.all([getCustomerOrders(customerId), getPreorderMarket('buyer')]);
   return [
     ...orders.map(order => ({ id: `order:${order.id}:${order.status}`, title: orderLabels[order.status],
       description: order.id, href: `/customer/orders/${encodeURIComponent(order.id)}`,
@@ -24,13 +22,6 @@ async function loadNotices(customerId: string): Promise<Notice[]> {
     ...market.orders.filter(order => order.customerId === customerId).map(order => ({
       id: `preorder:${order.id}:${order.status}`, title: preorderLabels[order.status],
       description: `Đơn đặt trước ${order.id}`, href: `/customer/preorders?order=${encodeURIComponent(order.id)}`, date: order.depositedAt,
-    })),
-    ...green.pickups.filter(row => row.customerId === customerId && row.actualKg !== undefined && row.status === 'COMPLETE').map(row => ({
-      id: `green:${row.id}`, title: 'Đã cộng Điểm Xanh', description: `+${((row.actualKg ?? 0) * greenRate).toLocaleString('vi-VN')} điểm · ${row.id}`,
-      href: '/customer/green', date: row.completedAt,
-    })),
-    ...green.vouchers.filter(row => row.customerId === customerId).map(row => ({
-      id: `voucher:${row.id}`, title: 'Đã đổi voucher vận chuyển', description: `${row.id} · ${money(row.valueVnd)}`, href: '/customer/green',
     })),
   ];
 }

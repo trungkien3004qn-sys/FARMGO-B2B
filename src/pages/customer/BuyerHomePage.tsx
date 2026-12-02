@@ -13,7 +13,6 @@ import { productConditions } from '../../mocks/customerMerchandising';
 import { StoreIcon } from './StoreIcon';
 
 const banners = [
-  { image: 'farmgo-circular.jpg', label: 'Nông nghiệp tuần hoàn: Phụ phẩm bã hữu cơ cho nhà máy chế biến', href: '/customer/green' },
   { image: 'farmgo-market.jpg', label: 'Bảng giá sỉ vụ mùa: Giao dịch trực tiếp với 120+ nhà vườn', href: '/customer/catalog' },
   { image: 'farmgo-delivery.jpg', label: 'Giao hàng tận nơi 24h: Nông sản tươi giữ trọn độ ngon cho bếp', href: '/customer/catalog' },
   { image: 'farmgo-connection.jpg', label: 'Bảo chứng ký quỹ: Thanh toán minh bạch qua ví FarmGoPay', href: '/customer/catalog' },
@@ -156,7 +155,6 @@ export function BuyerHomePage() {
           <p>Nền tảng kết nối nguồn cung nông sản với nhà hàng và quán F&amp;B.</p>
           <Link to="/customer/catalog">Khám phá nguồn hàng</Link>
           <Link to="/supplier">Dành cho nhà cung cấp</Link>
-          <Link to="/htx">Cổng HTX Phân Bón</Link>
         </section>
 
         <section className="store-footer-column">

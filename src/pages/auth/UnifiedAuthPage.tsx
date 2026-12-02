@@ -8,7 +8,7 @@ import { signInDemoPortal } from '../../services/portalSessionService';
 
 import { AppIcon, type AppIconName } from '../../components/shared/AppIcon';
 
-type RoleCategory = 'BUYER' | 'SUPPLIER' | 'FERTILIZER' | 'DRIVER' | 'ADMIN';
+type RoleCategory = 'BUYER' | 'SUPPLIER' | 'DRIVER' | 'ADMIN';
 
 export function UnifiedAuthPage() {
   const navigate = useNavigate();
@@ -60,8 +60,6 @@ export function UnifiedAuthPage() {
     } else if (user.role === 'BUYER') {
       await setDemoSession({ role: 'CUSTOMER', activeCustomerId: user.id });
       navigate('/customer', { replace: true });
-    } else if (user.role === 'FERTILIZER') {
-      navigate('/htx', { replace: true });
     } else if (user.role === 'DRIVER') {
       try { signInDemoPortal('transport', user.email, '123456'); } catch { /* ignore */ }
       navigate('/transport/dashboard', { replace: true });
@@ -152,19 +150,15 @@ export function UnifiedAuthPage() {
   const roleInfo: Record<RoleCategory, { title: string; desc: string }> = {
     BUYER: {
       title: 'Khách hàng doanh nghiệp F&B',
-      desc: 'Khám phá nguồn nông sản tươi, so sánh giá công khai, đặt mua nguyên liệu và đăng ký thu gom bã hữu cơ tuần hoàn.',
+      desc: 'Khám phá nguồn nông sản tươi, so sánh giá công khai và đặt mua nguyên liệu trực tiếp từ nhà vườn.',
     },
     SUPPLIER: {
       title: 'Nhà vườn & Hợp tác xã nông sản',
-      desc: 'Quản lý nông sản, cập nhật giá sỉ công khai, tiếp nhận đơn đặt hàng từ các quán F&B và dùng ví mua phân bón hữu cơ.',
-    },
-    FERTILIZER: {
-      title: 'Nhà sản xuất phân bón & Chế phẩm sinh học',
-      desc: 'Đơn vị thu mua bã hữu cơ từ các quán F&B, quản lý xưởng ủ men vi sinh và bán phân bón hữu cơ/trùn quế cho các nhà vườn.',
+      desc: 'Quản lý nông sản, cập nhật giá sỉ công khai và tiếp nhận đơn đặt hàng từ các quán F&B.',
     },
     DRIVER: {
-      title: 'Đơn vị vận chuyển (Logistics 2 chiều)',
-      desc: 'Chiều đi giao nông sản đến quán F&B, chiều về tiện chuyến thu gom bã hữu cơ chở về xưởng nhà máy phân bón.',
+      title: 'Đơn vị vận chuyển (Logistics B2B)',
+      desc: 'Nhận tuyến gom hàng từ nhà vườn, vận chuyển đến kho Hub và giao tận nơi cho các quán F&B.',
     },
     ADMIN: {
       title: 'Ban điều hành hệ thống sàn FARMGO',
@@ -172,10 +166,9 @@ export function UnifiedAuthPage() {
     },
   };
   const roles: { role: RoleCategory; icon: AppIconName; label: string; description: string }[] = [
-    { role: 'BUYER', icon: 'building', label: 'Bên mua F&B', description: 'Đặt sỉ nông sản & bán bã' },
+    { role: 'BUYER', icon: 'building', label: 'Bên mua F&B', description: 'Đặt sỉ nông sản tươi' },
     { role: 'SUPPLIER', icon: 'leaf', label: 'Nhà vườn / HTX', description: 'Cung cấp nông sản sạch' },
-    { role: 'FERTILIZER', icon: 'recycle', label: 'Nhà SX Phân Bón', description: 'Thu mua bã & bán phân' },
-    { role: 'DRIVER', icon: 'truck', label: 'Vận chuyển', description: 'Giao nông sản & gom bã' },
+    { role: 'DRIVER', icon: 'truck', label: 'Vận chuyển', description: 'Giao nhận nông sản B2B' },
     { role: 'ADMIN', icon: 'shield', label: 'Quản trị sàn', description: 'Điều phối và đối soát' },
   ];
   return <main className="unified-auth">

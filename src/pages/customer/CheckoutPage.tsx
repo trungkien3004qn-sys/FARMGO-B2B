@@ -15,9 +15,6 @@ import {
 import { useBuyerCart } from '../../components/shared/useBuyerCart';
 import { useCatalog, money } from '../../components/shared/useCatalog';
 import { FruitPhoto } from '../../components/shared/FruitPhoto';
-import { getGreenAccount } from '../../services/greenService';
-import { useDemoData } from '../../components/shared/useDemoData';
-import { GreenDialog, VoucherTile } from './GreenVoucherDialog';
 import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 import { LucideIcon } from '../../components/shared/LucideIcon';
 
@@ -39,17 +36,6 @@ export function CheckoutPage() {
     return d.toISOString().slice(0, 10);
   });
   const deliverySlot: DeliverySlot = 'MORNING';
-
-  const green = useDemoData(getGreenAccount);
-  const vouchers =
-    green.data?.customerId === cart.customerId
-      ? green.data?.vouchers.filter(row => !row.usedOrderId) ?? []
-      : [];
-  const [voucherSelection, setVoucherSelection] = useState<{ customerId: string; id: string }>();
-  const [voucherOpen, setVoucherOpen] = useState(false);
-  const [voucherDraft, setVoucherDraft] = useState('');
-  const greenVoucherId =
-    voucherSelection?.customerId === cart.customerId ? voucherSelection?.id : undefined;
 
   useEffect(() => {
     let live = true;
@@ -131,7 +117,6 @@ export function CheckoutPage() {
     deliveryDate,
     deliverySlot,
     checkoutOptions,
-    greenVoucherId,
     revision,
     cart.ready,
   ]);
@@ -146,7 +131,6 @@ export function CheckoutPage() {
         deliveryDate,
         deliverySlot,
         checkoutOptions,
-        greenVoucherId,
       })
         .then(value => {
           if (!disposed) setQuoteState({ key, value });
@@ -159,7 +143,7 @@ export function CheckoutPage() {
     return () => {
       disposed = true;
     };
-  }, [key, cart.ready, cart.items, cart.customerId, addressId, deliveryDate, deliverySlot, checkoutOptions, greenVoucherId]);
+  }, [key, cart.ready, cart.items, cart.customerId, addressId, deliveryDate, deliverySlot, checkoutOptions]);
 
   const quote = quoteState.key === key ? quoteState.value : undefined;
   const requestError = quoteState.key === key ? quoteState.error : undefined;
@@ -176,7 +160,6 @@ export function CheckoutPage() {
         deliveryDate,
         deliverySlot,
         checkoutOptions,
-        greenVoucherId,
       ]);
       const storageKey = `farmgo-checkout-attempt-${cart.customerId}`;
       const previous = JSON.parse(localStorage.getItem(storageKey) || 'null') as {
@@ -206,7 +189,6 @@ export function CheckoutPage() {
         deliveryDate,
         deliverySlot,
         checkoutOptions,
-        greenVoucherId,
       });
 
       try {
@@ -637,44 +619,10 @@ export function CheckoutPage() {
                     <span>Bảo hiểm nông sản (0,5%)</span>
                     <strong className="num-val">{money(quote.insuranceFeeVnd || 0)}</strong>
                   </div>
-                  {quote.shippingDiscountVnd !== undefined && (
-                    <div className="breakdown-row green-discount-row">
-                      <span>Voucher FARMGO Xanh</span>
-                      <strong className="num-val">−{money(quote.shippingDiscountVnd)}</strong>
-                    </div>
-                  )}
                 </>
               ) : (
                 !requestError && <LoadingSpinner text="Đang tính cước & ưu đãi..." />
               )}
-            </div>
-
-            {/* Green Voucher Selector */}
-            <div className="summary-voucher-section">
-              <span className="voucher-title"><LucideIcon name="leaf" size={16} /> Mã giảm giá FARMGO Xanh:</span>
-              <div className="voucher-actions-row">
-                <button
-                  type="button"
-                  className="btn-select-voucher"
-                  disabled={!quote || submitting}
-                  onClick={() => {
-                    setVoucherDraft(greenVoucherId ?? '');
-                    setVoucherOpen(true);
-                  }}
-                >
-                  {greenVoucherId ? <><LucideIcon name="check" size={13} /> {greenVoucherId}</> : 'Chọn voucher xanh...'}
-                </button>
-                {greenVoucherId && (
-                  <button
-                    type="button"
-                    className="btn-clear-voucher"
-                    disabled={submitting}
-                    onClick={() => setVoucherSelection(undefined)}
-                  >
-                    Bỏ
-                  </button>
-                )}
-              </div>
             </div>
 
             {/* Total Row */}
@@ -730,54 +678,6 @@ export function CheckoutPage() {
           </div>
         </aside>
       </div>
-
-      {/* Green Voucher Dialog */}
-      {voucherOpen && (
-        <GreenDialog title="Chọn Voucher Vận Chuyển FARMGO Xanh" close={() => setVoucherOpen(false)}>
-          {green.error && <ErrorMessage message={green.error} />}
-          {!green.data && !green.error && <LoadingSpinner />}
-          {green.data && !vouchers.length && (
-            <div className="voucher-dialog-empty">
-              <p>Bạn chưa có voucher đổi từ bã hữu cơ. Hãy tham gia chương trình thu gom bã để tích điểm!</p>
-              <Link to="/customer/green" className="btn-taste-reset">
-                Tìm hiểu FARMGO Xanh →
-              </Link>
-            </div>
-          )}
-          {vouchers.map(row => (
-            <VoucherTile
-              key={row.id}
-              value={row.valueVnd}
-              action={
-                <input
-                  type="radio"
-                  name="green-voucher"
-                  aria-label={`Chọn voucher ${row.id}`}
-                  checked={voucherDraft === row.id}
-                  onChange={() => setVoucherDraft(row.id)}
-                />
-              }
-            >
-              {row.id} · Giảm {money(Math.min(row.valueVnd, quote?.shippingFeeVnd ?? 0))} cước giao hàng
-            </VoucherTile>
-          ))}
-          {Boolean(vouchers.length) && (
-            <div className="green-picker-actions">
-              <button
-                className="btn-taste-add"
-                type="button"
-                disabled={!vouchers.some(row => row.id === voucherDraft)}
-                onClick={() => {
-                  setVoucherSelection({ customerId: cart.customerId, id: voucherDraft });
-                  setVoucherOpen(false);
-                }}
-              >
-                Áp dụng voucher này
-              </button>
-            </div>
-          )}
-        </GreenDialog>
-      )}
     </div>
   );
 }

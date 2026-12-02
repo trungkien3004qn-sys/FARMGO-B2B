@@ -13,8 +13,6 @@ import {
   driverDeliverOrder,
 } from '../../services/demoService';
 import { getDriverWallet, withdrawDriverWallet, type DriverWallet } from '../../services/walletService';
-import * as green from '../../services/greenService';
-import { greenPickupTypes } from '../../types/green';
 import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 import { LucideIcon } from '../../components/shared/LucideIcon';
 import type { PortalSession } from '../../types/portalSession';
@@ -32,13 +30,12 @@ type TransportData = {
 const initialData: TransportData = { addresses: [], customers: [], orders: [], shipments: [], suppliers: [], confirmations: [] };
 const slotLabel = (slot?: string) => slot === 'MORNING' ? 'Ca sáng · 05–07h' : slot === 'AFTERNOON' ? 'Ca chiều · 13–15h' : 'Lịch demo cũ';
 const nextStatus: Partial<Record<ShipmentStatus, ShipmentStatus>> = { ASSIGNED: 'IN_TRANSIT', IN_TRANSIT: 'DELIVERED' };
-type TransportStep = 'overview' | 'trips' | 'delivery' | 'wallet' | 'green' | 'routes' | 'hub' | 'complete';
+type TransportStep = 'overview' | 'trips' | 'delivery' | 'wallet' | 'routes' | 'hub' | 'complete';
 const stepNavigation: { id: TransportStep; label: string }[] = [
   { id: 'overview', label: 'Tổng quan' },
   { id: 'trips', label: 'Gom & Phân Loại Đơn' },
   { id: 'delivery', label: 'Giao Hàng & Quét Đơn' },
   { id: 'wallet', label: '💳 Ví Thu Nhập Tài Xế' },
-  { id: 'green', label: '🌱 Thu Gom Bã Tuần Hoàn' },
   { id: 'routes', label: 'Lộ Trình AI Lấy Hàng' },
   { id: 'hub', label: 'Lấy Hàng (QR/OTP)' },
   { id: 'complete', label: 'Đánh Giá & Đổi Trả' },
@@ -50,7 +47,6 @@ const stepContent: Record<TransportStep, { title: string; description: string }>
   hub: { title: 'Xác nhận đã nhận hàng từ nhà vườn', description: 'Mô phỏng xác nhận lấy hàng bằng QR hoặc mã OTP.' },
   delivery: { title: 'Giao hàng & quét đơn', description: 'Mô phỏng quét mã đơn và xác nhận giao tới các quán F&B.' },
   wallet: { title: 'Ví Thu Nhập Cước Tài Xế (Driver FarmGoPay)', description: 'Xem thu nhập cước vận chuyển (đã trừ 4% hoa hồng sàn), số dư và rút tiền.' },
-  green: { title: 'Thu gom bã hữu cơ tuần hoàn (FARMGO Xanh)', description: 'Tài xế kết hợp thu gom bã hữu cơ từ các quán F&B trên chiều xe về để giao cho HTX ủ phân vi sinh (không chạy xe rỗng).' },
   complete: { title: 'Đánh giá dịch vụ & đổi trả', description: 'Màn hình minh họa phản hồi chất lượng và yêu cầu hỗ trợ sau giao.' },
 };
 const statusLabel: Record<ShipmentStatus, string> = {
@@ -101,9 +97,6 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
   const [selectedOrderGroup, setSelectedOrderGroup] = useState('A');
   const [acceptedOrderIds, setAcceptedOrderIds] = useState<string[]>([]);
   const [driverWallet, setDriverWallet] = useState<DriverWallet>(() => getDriverWallet('usr-driver-01'));
-  const [greenPickups, setGreenPickups] = useState<any[]>([]);
-  const [greenActualKgs, setGreenActualKgs] = useState<Record<string, number>>({});
-  const [greenSubmittingId, setGreenSubmittingId] = useState<string>('');
 
   useEffect(() => {
     const handleWallet = () => setDriverWallet(getDriverWallet('usr-driver-01'));
@@ -114,17 +107,15 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
   const loadData = async () => {
     try {
       setError('');
-      const [orders, shipments, customers, suppliers, confirmations, pickups] = await Promise.all([
+      const [orders, shipments, customers, suppliers, confirmations] = await Promise.all([
         getAllOrders(),
         getShipments(),
         getCustomers(),
         getSuppliers(),
         getSupplierConfirmations(),
-        green.getHtxPickups(),
       ]);
       const addressLists = await Promise.all(customers.map(customer => getDeliveryAddresses(customer.id)));
       setData({ orders, shipments, customers, addresses: addressLists.flat(), suppliers, confirmations });
-      setGreenPickups(pickups);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không tải được chuyến giao demo.');
     } finally {
@@ -166,34 +157,6 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không cập nhật được giao hàng.');
-    }
-  };
-
-  const handleDriverAcceptGreenPickup = async (pickupId: string) => {
-    try {
-      setGreenSubmittingId(pickupId);
-      await green.dispatchGreenPickup(pickupId);
-      setNotice(`🚗 Bạn đã nhận tuyến thu gom bã #${pickupId}! Xe đang di chuyển tới quán F&B trên chiều về.`);
-      await loadData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không nhận được tuyến thu gom.');
-    } finally {
-      setGreenSubmittingId('');
-    }
-  };
-
-  const handleDriverCompleteGreenPickup = async (pickupId: string, expectedKg: number) => {
-    try {
-      setGreenSubmittingId(pickupId);
-      const actualKg = greenActualKgs[pickupId] || expectedKg;
-      await green.completeGreenPickup(pickupId, actualKg, 'OTP', '000000');
-      await green.receiveGreenPickup(pickupId);
-      setNotice(`✅ Đã cân ${actualKg}kg bã hữu cơ và nhận lên xe thành công! Quán F&B được cộng +${(actualKg * 2000).toLocaleString('vi-VN')} Điểm Xanh.`);
-      await loadData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Lỗi xác nhận thu gom.');
-    } finally {
-      setGreenSubmittingId('');
     }
   };
 
@@ -424,148 +387,10 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
         </section>
       )}
 
-      {activeStep === 'green' && (
-        <section className="driver-green-view" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', margin: '16px 0' }}>
-          <header style={{ marginBottom: '20px' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#dcfce7', color: '#166534', padding: '4px 12px', borderRadius: '16px', fontSize: '0.85rem', fontWeight: 600, marginBottom: '8px' }}>
-              ♻️ VÒNG TUẦN HOÀN NÔNG SẢN - BÃ HỮU CƠ
-            </div>
-            <h2 style={{ fontSize: '1.3rem', color: '#0f172a', margin: 0 }}>
-              🌱 Tuyến Thu Gom Bã Hữu Cơ (FARMGO Xanh - Chiều Xe Về)
-            </h2>
-            <p style={{ color: '#475569', margin: '8px 0 0', fontSize: '0.92rem', lineHeight: '1.5' }}>
-              Mô hình <b>Logistics 2 chiều</b>: Tài xế sau khi giao nông sản cho quán F&amp;B sẽ kết hợp nhận thùng bã cà phê, vỏ trái cây trên chiều xe về để chở về xưởng HTX ủ phân bón vi sinh (không chạy xe rỗng).
-            </p>
-          </header>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px', marginBottom: '24px' }}>
-            <div style={{ background: '#f0fdf4', border: '1px solid #86efac', padding: '16px', borderRadius: '10px' }}>
-              <div style={{ fontSize: '0.85rem', color: '#166534', fontWeight: 600 }}>TỶ LỆ QUY ĐỔI ĐIỂM XANH</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#15803d', margin: '4px 0' }}>1 kg = 2.000 Điểm</div>
-              <small style={{ color: '#166534' }}>Quán F&amp;B dùng điểm để đổi voucher trừ cước vận chuyển</small>
-            </div>
-            <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', padding: '16px', borderRadius: '10px' }}>
-              <div style={{ fontSize: '0.85rem', color: '#1e40af', fontWeight: 600 }}>HOA HỒNG ĐỐI TÁC HỮU CƠ</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#1d4ed8', margin: '4px 0' }}>4% Doanh Thu</div>
-              <small style={{ color: '#1e40af' }}>Sàn trích 4% khi nhà vườn mua phân bón vi sinh từ HTX</small>
-            </div>
-            <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: '16px', borderRadius: '10px' }}>
-              <div style={{ fontSize: '0.85rem', color: '#475569', fontWeight: 600 }}>XƯỞNG Ủ PHÂN VI SINH HTX</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', margin: '4px 0' }}>Cơ sở Hợp tác xã</div>
-              <small style={{ color: '#64748b' }}>Tiếp nhận bã, ủ men vi sinh &amp; bán lại cho nhà vườn liên kết</small>
-            </div>
-          </div>
-
-          <div>
-            <h3 style={{ fontSize: '1.1rem', color: '#1e293b', marginBottom: '14px' }}>
-              Danh sách yêu cầu thu gom từ quán F&amp;B
-            </h3>
-            {greenPickups.length === 0 ? (
-              <p style={{ color: '#94a3b8', fontStyle: 'italic' }}>Chưa có yêu cầu thu gom bã hữu cơ nào.</p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                {greenPickups.map((pickup: any) => {
-                  const statusMap: Record<string, { label: string; bg: string; color: string }> = {
-                    WAITING: { label: 'Chờ nhận tuyến', bg: '#fef3c7', color: '#92400e' },
-                    CONFIRMED: { label: 'HTX đã duyệt', bg: '#e0e7ff', color: '#3730a3' },
-                    EN_ROUTE: { label: 'Tài xế đang tới gom', bg: '#dbeafe', color: '#1e40af' },
-                    COMPLETE: { label: 'Đã hoàn tất & Về xưởng HTX', bg: '#dcfce7', color: '#166534' },
-                  };
-                  const currentSt = statusMap[pickup.status] || { label: pickup.status, bg: '#f1f5f9', color: '#475569' };
-                  const isBusy = greenSubmittingId === pickup.id;
-
-                  return (
-                    <div key={pickup.id} style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '18px', background: pickup.status === 'COMPLETE' ? '#fcfdfd' : '#fff' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
-                        <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <strong style={{ fontSize: '1.05rem', color: '#0f172a' }}>{pickup.customerName || pickup.customerId}</strong>
-                            <span style={{ fontSize: '0.8rem', padding: '2px 8px', borderRadius: '6px', background: currentSt.bg, color: currentSt.color, fontWeight: 600 }}>
-                              {currentSt.label}
-                            </span>
-                          </div>
-                          <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: '#64748b' }}>
-                            📍 Địa chỉ: <b>{pickup.address}</b>
-                          </p>
-                          <p style={{ margin: '2px 0 0', fontSize: '0.85rem', color: '#64748b' }}>
-                            ⏰ Giờ hẹn gom: <b>{pickup.appointment ? new Date(pickup.appointment).toLocaleString('vi-VN') : 'Trong ngày'}</b>
-                          </p>
-                        </div>
-
-                        <div style={{ textAlign: 'right' }}>
-                          <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Khối lượng dự kiến</span>
-                          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#15803d' }}>
-                            {pickup.actualKg ? `${pickup.actualKg} kg (Đã cân)` : `~${pickup.expectedKg} kg`}
-                          </div>
-                          {pickup.actualKg && (
-                            <span style={{ fontSize: '0.82rem', color: '#16a34a', fontWeight: 600 }}>
-                              +{ (pickup.actualKg * 2000).toLocaleString('vi-VN') } Điểm Xanh
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div style={{ background: '#f8fafc', padding: '10px 14px', borderRadius: '8px', fontSize: '0.88rem', color: '#334155', marginBottom: '14px' }}>
-                        Loại bã: <b>{pickup.types?.map((t: string) => greenPickupTypes[t as keyof typeof greenPickupTypes] || t).join(', ') || 'Bã hữu cơ F&B'}</b>
-                        {pickup.otherType && ` (${pickup.otherType})`}
-                      </div>
-
-                      {/* Action buttons cho tài xế */}
-                      {(pickup.status === 'WAITING' || pickup.status === 'CONFIRMED') && (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleDriverAcceptGreenPickup(pickup.id)}
-                          style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
-                        >
-                          🚗 Nhận tuyến thu gom trên chiều về
-                        </button>
-                      )}
-
-                      {pickup.status === 'EN_ROUTE' && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <label htmlFor={`kg-${pickup.id}`} style={{ fontSize: '0.88rem', fontWeight: 600, color: '#334155' }}>
-                              Cân thực tế (kg):
-                            </label>
-                            <input
-                              id={`kg-${pickup.id}`}
-                              type="number"
-                              min={1}
-                              step={1}
-                              defaultValue={pickup.expectedKg}
-                              onChange={e => setGreenActualKgs(prev => ({ ...prev, [pickup.id]: Number(e.target.value) }))}
-                              style={{ width: '80px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleDriverCompleteGreenPickup(pickup.id, pickup.expectedKg)}
-                            style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '9px 18px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
-                          >
-                            ⚖️ Đã cân &amp; Nhận thùng bã lên xe
-                          </button>
-                        </div>
-                      )}
-
-                      {pickup.status === 'COMPLETE' && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#16a34a', fontSize: '0.9rem', fontWeight: 600 }}>
-                          <span>✅</span> Thùng bã đã được nhận về xưởng HTX ủ phân vi sinh. Quán F&amp;B đã nhận Điểm Xanh.
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
       {activeStep === 'complete' && <section className="transport-feedback-panel"><div className="transport-feedback-tabs"><button className={feedbackTab==='reviews'?'active':''} onClick={()=>setFeedbackTab('reviews')}><LucideIcon name="star" size={14} color="#f59e0b" fill="#f59e0b" /> Đánh giá dịch vụ giao hàng từ các quán</button><button className={feedbackTab==='returns'?'active':''} onClick={()=>setFeedbackTab('returns')}><LucideIcon name="recycle" size={14} /> Yêu cầu đổi / trả hàng</button></div><span className="transport-demo-disclaimer">Nội dung minh họa theo ảnh tham khảo · chưa nối nghiệp vụ backend</span>{feedbackTab==='reviews'?<><section className="transport-rating-summary"><div><strong>Tổng hợp đánh giá chất lượng vận chuyển</strong><p>Ý kiến phản hồi demo từ các quán F&B</p></div><b>4.9 <small>/ 5.0</small><span>★★★★★</span></b></section><div className="transport-review-grid">{[{name:'Tiệm Trà Lọt Lẻ',address:'Phường 3, Quận 5, TP.HCM',time:'10 phút trước',comment:'Bác tài giao nhanh cực kỳ, xoài tươi nguyên không bị dập xước vỏ. Sẽ tiếp tục gom đơn FARMGO B2B.'},{name:'Highlands Coffee',address:'Bến Thành, Quận 1, TP.HCM',time:'35 phút trước',comment:'Bưởi da xanh nhận lúc sáng rất tươi mát, thùng đóng gói cẩn thận. Rất hài lòng với dịch vụ giao hàng.'},{name:'Chuỗi Buffet Hoàng Yến',address:'Phường Đa Kao, Quận 1, TP.HCM',time:'1 giờ trước',comment:'Giao đơn sỉ đúng giờ khai trương nhà hàng. Bác tài hỗ trợ bốc dỡ nhiệt tình!'},{name:'Tiệm Bánh ABC Bakery',address:'Phường 13, Quận Phú Nhuận, TP.HCM',time:'2 giờ trước',comment:'Dâu tây giữ lạnh tốt, FARMGO hỗ trợ nhanh khi cần phản hồi.'}].map(review=><article className="transport-review-card" key={review.name}><header><strong><LucideIcon name="store" size={14} /> {review.name}</strong><small>{review.time}</small></header><p>{review.address}</p><span>★★★★★ <b>5.0 / 5</b></span><blockquote>“{review.comment}”</blockquote></article>)}</div></>:<TransportReturns />}</section>}
       {demoFeedbackMessage&&<div className="transport-notice" role="status">{demoFeedbackMessage}</div>}
 
-      {loading ? <LoadingSpinner/> : activeStep === 'overview' || activeStep === 'trips' || activeStep === 'hub' || activeStep === 'complete' || activeStep === 'wallet' || activeStep === 'green' ? null : activeStep === 'routes' && !activeSupplierLoad ? <section className="transport-empty"><div className="transport-empty-icon"><TruckIcon/></div><h3>Chưa có lộ trình lấy hàng</h3><p>Khi có nhu cầu đã gom cho nhà vườn, danh sách điểm lấy hàng demo sẽ xuất hiện ở đây.</p></section> : activeStep === 'routes' ? null : visibleShipments.length === 0 ? <section className="transport-empty">
+      {loading ? <LoadingSpinner/> : activeStep === 'overview' || activeStep === 'trips' || activeStep === 'hub' || activeStep === 'complete' || activeStep === 'wallet' ? null : activeStep === 'routes' && !activeSupplierLoad ? <section className="transport-empty"><div className="transport-empty-icon"><TruckIcon/></div><h3>Chưa có lộ trình lấy hàng</h3><p>Khi có nhu cầu đã gom cho nhà vườn, danh sách điểm lấy hàng demo sẽ xuất hiện ở đây.</p></section> : activeStep === 'routes' ? null : visibleShipments.length === 0 ? <section className="transport-empty">
         <div className="transport-empty-icon"><TruckIcon/></div>
         <h3>Chưa có chuyến đang giao</h3>
         <p>Khi có chuyến được cập nhật đang giao, danh sách đơn mô phỏng sẽ xuất hiện tại đây.</p>
