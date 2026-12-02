@@ -247,7 +247,7 @@ export async function createProduct(input: T.NewProductInput): Promise<T.Product
     commodityId: input.commodityId,
     availableKg: input.availableKg,
     active: input.active !== false,
-    seasonMonths: (input as any).seasonMonths,
+    seasonMonths: input.seasonMonths,
   });
 
   const nextProdId = `product-${Date.now().toString().slice(-6)}`;
@@ -274,7 +274,7 @@ export async function createProduct(input: T.NewProductInput): Promise<T.Product
       commodityId: input.commodityId,
       availableKg: input.availableKg,
       active: input.active !== false,
-      seasonMonths: (input as any).seasonMonths,
+      seasonMonths: input.seasonMonths,
     });
     let commodity = state.commodities.find(c => c.id === input.commodityId);
     if (!commodity) {
@@ -301,7 +301,7 @@ export async function createProduct(input: T.NewProductInput): Promise<T.Product
       active: liveGate.moderationStatus === 'PENDING_MODERATION' ? false : input.active !== false,
       moderationStatus: liveGate.moderationStatus,
       moderationNote: liveGate.moderationNote,
-      seasonMonths: (input as any).seasonMonths,
+      seasonMonths: input.seasonMonths,
       legacy: false,
     };
     validateListing(product);

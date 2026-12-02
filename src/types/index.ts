@@ -210,12 +210,14 @@ export interface NewProductInput {
   uses?: ProductUse[];
   originLabel?: string;
   packagingLabel?: string;
+  active?: boolean;
+  seasonMonths?: number[];
 }
 export interface UpdateProductInput {
   supplierId: string;
   productId: string;
   changes: Partial<Pick<ProductListing, 'commodityId' | 'name' | 'variety' | 'availableKg' |
-    'publicPricePerKg' | 'imageUrl' | 'uses' | 'originLabel' | 'packagingLabel' | 'active'>>;
+    'publicPricePerKg' | 'imageUrl' | 'uses' | 'originLabel' | 'packagingLabel' | 'active' | 'seasonMonths'>>;
 }
 
 export type {
