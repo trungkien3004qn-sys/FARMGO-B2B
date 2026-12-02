@@ -14,6 +14,8 @@ import {
 } from '../../services/demoService';
 import { useBuyerCart } from '../../components/shared/useBuyerCart';
 import { useCatalog, money } from '../../components/shared/useCatalog';
+import { getActiveUserForRole, subscribeAuth } from '../../services/authService';
+import { BuyerAuthModal } from '../../components/shared/BuyerAuthModal';
 import { FruitPhoto } from '../../components/shared/FruitPhoto';
 import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 import { LucideIcon } from '../../components/shared/LucideIcon';
@@ -36,6 +38,14 @@ export function CheckoutPage() {
     return d.toISOString().slice(0, 10);
   });
   const deliverySlot: DeliverySlot = 'MORNING';
+  const [buyerUser, setBuyerUser] = useState(() => getActiveUserForRole('BUYER'));
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setBuyerUser(getActiveUserForRole('BUYER'));
+    sync();
+    return subscribeAuth(sync);
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -149,6 +159,10 @@ export function CheckoutPage() {
   const requestError = quoteState.key === key ? quoteState.error : undefined;
 
   const place = async () => {
+    if (!buyerUser) {
+      setAuthModalOpen(true);
+      return;
+    }
     if (!isPayment || !quote || submitting || !cart.ready) return;
     setSubmitting(true);
     setError(undefined);
@@ -218,6 +232,30 @@ export function CheckoutPage() {
   };
 
   if (!cart.ready) return cart.error ? <ErrorMessage message={cart.error} /> : <LoadingSpinner />;
+  if (!buyerUser) {
+    return (
+      <div className="taste-empty-state">
+        <div className="empty-icon-wrap" aria-hidden="true">
+          <LucideIcon name="shoppingCart" size={32} color="#12633f" />
+        </div>
+        <h1>Đăng nhập Bên mua để tiếp tục đặt hàng</h1>
+        <p>Bạn cần đăng nhập hoặc tạo tài khoản Bên mua để xem giỏ hàng và thanh toán ký quỹ Escrow.</p>
+        <div className="action-row" style={{ justifyContent: 'center' }}>
+          <button type="button" className="btn-primary" onClick={() => setAuthModalOpen(true)}>
+            Đăng nhập / Đăng ký để mua
+          </button>
+          <Link className="btn-secondary" to="/customer/catalog">
+            Tiếp tục xem nông sản
+          </Link>
+        </div>
+        <BuyerAuthModal
+          open={authModalOpen}
+          onClose={() => setAuthModalOpen(false)}
+          onSuccess={() => setAuthModalOpen(false)}
+        />
+      </div>
+    );
+  }
   if (!cart.items.length) {
     return (
       <div className="taste-empty-state">

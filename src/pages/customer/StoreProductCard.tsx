@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { CustomerProduct } from '../../types';
 import { FruitPhoto } from '../../components/shared/FruitPhoto';
 import { money, categoryLabels } from '../../components/shared/useCatalog';
 import { useBuyerCart } from '../../components/shared/useBuyerCart';
+import { getActiveUserForRole } from '../../services/authService';
+import { BuyerAuthModal } from '../../components/shared/BuyerAuthModal';
 import { ProductCardFacts } from './ProductCardFacts';
 import { ProductCondition } from './ProductCondition';
 import { StoreIcon } from './StoreIcon';
@@ -18,13 +20,29 @@ export function StoreProductCard({ product, compareCount }: StoreProductCardProp
   const cart = useBuyerCart();
   const [quantity, setQuantity] = useState<number>(10);
   const [justAdded, setJustAdded] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [pendingAdd, setPendingAdd] = useState(false);
   const certification = product.supplier.certifications?.[0];
 
   const isOutOfStock = product.availableKg <= 0;
   const isInputValid = Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= product.availableKg;
 
+  useEffect(() => {
+    if (!pendingAdd || !cart.ready || !getActiveUserForRole('BUYER')) return;
+    setPendingAdd(false);
+    if (cart.add(product.id, quantity)) {
+      setJustAdded(true);
+      setTimeout(() => setJustAdded(false), 1600);
+    }
+  }, [pendingAdd, cart, product.id, quantity]);
+
   const handleAddToCart = () => {
-    if (!cart.ready || isOutOfStock || !isInputValid) return;
+    if (isOutOfStock || !isInputValid) return;
+    if (!getActiveUserForRole('BUYER')) {
+      setAuthModalOpen(true);
+      return;
+    }
+    if (!cart.ready) return;
     const ok = cart.add(product.id, quantity);
     if (ok) {
       setJustAdded(true);
@@ -155,7 +173,7 @@ export function StoreProductCard({ product, compareCount }: StoreProductCardProp
           <button 
             type="button" 
             className={`btn-taste-add ${justAdded ? 'is-added' : ''}`}
-            disabled={!cart.ready || isOutOfStock || !isInputValid}
+            disabled={isOutOfStock || !isInputValid}
             onClick={handleAddToCart}
             aria-label={isOutOfStock ? `${product.name} tạm hết hàng` : `Thêm ${product.name} vào giỏ`}
           >
@@ -177,10 +195,19 @@ export function StoreProductCard({ product, compareCount }: StoreProductCardProp
         {/* Multi-supplier compare link */}
         {compareCount && compareCount > 1 ? (
           <Link className="compare-link" to={`/customer/products/${product.id}#suppliers`}>
-            So sánh {compareCount} nhà cung cấp tại vùng →
+            So sánh {compareCount} nhà cung cấp tại vùng
           </Link>
         ) : null}
       </div>
+
+      <BuyerAuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onSuccess={() => {
+          setAuthModalOpen(false);
+          setPendingAdd(true);
+        }}
+      />
     </article>
   );
 }

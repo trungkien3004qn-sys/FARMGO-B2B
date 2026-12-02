@@ -5,12 +5,15 @@ import {
   getDemoSession,
   getSupplierListings,
   getSuppliers,
+  getBusinessProfiles,
+  getSupplierYieldSummary,
   subscribeDemoData,
   getQualityReviews,
   getCustomerCatalog,
   updateProduct,
   deleteProduct,
 } from '../../services/demoService';
+import type { SupplierYieldSummary } from '../../services/governanceService';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
 import { money } from '../../components/shared/useCatalog';
 import { LucideIcon } from '../../components/shared/LucideIcon';
@@ -23,6 +26,9 @@ export function ListingsPage() {
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
   const [listings, setListings] = useState<ProductListing[]>([]);
   const [supplierName, setSupplierName] = useState('');
+  const [canSell, setCanSell] = useState(true);
+  const [gateMessage, setGateMessage] = useState('');
+  const [yieldSummary, setYieldSummary] = useState<SupplierYieldSummary>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState('');
@@ -35,17 +41,35 @@ export function ListingsPage() {
       const current = ++request;
       try {
         const session = await getDemoSession();
-        const [products, suppliers, reviews, catalog] = await Promise.all([
-          getSupplierListings(session.activeSupplierId!),
+        const activeId = session.activeSupplierId!;
+        const [products, suppliers, reviews, catalog, profiles, yieldInfo] = await Promise.all([
+          getSupplierListings(activeId),
           getSuppliers(),
           getQualityReviews(),
           getCustomerCatalog(),
+          getBusinessProfiles(),
+          getSupplierYieldSummary(activeId),
         ]);
         if (!disposed && current === request) {
+          const prof = profiles.find(p => p.id === activeId && p.role === 'SUPPLIER');
+          const approved =
+            Boolean(prof) &&
+            prof?.status === 'APPROVED' &&
+            (!prof.layer1Status || prof.layer1Status === 'APPROVED') &&
+            (!prof.layer2Status || prof.layer2Status === 'APPROVED');
+          setCanSell(approved);
+          setGateMessage(
+            approved
+              ? ''
+              : prof?.status === 'REJECTED'
+              ? `Hồ sơ chưa đạt (${prof.rejectionReason || 'cần bổ sung'}). Vui lòng cập nhật ở Hồ sơ nhà vườn.`
+              : 'Hồ sơ đang chờ Admin duyệt Lớp 1 & Lớp 2 trước khi được phép đăng lên bán (Lớp 3).'
+          );
+          setYieldSummary(yieldInfo);
           setListings(products);
           setQuality(reviews);
           setVisibleIds(catalog.map(p => p.id));
-          setSupplierName(suppliers.find(item => item.id === session.activeSupplierId)?.name || '');
+          setSupplierName(suppliers.find(item => item.id === activeId)?.name || '');
           setError(undefined);
         }
       } catch (err) {
@@ -124,25 +148,60 @@ export function ListingsPage() {
             {supplierName} · Quản lý nguồn cung, chỉnh sửa giá bán buôn và cập nhật trạng thái mở bán tức thì.
           </p>
         </div>
-        <Link
-          to="/supplier/new"
-          className="btn-primary"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            backgroundColor: '#16a34a',
-            color: '#fff',
-            padding: '10px 20px',
-            borderRadius: '10px',
-            fontWeight: 700,
-            textDecoration: 'none',
-            boxShadow: '0 4px 12px rgba(22, 163, 74, 0.25)',
-          }}
-        >
-          <LucideIcon name="plus" size={16} /> Thêm nông sản mới
-        </Link>
+        {canSell ? (
+          <Link
+            to="/supplier/new"
+            className="btn-primary"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              backgroundColor: '#16a34a',
+              color: '#fff',
+              padding: '10px 20px',
+              borderRadius: '10px',
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+          >
+            <LucideIcon name="plus" size={16} /> Thêm nông sản mới
+          </Link>
+        ) : (
+          <Link to="/supplier/profile" className="btn-secondary">
+            Hoàn tất duyệt Lớp 1 &amp; 2 để mở bán
+          </Link>
+        )}
       </div>
+
+      {!loading && !canSell && (
+        <div className="fg-feedback is-error" role="alert">
+          {gateMessage}
+        </div>
+      )}
+
+      {!loading && yieldSummary && (
+        <section className="fg-yield-panel" aria-label="Kiểm soát trần sản lượng Lớp 4">
+          <div className="fg-row-between">
+            <div>
+              <strong>Kiểm soát trần sản lượng mùa vụ (Lớp 4)</strong>
+              <p>
+                Diện tích: {yieldSummary.farmAreaHa} ha · Trần tối đa: <strong>{yieldSummary.maxCapKg.toLocaleString('vi-VN')} kg</strong> · Đang mở bán: {yieldSummary.activeListingsKg.toLocaleString('vi-VN')} kg · Đơn đã xác nhận: {yieldSummary.confirmedOrdersKg.toLocaleString('vi-VN')} kg · Còn được đăng: <strong>{yieldSummary.remainingCapKg.toLocaleString('vi-VN')} kg</strong>
+              </p>
+            </div>
+            <span className={`fg-status-pill is-${yieldSummary.isExceeded ? 'rejected' : yieldSummary.isNearCap ? 'pending' : 'approved'}`}>
+              {yieldSummary.utilizationPercent}% trần vụ
+            </span>
+          </div>
+          <div className="fg-yield-bar" role="progressbar" aria-valuenow={Math.min(100, yieldSummary.utilizationPercent)} aria-valuemin={0} aria-valuemax={100}>
+            <div style={{ width: `${Math.min(100, yieldSummary.utilizationPercent)}%` }} />
+          </div>
+          {!yieldSummary.isCurrentMonthInSeason && (
+            <small className="fg-yield-warning">
+              Cảnh báo trái mùa: Tháng hiện tại (T{yieldSummary.currentMonth}) nằm ngoài lịch vụ đã khai báo ({yieldSummary.declaredMonths.map(m => `T${m}`).join(', ')}). Các lô đăng mới sẽ gắn nhãn chờ kiểm duyệt.
+            </small>
+          )}
+        </section>
+      )}
 
       {error && <ErrorMessage message={error} onRetry={() => setRevision(value => value + 1)} />}
 
@@ -234,16 +293,26 @@ export function ListingsPage() {
                         </td>
                         <td style={{ padding: '14px 10px' }}>
                           {isLive ? (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600, background: '#dcfce7', color: '#15803d' }}>
-                              ● Đang mở bán
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600, background: '#dcfce7', color: '#14532d' }}>
+                              Đang mở bán
                             </span>
                           ) : (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600, background: '#f1f5f9', color: '#64748b' }}>
-                              ○ Tạm ẩn
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600, background: '#f1f5f9', color: '#334155' }}>
+                              Tạm ẩn
                             </span>
                           )}
+                          {item.moderationStatus === 'PENDING_MODERATION' && (
+                            <div style={{ marginTop: '6px', fontSize: '0.78rem', fontWeight: 600, background: '#fef2f2', color: '#991b1b', padding: '4px 8px', borderRadius: '6px', border: '1px solid #fecaca' }}>
+                              Chờ kiểm duyệt Lớp 4{item.moderationNote ? `: ${item.moderationNote}` : ''}
+                            </div>
+                          )}
+                          {item.moderationStatus === 'WARNING' && (
+                            <div style={{ marginTop: '6px', fontSize: '0.78rem', fontWeight: 600, background: '#fef3c7', color: '#80500f', padding: '4px 8px', borderRadius: '6px', border: '1px solid #fde68a' }}>
+                              Cảnh báo mùa vụ / sản lượng{item.moderationNote ? `: ${item.moderationNote}` : ''}
+                            </div>
+                          )}
                           {qc?.yieldPercent && (
-                            <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '4px' }}>
+                            <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: '4px' }}>
                               Đạt chuẩn: {qc.yieldPercent}%
                             </div>
                           )}

@@ -8,6 +8,8 @@ import { ErrorMessage, LoadingSpinner } from '../components/shared/Feedback';
 import { FruitPhoto } from '../components/shared/FruitPhoto';
 import { money } from '../components/shared/useCatalog';
 import { prepareProductPhoto } from '../components/shared/prepareProductPhoto';
+import { getActiveUserForRole } from '../services/authService';
+import { BuyerAuthModal } from '../components/shared/BuyerAuthModal';
 import type { NewHarvestLot, PreorderStatus } from '../types/preorder';
 import './harvest-preorders.css';
 
@@ -83,8 +85,15 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
   const [otp, setOtp] = useState('');
   const [accepted, setAccepted] = useState(false);
   const [copyMessage, setCopyMessage] = useState('');
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [pendingPanel, setPendingPanel] = useState<Panel>();
 
   function show(next?: Panel) {
+    if (!seller && next && (next.kind === 'buy' || next.kind === 'request') && !getActiveUserForRole('BUYER')) {
+      setPendingPanel(next);
+      setAuthModalOpen(true);
+      return;
+    }
     if (!seller && (params.has('lot') || params.has('order'))) {
       const nextParams = new URLSearchParams(params);
       nextParams.delete('lot');
@@ -323,5 +332,22 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
         {order.status === 'DEPOSITED' && <p className="harvest-checkout-context" role="status">✅ Đã hoàn tất ký quỹ Escrow bảo đảm <b>{money(order.depositVnd)}</b>. Lượng nông sản đã được khóa giữ cho quán khi vào vụ thu hoạch.</p>}
       </div>}
     </Dialog>}
+    <BuyerAuthModal
+      open={authModalOpen}
+      title="Đăng nhập Bên mua để đặt trước vụ mùa"
+      subtitle="Bạn có thể xem tự do các lô thu hoạch sắp mở. Vui lòng đăng nhập Bên mua để đặt giữ sản lượng hoặc gửi yêu cầu riêng."
+      onClose={() => {
+        setAuthModalOpen(false);
+        setPendingPanel(undefined);
+      }}
+      onSuccess={() => {
+        setAuthModalOpen(false);
+        if (pendingPanel) {
+          const next = pendingPanel;
+          setPendingPanel(undefined);
+          setPanel(next);
+        }
+      }}
+    />
   </main>;
 }

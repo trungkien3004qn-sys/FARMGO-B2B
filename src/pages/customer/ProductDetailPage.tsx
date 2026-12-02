@@ -7,6 +7,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useCatalog, money, categoryLabels, useLabels } from '../../components/shared/useCatalog';
 import { useBuyerCart } from '../../components/shared/useBuyerCart';
+import { getActiveUserForRole } from '../../services/authService';
+import { BuyerAuthModal } from '../../components/shared/BuyerAuthModal';
 import { FruitPhoto } from '../../components/shared/FruitPhoto';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
 import { getStoredReviews, subscribeReviews, type CustomerReview } from '../../mocks/productReviews';
@@ -20,6 +22,8 @@ export function ProductDetailPage() {
   const [quantity, setQuantity] = useState(25);
   const [message, setMessage] = useState('');
   const [justAdded, setJustAdded] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<{ buyNow: boolean } | null>(null);
   const [reviews, setReviews] = useState<CustomerReview[]>(getStoredReviews);
 
   useEffect(() => {
@@ -38,6 +42,21 @@ export function ProductDetailPage() {
     () => (product ? reviews.filter(r => r.productId === product.id) : []),
     [reviews, product]
   );
+
+  useEffect(() => {
+    if (!pendingAction || !product || !cart.ready || !getActiveUserForRole('BUYER')) return;
+    const action = pendingAction;
+    setPendingAction(null);
+    if (cart.add(product.id, quantity)) {
+      if (action.buyNow) {
+        navigate('/customer/checkout');
+      } else {
+        setJustAdded(true);
+        setMessage(`Đã thêm ${quantity} kg ${product.name} vào giỏ hàng.`);
+        setTimeout(() => setJustAdded(false), 2000);
+      }
+    }
+  }, [pendingAction, product, cart, quantity, navigate]);
 
   if (loading) return <LoadingSpinner />;
   if (error) return <ErrorMessage message={error} onRetry={retry} />;
@@ -81,7 +100,13 @@ export function ProductDetailPage() {
   };
 
   const addToCart = (buyNow: boolean) => {
-    if (!valid || !cart.ready) return;
+    if (!valid) return;
+    if (!getActiveUserForRole('BUYER')) {
+      setPendingAction({ buyNow });
+      setAuthModalOpen(true);
+      return;
+    }
+    if (!cart.ready) return;
     if (cart.add(product.id, quantity)) {
       if (buyNow) {
         navigate('/customer/checkout');
@@ -291,7 +316,7 @@ export function ProductDetailPage() {
               <button
                 type="button"
                 className={`btn-taste-detail-add ${justAdded ? 'is-added' : ''}`}
-                disabled={!cart.ready || !valid}
+                disabled={!valid}
                 onClick={() => addToCart(false)}
               >
                 {justAdded ? <><LucideIcon name="check" size={16} /> Đã thêm vào giỏ!</> : <><LucideIcon name="shoppingCart" size={16} /> Thêm vào giỏ hàng</>}
@@ -299,7 +324,7 @@ export function ProductDetailPage() {
               <button
                 type="button"
                 className="btn-taste-detail-buynow"
-                disabled={!cart.ready || !valid}
+                disabled={!valid}
                 onClick={() => addToCart(true)}
               >
                 <LucideIcon name="zap" size={16} /> Mua ngay
@@ -468,6 +493,17 @@ export function ProductDetailPage() {
           </div>
         </section>
       )}
+
+      <BuyerAuthModal
+        open={authModalOpen}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setPendingAction(null);
+        }}
+        onSuccess={() => {
+          setAuthModalOpen(false);
+        }}
+      />
     </div>
   );
 }

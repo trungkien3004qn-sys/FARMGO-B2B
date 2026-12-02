@@ -94,6 +94,9 @@ export interface ProductListing {
   originLabel?: string;
   packagingLabel?: string;
   active: boolean;
+  moderationStatus?: 'APPROVED' | 'WARNING' | 'PENDING_MODERATION';
+  moderationNote?: string;
+  seasonMonths?: number[];
 }
 export interface CustomerProduct extends ProductListing {
   qc?: QualityReview;
@@ -215,7 +218,17 @@ export interface UpdateProductInput {
     'publicPricePerKg' | 'imageUrl' | 'uses' | 'originLabel' | 'packagingLabel' | 'active'>>;
 }
 
-export type { BusinessRole, BusinessProfile, QualityReview, ClaimLine, Claim } from './governance';
+export type {
+  BusinessRole,
+  LayerReviewStatus,
+  SurveyMethod,
+  MapPin,
+  SeasonalCropPlan,
+  BusinessProfile,
+  QualityReview,
+  ClaimLine,
+  Claim,
+} from './governance';
 import type { QualityReview } from './governance';
 export type { DeliverySlot, EscrowAllocation, LedgerEntry, Withdrawal, FinanceSnapshot } from './finance';
 import type { DeliverySlot } from './finance';

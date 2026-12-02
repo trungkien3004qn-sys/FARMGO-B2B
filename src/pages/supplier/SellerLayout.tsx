@@ -2,17 +2,28 @@ import { useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useDemoData } from '../../components/shared/useDemoData';
 import * as api from '../../services/demoService';
+import { signOutAll } from '../../services/authService';
 import './seller.css';
 import { AppIcon, type AppIconName } from '../../components/shared/AppIcon';
 import { LucideIcon } from '../../components/shared/LucideIcon';
 
 export function SellerLayout({ children }: { children: ReactNode }) {
-  const state = useDemoData(async () => ({ session: await api.getDemoSession(), suppliers: await api.getSuppliers() }));
+  const state = useDemoData(async () => ({
+    session: await api.getDemoSession(),
+    suppliers: await api.getSuppliers(),
+    profiles: await api.getBusinessProfiles(),
+  }));
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
   const navigate = useNavigate();
-  const supplier = state.data?.suppliers.find(item => item.id === state.data?.session.activeSupplierId);
+  const activeSupplierId = state.data?.session.activeSupplierId;
+  const supplier = state.data?.suppliers.find(item => item.id === activeSupplierId);
+  const profile = state.data?.profiles.find(item => item.id === activeSupplierId && item.role === 'SUPPLIER');
+  const isLayerApproved =
+    profile?.status === 'APPROVED' &&
+    (!profile.layer1Status || profile.layer1Status === 'APPROVED') &&
+    (!profile.layer2Status || profile.layer2Status === 'APPROVED');
   const links = [
     ['/supplier', 'clock', 'Tổng quan & tài chính'],
     ['/supplier/wallet', 'creditCard', 'Ví FarmGoPay'],
@@ -66,7 +77,34 @@ export function SellerLayout({ children }: { children: ReactNode }) {
           <span>{supplier?.name.charAt(0) || 'N'}</span>
           <div><strong>{supplier?.name || 'Nhà cung cấp'}</strong><small>{supplier?.regionLabel || 'Hồ sơ doanh nghiệp'}</small></div>
         </Link>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => {
+            void signOutAll().then(() => navigate('/supplier', { replace: true }));
+          }}
+        >
+          Đăng xuất
+        </button>
       </header>
+      {state.data && !isLayerApproved && (
+        <div className="fg-seller-gate-banner" role="status">
+          <div>
+            <strong>
+              {profile?.status === 'REJECTED'
+                ? 'Hồ sơ Nhà vườn cần bổ sung để đạt Lớp 1 & Lớp 2'
+                : 'Hồ sơ Nhà vườn đang chờ Admin thẩm định Lớp 1 & Lớp 2'}
+            </strong>
+            <p>
+              Lớp 1 (Danh tính &amp; Vùng trồng): <b>{profile?.layer1Status || 'PENDING'}</b> · Lớp 2 (Sản xuất an toàn): <b>{profile?.layer2Status || 'PENDING'}</b>. Đạt cả 2 lớp mới được phép đăng sản phẩm lên bán (Lớp 3).
+              {profile?.rejectionReason ? ` Lý do: ${profile.rejectionReason}` : ''}
+            </p>
+          </div>
+          <Link to="/supplier/profile" className="btn-primary">
+            Xem &amp; Cập nhật hồ sơ 4 lớp
+          </Link>
+        </div>
+      )}
       {notice && <div className="seller-notice" role="status">
         {notice}
         <button onClick={() => setNotice('')} aria-label="Đóng thông báo"><LucideIcon name="x" size={14}/></button>

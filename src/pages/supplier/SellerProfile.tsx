@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useDemoData } from '../../components/shared/useDemoData';
 import * as api from '../../services/demoService';
+import { getSupplierYieldSummary, submitSupplierOnboarding } from '../../services/governanceService';
 import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 import { SmartQrCode } from '../../components/shared/SmartQrCode';
 import { Link } from 'react-router-dom';
 import { LucideIcon } from '../../components/shared/LucideIcon';
+import { SupplierOnboardingForm, type SupplierOnboardingSubmitPayload } from '../auth/SupplierOnboardingForm';
 
 interface FormState {
   farmName: string;
@@ -26,16 +28,24 @@ interface FormState {
 }
 
 export function SellerProfile() {
-  const [activeTab, setActiveTab] = useState<'legal' | 'bio'>('bio');
+  const [activeTab, setActiveTab] = useState<'onboarding' | 'legal' | 'bio'>('onboarding');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
-  const s = useDemoData(async () => ({
-    session: await api.getDemoSession(),
-    profiles: await api.getBusinessProfiles(),
-    suppliers: await api.getSuppliers(),
-  }));
+  const s = useDemoData(async () => {
+    const session = await api.getDemoSession();
+    const activeId = session.activeSupplierId || 'supplier-1';
+    const [profiles, suppliers, yieldSummary] = await Promise.all([
+      api.getBusinessProfiles(),
+      api.getSuppliers(),
+      getSupplierYieldSummary(activeId),
+    ]);
+    return { session, profiles, suppliers, yieldSummary };
+  });
 
   const supplier = s.data?.suppliers.find(p => p.id === s.data?.session.activeSupplierId);
   const profile = s.data?.profiles.find(p => p.id === s.data?.session.activeSupplierId);
+  const yieldSummary = s.data?.yieldSummary;
 
   const storageKey = `farmgo-seller-profile-${s.data?.session.activeSupplierId || 'default'}`;
   const [form, setForm] = useState<FormState | null>(() => {
@@ -129,10 +139,17 @@ export function SellerProfile() {
         <div className="seller-profile-tabs" role="tablist">
           <button
             type="button"
+            className={`profile-tab-btn ${activeTab === 'onboarding' ? 'is-active' : ''}`}
+            onClick={() => setActiveTab('onboarding')}
+          >
+            <LucideIcon name="shieldCheck" size={14} /> Xác minh 4 lớp &amp; Trần sản lượng
+          </button>
+          <button
+            type="button"
             className={`profile-tab-btn ${activeTab === 'bio' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('bio')}
           >
-            <LucideIcon name="leaf" size={14} /> Hồ sơ số &amp; Tem QR Nhà Vườn (Smart Bio-Link)
+            <LucideIcon name="leaf" size={14} /> Hồ sơ số &amp; Tem QR Nhà Vườn
           </button>
           <button
             type="button"
@@ -145,6 +162,83 @@ export function SellerProfile() {
 
         {message && <p role="status" className="farm-save-msg">{message}</p>}
         {s.error && <ErrorMessage message={s.error} />}
+
+        {activeTab === 'onboarding' && (
+          <div className="fg-seller-4layer-panel">
+            <div className="fg-4layer-grid">
+              <article className="fg-layer-status-card">
+                <strong>Lớp 1. Danh tính &amp; Vùng trồng</strong>
+                <span className={`fg-status-pill is-${(profile?.layer1Status || 'PENDING').toLowerCase()}`}>
+                  {profile?.layer1Status === 'APPROVED' ? 'Đã đạt' : profile?.layer1Status === 'REJECTED' ? 'Cần bổ sung' : 'Chờ thẩm định'}
+                </span>
+                {profile?.layer1Note && <small>{profile.layer1Note}</small>}
+              </article>
+              <article className="fg-layer-status-card">
+                <strong>Lớp 2. Sản xuất an toàn (TT 17/2018)</strong>
+                <span className={`fg-status-pill is-${(profile?.layer2Status || 'PENDING').toLowerCase()}`}>
+                  {profile?.layer2Status === 'APPROVED' ? 'Đã đạt' : profile?.layer2Status === 'REJECTED' ? 'Cần bổ sung' : 'Chờ thẩm định'}
+                </span>
+                {profile?.layer2Note && <small>{profile.layer2Note}</small>}
+              </article>
+              <article className="fg-layer-status-card">
+                <strong>Lớp 3. Quyền đăng lên bán</strong>
+                <span className={`fg-status-pill is-${profile?.status === 'APPROVED' ? 'approved' : 'pending'}`}>
+                  {profile?.status === 'APPROVED' ? 'Được phép đăng bán' : 'Đang tạm khóa'}
+                </span>
+                <small>{profile?.status === 'APPROVED' ? 'Đạt đủ Lớp 1 và Lớp 2.' : 'Cần đạt cả Lớp 1 và Lớp 2.'}</small>
+              </article>
+              <article className="fg-layer-status-card">
+                <strong>Lớp 4. Kiểm soát trần sản lượng</strong>
+                <span className={`fg-status-pill is-${yieldSummary?.isExceeded ? 'rejected' : 'approved'}`}>
+                  {yieldSummary ? `${yieldSummary.utilizationPercent}% trần vụ` : 'Đang tính'}
+                </span>
+                {yieldSummary && (
+                  <small>
+                    Đã cam kết {yieldSummary.totalCommittedKg.toLocaleString('vi-VN')} / {yieldSummary.maxCapKg.toLocaleString('vi-VN')} kg (Còn {yieldSummary.remainingCapKg.toLocaleString('vi-VN')} kg)
+                  </small>
+                )}
+              </article>
+            </div>
+
+            <SupplierOnboardingForm
+              mode="resubmit"
+              initialProfile={profile}
+              busy={submitting}
+              error={submitError}
+              onSubmit={async (payload: SupplierOnboardingSubmitPayload) => {
+                setSubmitting(true);
+                setSubmitError('');
+                try {
+                  await submitSupplierOnboarding({
+                    id: s.data!.session.activeSupplierId || 'supplier-1',
+                    businessName: payload.businessName,
+                    contactName: payload.contactName,
+                    phone: payload.phone,
+                    cccd: payload.cccd,
+                    taxCode: payload.taxCode,
+                    address: payload.address,
+                    mapPin: payload.mapPin,
+                    farmAreaHa: payload.farmAreaHa,
+                    mainCrops: payload.mainCrops,
+                    seasonalPlans: payload.seasonalPlans,
+                    farmPhotos: payload.farmPhotos,
+                    landUseDocImage: payload.landUseDocImage,
+                    surveyMethod: payload.surveyMethod,
+                    surveyDate: payload.surveyDate,
+                    surveyTimeSlot: payload.surveyTimeSlot,
+                    safetyCommitmentImage: payload.safetyCommitmentImage,
+                    safetyPledgeAccepted: payload.safetyPledgeAccepted,
+                  });
+                  setMessage('Đã cập nhật hồ sơ Lớp 1 & Lớp 2 và gửi Admin xét duyệt.');
+                } catch (err) {
+                  setSubmitError(err instanceof Error ? err.message : 'Không cập nhật được hồ sơ.');
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+            />
+          </div>
+        )}
 
         {/* TAB 1: SMART BIO-LINK & QR CODE */}
         {activeTab === 'bio' && (

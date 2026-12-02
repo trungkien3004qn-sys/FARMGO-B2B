@@ -1,6 +1,6 @@
 import { schedule, requestKey, requestFingerprint, holdOrder } from './financeService';
 export * from './financeService';
-import { visible } from './governanceService';
+import { reconcileSupplierYieldAfterOrder, validateSupplierListingGate, visible } from './governanceService';
 export * from './governanceService';
 import type * as T from '../types/index';
 import { createSeed, shippingFees, type DemoState } from '../mocks/seed';
@@ -242,9 +242,19 @@ export async function getSupplierPublicProfiles(): Promise<T.SupplierPublicProfi
   });
 }
 export async function createProduct(input: T.NewProductInput): Promise<T.ProductListing> {
+  const preState = readState();
+  const gate = validateSupplierListingGate(preState, input.supplierId, {
+    commodityId: input.commodityId,
+    availableKg: input.availableKg,
+    active: input.active !== false,
+    seasonMonths: (input as any).seasonMonths,
+  });
+
   const nextProdId = `product-${Date.now().toString().slice(-6)}`;
   const categoryEnum = input.category === 'VEGETABLES' ? 'RAU_CU' : 'TRAI_CAY';
   
+  const finalActive = gate.moderationStatus === 'PENDING_MODERATION' ? false : input.active !== false;
+
   // Tự động đồng bộ lên Database SQLite dev.db
   void api.createProduct({
     id: nextProdId,
@@ -253,13 +263,19 @@ export async function createProduct(input: T.NewProductInput): Promise<T.Product
     unit: 'kg',
     priceVnd: input.publicPricePerKg,
     stockKg: input.availableKg,
-    origin: input.originLabel || 'Việt Nam',
+    origin: input.originLabel || 'Gia Lai',
     imageUrl: input.imageUrl,
     supplierId: input.supplierId,
-    isActive: true,
+    isActive: finalActive,
   }).catch(err => console.warn('Product SQLite sync warning:', err));
 
   return mutate('DATA_CHANGED', state => {
+    const liveGate = validateSupplierListingGate(state, input.supplierId, {
+      commodityId: input.commodityId,
+      availableKg: input.availableKg,
+      active: input.active !== false,
+      seasonMonths: (input as any).seasonMonths,
+    });
     let commodity = state.commodities.find(c => c.id === input.commodityId);
     if (!commodity) {
       commodity = {
@@ -280,10 +296,13 @@ export async function createProduct(input: T.NewProductInput): Promise<T.Product
       publicPricePerKg: input.publicPricePerKg,
       imageUrl: input.imageUrl,
       uses: input.uses?.length ? input.uses : ['FRESH', 'JUICE'],
-      originLabel: input.originLabel || 'Việt Nam',
+      originLabel: input.originLabel || 'Gia Lai',
       packagingLabel: input.packagingLabel || 'Thùng tiêu chuẩn',
-      active: true,
-      legacy: true,
+      active: liveGate.moderationStatus === 'PENDING_MODERATION' ? false : input.active !== false,
+      moderationStatus: liveGate.moderationStatus,
+      moderationNote: liveGate.moderationNote,
+      seasonMonths: (input as any).seasonMonths,
+      legacy: false,
     };
     validateListing(product);
     state.products.unshift(product);
@@ -292,19 +311,31 @@ export async function createProduct(input: T.NewProductInput): Promise<T.Product
 }
 
 export async function updateProduct(input: T.UpdateProductInput): Promise<T.ProductListing> {
-  void api.updateProduct(input.productId, {
-    name: input.changes.name,
-    priceVnd: input.changes.publicPricePerKg,
-    stockKg: input.changes.availableKg,
-    origin: input.changes.originLabel,
-    imageUrl: input.changes.imageUrl,
-    isActive: input.changes.active,
-  }).catch(() => {});
-
   return mutate('DATA_CHANGED', state => {
     const product = state.products.find(p => p.id === input.productId);
     if (product) {
-      Object.assign(product, input.changes);
+      const nextActive = input.changes.active !== undefined ? input.changes.active : product.active;
+      const nextKg = input.changes.availableKg !== undefined ? input.changes.availableKg : product.availableKg;
+      const gate = validateSupplierListingGate(state, input.supplierId || product.supplierId, {
+        productId: product.id,
+        commodityId: input.changes.commodityId || product.commodityId,
+        availableKg: nextKg,
+        active: nextActive,
+        seasonMonths: input.changes.seasonMonths || product.seasonMonths,
+      });
+      Object.assign(product, input.changes, {
+        active: gate.moderationStatus === 'PENDING_MODERATION' ? false : nextActive,
+        moderationStatus: gate.moderationStatus,
+        moderationNote: gate.moderationNote,
+      });
+      void api.updateProduct(input.productId, {
+        name: product.name,
+        priceVnd: product.publicPricePerKg,
+        stockKg: product.availableKg,
+        origin: product.originLabel,
+        imageUrl: product.imageUrl,
+        isActive: product.active,
+      }).catch(() => {});
     }
     return product || state.products[0];
   });
@@ -536,6 +567,8 @@ export async function placeOrder(input: T.NewOrderInput): Promise<T.Order> {
     const order: T.Order = { id: `order-${liveState.nextId++}`, customerId: input.customerId, deliveryAddressId: input.deliveryAddressId, ...result, ...delivery, paymentRequestKey: input.requestKey, status: 'PLACED', paymentStatus: 'PAID', placedAt: liveState.demoNow };
     if (result.greenVoucherId) state.greenVouchers!.find(row => row.id === result.greenVoucherId)!.usedOrderId = order.id;
     state.orders.push(order); holdOrder(state, order); state.operations[key] = { fingerprint, entityId: order.id };
+    const affectedSuppliers = new Set(order.items.map(it => liveState.products.find(p => p.id === it.productId)?.supplierId || it.supplierId).filter(Boolean) as string[]);
+    for (const supId of affectedSuppliers) reconcileSupplierYieldAfterOrder(liveState, supId);
     
     // Đồng bộ sang Backend NestJS (SQLite dev.db)
     void api.checkout({
@@ -670,6 +703,7 @@ export async function confirmSupplierDemand(input: { supplierId: string; orderId
       const suppliers = new Set(order.items.map(item => state.products.find(p => p.id === item.productId)?.supplierId || item.supplierId));
       if ([...suppliers].every(id => state.confirmations.some(value => value.supplierId === id && value.orderIds.includes(order.id)))) order.status = 'SUPPLIER_CONFIRMED';
     }
+    reconcileSupplierYieldAfterOrder(state, input.supplierId);
     return confirmation;
   });
 }

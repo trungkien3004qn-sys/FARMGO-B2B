@@ -6,10 +6,13 @@ import {
   getSuppliers,
   getSupplierListings,
   getCommodities,
+  getBusinessProfiles,
+  getSupplierYieldSummary,
   createProduct,
   updateProduct,
   subscribeDemoData,
 } from '../../services/demoService';
+import type { SupplierYieldSummary } from '../../services/governanceService';
 import { prepareProductPhoto } from '../../components/shared/prepareProductPhoto';
 import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 import { LucideIcon } from '../../components/shared/LucideIcon';
@@ -44,6 +47,9 @@ export function AddProductPage({ onSaved, onCancel }: { onSaved?: () => void; on
   const [form, setForm] = useState({ ...blank });
   const [supplier, setSupplier] = useState<Supplier>();
   const [, setCommodities] = useState<Commodity[]>([]);
+  const [canSell, setCanSell] = useState(true);
+  const [gateReason, setGateReason] = useState('');
+  const [yieldSummary, setYieldSummary] = useState<SupplierYieldSummary>();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -68,15 +74,33 @@ export function AddProductPage({ onSaved, onCancel }: { onSaved?: () => void; on
     const load = async () => {
       try {
         const session = await getDemoSession();
-        const [suppliers, groups, listings] = await Promise.all([
+        const activeId = session.activeSupplierId!;
+        const [suppliers, groups, listings, profiles, yieldInfo] = await Promise.all([
           getSuppliers(),
           getCommodities(),
-          getSupplierListings(session.activeSupplierId!),
+          getSupplierListings(activeId),
+          getBusinessProfiles(),
+          getSupplierYieldSummary(activeId),
         ]);
         const item = id ? listings.find(product => product.id === id) : undefined;
         if (id && !item) throw new Error('Lô hàng không thuộc tài khoản nhà cung cấp đang chọn.');
         if (!disposed) {
-          const activeSupplier = suppliers.find(entry => entry.id === session.activeSupplierId);
+          const prof = profiles.find(p => p.id === activeId && p.role === 'SUPPLIER');
+          const approved =
+            Boolean(prof) &&
+            prof?.status === 'APPROVED' &&
+            (!prof.layer1Status || prof.layer1Status === 'APPROVED') &&
+            (!prof.layer2Status || prof.layer2Status === 'APPROVED');
+          setCanSell(approved);
+          setGateReason(
+            approved
+              ? ''
+              : prof?.status === 'REJECTED'
+              ? `Hồ sơ chưa đạt duyệt (${prof.rejectionReason || 'cần bổ sung'}). Không thể đăng bán.`
+              : 'Hồ sơ nhà vườn đang chờ Admin duyệt Lớp 1 & Lớp 2. Đạt cả 2 lớp mới được phép đăng bán (Lớp 3).'
+          );
+          setYieldSummary(yieldInfo);
+          const activeSupplier = suppliers.find(entry => entry.id === activeId);
           setSupplier(activeSupplier);
           setCommodities(groups);
           setForm(item ? {
@@ -209,7 +233,30 @@ export function AddProductPage({ onSaved, onCancel }: { onSaved?: () => void; on
 
       {error && <ErrorMessage message={error} />}
 
-      {supplier && (
+      {!canSell && (
+        <section className="card" role="alert">
+          <h2>Chưa được phép đăng lên bán (Lớp 3)</h2>
+          <p>{gateReason}</p>
+          <Link to="/supplier/profile" className="btn-primary">
+            Cập nhật &amp; Theo dõi hồ sơ 4 lớp
+          </Link>
+        </section>
+      )}
+
+      {canSell && yieldSummary && (
+        <div className="fg-yield-panel" style={{ marginBottom: '16px' }}>
+          <strong>Kiểm soát trần sản lượng Lớp 4:</strong> Còn được mở bán tối đa{' '}
+          <b>{yieldSummary.remainingCapKg.toLocaleString('vi-VN')} kg</b> trong tổng trần{' '}
+          <b>{yieldSummary.maxCapKg.toLocaleString('vi-VN')} kg</b> ({yieldSummary.utilizationPercent}% đã dùng).
+          {!yieldSummary.isCurrentMonthInSeason && (
+            <p className="fg-yield-warning">
+              Tháng hiện tại (T{yieldSummary.currentMonth}) nằm ngoài mùa vụ đã khai báo, lô đăng mới sẽ được gắn nhãn chờ kiểm duyệt.
+            </p>
+          )}
+        </div>
+      )}
+
+      {supplier && canSell && (
         <form
           className="card product-form"
           onSubmit={submit}

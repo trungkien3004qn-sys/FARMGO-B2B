@@ -1,7 +1,8 @@
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { clearStoredAuth, getStoredUser } from '../../services/apiClient';
-import { setDemoSession } from '../../services/demoService';
+import { getStoredUser } from '../../services/apiClient';
+import { signOutAll, subscribeAuth } from '../../services/authService';
 import { LucideIcon } from './LucideIcon';
 
 interface SubsystemTab {
@@ -18,46 +19,47 @@ const SUBSYSTEM_TABS: SubsystemTab[] = [
     label: 'Bên mua',
     icon: 'shoppingBag',
     path: '/customer',
-    match: (p) => p.startsWith('/customer'),
+    match: p => p.startsWith('/customer'),
   },
   {
     id: 'supplier',
     label: 'Nhà vườn',
     icon: 'leaf',
     path: '/supplier',
-    match: (p) => p.startsWith('/supplier'),
+    match: p => p.startsWith('/supplier'),
   },
   {
     id: 'transport',
     label: 'Vận chuyển',
     icon: 'truck',
-    path: '/transport/dashboard',
-    match: (p) => p.startsWith('/transport'),
+    path: '/transport',
+    match: p => p.startsWith('/transport'),
   },
   {
     id: 'admin',
     label: 'Quản trị',
     icon: 'shield',
     path: '/admin',
-    match: (p) => p.startsWith('/admin'),
+    match: p => p.startsWith('/admin'),
   },
 ];
 
 export function RealUserHeader() {
   const navigate = useNavigate();
   const location = useLocation();
-  const user = getStoredUser();
+  const [user, setUser] = useState(() => getStoredUser());
 
-  const currentTab = SUBSYSTEM_TABS.find((tab) => tab.match(location.pathname))?.id || 'buyer';
+  useEffect(() => {
+    const sync = () => setUser(getStoredUser());
+    sync();
+    return subscribeAuth(sync);
+  }, []);
+
+  const currentTab = SUBSYSTEM_TABS.find(tab => tab.match(location.pathname))?.id || 'buyer';
 
   async function logout() {
-    clearStoredAuth();
-    try {
-      await setDemoSession({ role: 'CUSTOMER', activeSupplierId: undefined, activeCustomerId: undefined });
-    } catch {
-      /* Authentication is cleared even if the demo reset fails. */
-    }
-    navigate('/login', { replace: true });
+    await signOutAll();
+    navigate('/customer', { replace: true });
   }
 
   return (
@@ -78,9 +80,8 @@ export function RealUserHeader() {
         <span>Nền tảng nông sản B2B</span>
       </Link>
 
-      {/* Thanh trượt chuyển Tab Phân Hệ với Motion layoutId */}
       <nav className="header-subsystem-bar" aria-label="Chuyển đổi phân hệ làm việc">
-        {SUBSYSTEM_TABS.map((tab) => {
+        {SUBSYSTEM_TABS.map(tab => {
           const isActive = currentTab === tab.id;
           return (
             <Link

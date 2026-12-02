@@ -1,12 +1,12 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useBuyerCart } from '../../components/shared/useBuyerCart';
 import './customer-store.css';
 import './home-storefront.css';
 import { BuyerNotifications } from './BuyerNotifications';
 import { StoreIcon } from './StoreIcon';
-import { clearStoredAuth, getStoredUser } from '../../services/apiClient';
-import { setDemoSession } from '../../services/demoService';
+import { getStoredUser } from '../../services/apiClient';
+import { signOutAll, subscribeAuth } from '../../services/authService';
 import { AppIcon } from '../../components/shared/AppIcon';
 
 const buyerLinks = [
@@ -23,15 +23,17 @@ export function CustomerStoreLayout({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
   const cart = useBuyerCart();
-  const user = getStoredUser();
+  const [user, setUser] = useState(() => getStoredUser());
+
+  useEffect(() => {
+    const sync = () => setUser(getStoredUser());
+    sync();
+    return subscribeAuth(sync);
+  }, []);
 
   async function logout() {
-    clearStoredAuth();
-    try {
-      await setDemoSession({ role: 'CUSTOMER', activeSupplierId: undefined, activeCustomerId: undefined });
-    } finally {
-      navigate('/login', { replace: true });
-    }
+    await signOutAll();
+    navigate('/customer', { replace: true });
   }
 
   return <div className="customer-store">
