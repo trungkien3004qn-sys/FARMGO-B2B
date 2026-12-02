@@ -3,7 +3,7 @@ import { addMarketShowcase } from '../mocks/marketShowcase';
 import { createSeed, addAdminOperationsShowcase, addAdminShowcaseProducts, addAdminShowcaseProfiles, addGovernance, commodities, type DemoState } from '../mocks/seed';
 import type { DemoDataEvent, ProductListing } from '../types/index';
 
-const KEY = 'b2b-clean-v3';
+const KEY = 'b2b-clean-v4-gialai';
 let state: DemoState | undefined;
 const listeners = new Set<(event: DemoDataEvent) => void>();
 function storage(): Storage | undefined { return typeof localStorage === 'undefined' ? undefined : localStorage; }

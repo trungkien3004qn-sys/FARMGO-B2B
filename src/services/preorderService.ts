@@ -21,8 +21,8 @@ function mutate<T>(type: 'DATA_CHANGED', action: (state: DemoState) => T): Promi
 function lotsFor(state: DemoState): HarvestLot[] {
   const harvestDate = date.format(new Date(Date.parse(state.demoNow) + 30 * 86_400_000));
   const samples = [
-    { id: 'LOT-MAU-01', productId: 'dragon-fruit', supplierId: 'supplier-2', title: 'Thanh long vụ tháng tới', color: 'gold' },
-    { id: 'LOT-MAU-02', productId: 'avocado-034', supplierId: 'supplier-1', title: 'Bơ 034 vụ tháng tới', color: 'green' },
+    { id: 'LOT-MAU-01', productId: 'thanh-long-gia-lai', supplierId: 'supplier-2', title: 'Thanh long Gia Lai vụ tháng tới', color: 'gold' },
+    { id: 'LOT-MAU-02', productId: 'bo-gia-lai', supplierId: 'supplier-1', title: 'Bơ Gia Lai vụ tháng tới', color: 'green' },
   ] as const;
   return state.harvestLots ?? samples.flatMap(sample => {
     const product = state.products.find(row => row.id === sample.productId && row.supplierId === sample.supplierId);
