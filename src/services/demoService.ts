@@ -2,6 +2,7 @@ import { schedule, requestKey, requestFingerprint, holdOrder } from './financeSe
 export * from './financeService';
 import { reconcileSupplierYieldAfterOrder, validateSupplierListingGate, visible } from './governanceService';
 export * from './governanceService';
+export * from './pricingService';
 import type * as T from '../types/index';
 import { createSeed, shippingFees, type DemoState } from '../mocks/seed';
 import { mutate, readState, subscribe } from '../store/demoStore';

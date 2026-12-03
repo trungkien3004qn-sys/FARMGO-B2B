@@ -1,38 +1,65 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { ProductListing, QualityReview } from '../../types';
+import type { Commodity, PriceApprovalStatus, ProductListing } from '../../types';
 import {
+  getBusinessProfiles,
+  getCommodities,
   getDemoSession,
   getSupplierListings,
-  getSuppliers,
-  getBusinessProfiles,
   getSupplierYieldSummary,
+  getSuppliers,
   subscribeDemoData,
-  getQualityReviews,
-  getCustomerCatalog,
-  updateProduct,
   deleteProduct,
+  toggleApprovedLotSelling,
+  GRADE_META,
+  PRICE_STATUS_META,
+  evaluatePriceBand,
+  resolveLotPriceStatus,
 } from '../../services/demoService';
 import type { SupplierYieldSummary } from '../../services/governanceService';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
 import { money } from '../../components/shared/useCatalog';
 import { LucideIcon } from '../../components/shared/LucideIcon';
+import { SetLotPricingModal } from './SetLotPricingModal';
+import { LotPriceResponseModal, type LotModalMode } from './LotPriceResponseModal';
+import './seller-pricing.css';
+
+type MainTab =
+  | 'ALL'
+  | 'PENDING_CONFIRMATION'
+  | 'NEED_DISCUSSION'
+  | 'APPROVED'
+  | 'REJECTED';
+
+type ExtendedFilter =
+  | 'ALL_8'
+  | 'PRICE_REVISION_REQUESTED'
+  | 'REVISION_SUBMITTED'
+  | 'ACTIVE_SELLING'
+  | 'SOLD_OUT';
 
 export function ListingsPage() {
   const [params] = useSearchParams();
-  const [filter, setFilter] = useState('all');
-  const query = (params.get('q') || '').toLocaleLowerCase('vi');
-  const [quality, setQuality] = useState<QualityReview[]>([]);
-  const [visibleIds, setVisibleIds] = useState<string[]>([]);
+  const [mainTab, setMainTab] = useState<MainTab>('ALL');
+  const [extFilter, setExtFilter] = useState<ExtendedFilter>('ALL_8');
+  const [searchTerm, setSearchTerm] = useState(params.get('q') || '');
+
   const [listings, setListings] = useState<ProductListing[]>([]);
+  const [commodities, setCommodities] = useState<Commodity[]>([]);
+  const [supplierId, setSupplierId] = useState('supplier-1');
   const [supplierName, setSupplierName] = useState('');
+  const [supplierRegion, setSupplierRegion] = useState('Gia Lai / Tây Nguyên');
   const [canSell, setCanSell] = useState(true);
   const [gateMessage, setGateMessage] = useState('');
   const [yieldSummary, setYieldSummary] = useState<SupplierYieldSummary>();
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState('');
   const [revision, setRevision] = useState(0);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [responseModal, setResponseModal] = useState<{ lot: ProductListing; mode: LotModalMode } | null>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -41,12 +68,11 @@ export function ListingsPage() {
       const current = ++request;
       try {
         const session = await getDemoSession();
-        const activeId = session.activeSupplierId!;
-        const [products, suppliers, reviews, catalog, profiles, yieldInfo] = await Promise.all([
+        const activeId = session.activeSupplierId || 'supplier-1';
+        const [products, suppliers, comms, profiles, yieldInfo] = await Promise.all([
           getSupplierListings(activeId),
           getSuppliers(),
-          getQualityReviews(),
-          getCustomerCatalog(),
+          getCommodities(),
           getBusinessProfiles(),
           getSupplierYieldSummary(activeId),
         ]);
@@ -57,24 +83,26 @@ export function ListingsPage() {
             prof?.status === 'APPROVED' &&
             (!prof.layer1Status || prof.layer1Status === 'APPROVED') &&
             (!prof.layer2Status || prof.layer2Status === 'APPROVED');
+          const sup = suppliers.find(item => item.id === activeId);
+          setSupplierId(activeId);
+          setSupplierName(sup?.name || 'Nhà vườn đối tác');
+          setSupplierRegion(sup?.regionLabel || 'Gia Lai / Tây Nguyên');
           setCanSell(approved);
           setGateMessage(
             approved
               ? ''
               : prof?.status === 'REJECTED'
               ? `Hồ sơ chưa đạt (${prof.rejectionReason || 'cần bổ sung'}). Vui lòng cập nhật ở Hồ sơ nhà vườn.`
-              : 'Hồ sơ đang chờ Admin duyệt Lớp 1 & Lớp 2 trước khi được phép đăng lên bán (Lớp 3).'
+              : 'Hồ sơ đang chờ Admin duyệt Lớp 1 & Lớp 2 trước khi được phép đăng lô bán (Lớp 3).'
           );
           setYieldSummary(yieldInfo);
+          setCommodities(comms);
           setListings(products);
-          setQuality(reviews);
-          setVisibleIds(catalog.map(p => p.id));
-          setSupplierName(suppliers.find(item => item.id === activeId)?.name || '');
           setError(undefined);
         }
       } catch (err) {
         if (!disposed && current === request) {
-          setError(err instanceof Error ? err.message : 'Không tải được sản phẩm.');
+          setError(err instanceof Error ? err.message : 'Không tải được danh sách lô hàng.');
         }
       } finally {
         if (!disposed && current === request) setLoading(false);
@@ -95,82 +123,97 @@ export function ListingsPage() {
     };
   }, [revision]);
 
-  const toggle = async (product: ProductListing) => {
-    setBusy(product.id);
+  const counts = useMemo(() => {
+    const map: Record<PriceApprovalStatus, number> = {
+      PENDING_CONFIRMATION: 0,
+      NEED_DISCUSSION: 0,
+      PRICE_REVISION_REQUESTED: 0,
+      REVISION_SUBMITTED: 0,
+      APPROVED: 0,
+      ACTIVE_SELLING: 0,
+      SOLD_OUT: 0,
+      REJECTED: 0,
+    };
+    for (const item of listings) {
+      map[resolveLotPriceStatus(item)] += 1;
+    }
+    return map;
+  }, [listings]);
+
+  const kpiNeedSupplier = counts.NEED_DISCUSSION + counts.PRICE_REVISION_REQUESTED;
+  const kpiWaitingAdmin = counts.PENDING_CONFIRMATION + counts.REVISION_SUBMITTED;
+  const kpiApprovedGroup = counts.APPROVED + counts.ACTIVE_SELLING + counts.SOLD_OUT;
+
+  const filteredListings = useMemo(() => {
+    const q = searchTerm.trim().toLocaleLowerCase('vi');
+    return listings.filter(item => {
+      const status = resolveLotPriceStatus(item);
+      let matchesTab = true;
+      if (mainTab !== 'ALL') {
+        matchesTab = status === mainTab;
+      } else if (extFilter !== 'ALL_8') {
+        matchesTab = status === extFilter;
+      }
+      const matchesQuery =
+        !q ||
+        `${item.name} ${item.lotCode || ''} ${item.id} ${item.originLabel || ''}`
+          .toLocaleLowerCase('vi')
+          .includes(q);
+      return matchesTab && matchesQuery;
+    });
+  }, [listings, mainTab, extFilter, searchTerm]);
+
+  const handleToggleSelling = async (lot: ProductListing) => {
+    const status = resolveLotPriceStatus(lot);
+    setBusy(lot.id);
     try {
-      const session = await getDemoSession();
-      await updateProduct({
-        supplierId: session.activeSupplierId!,
-        productId: product.id,
-        changes: { active: !product.active },
-      });
+      await toggleApprovedLotSelling(supplierId, lot.id, status !== 'ACTIVE_SELLING');
       setRevision(v => v + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không cập nhật được sản phẩm.');
+      setError(err instanceof Error ? err.message : 'Không cập nhật được trạng thái mở bán.');
     } finally {
       setBusy('');
     }
   };
 
-  const handleDelete = async (product: ProductListing) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa nông sản "${product.name}" khỏi sàn? Thao tác này sẽ gỡ sản phẩm khỏi danh mục chào bán.`)) {
-      return;
-    }
-    setBusy(product.id);
+  const handleDelete = async (lot: ProductListing) => {
+    if (!window.confirm(`Xóa lô "${lot.name} ${lot.lotCode || ''}" khỏi danh sách?`)) return;
+    setBusy(lot.id);
     try {
-      await deleteProduct(product.id);
+      await deleteProduct(lot.id);
       setRevision(v => v + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không xóa được sản phẩm.');
+      setError(err instanceof Error ? err.message : 'Không xóa được lô hàng.');
     } finally {
       setBusy('');
     }
   };
-
-  const filteredListings = listings.filter(item => {
-    const matchesFilter =
-      filter === 'all' ||
-      (filter === 'dalat' ? item.originLabel === 'Lâm Đồng' : item.originLabel !== 'Lâm Đồng');
-    const matchesQuery = `${item.name} ${item.id} ${item.originLabel || ''}`
-      .toLocaleLowerCase('vi')
-      .includes(query);
-    return matchesFilter && matchesQuery;
-  });
 
   return (
     <>
-      <div className="page-heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
+      <div className="page-heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: 18 }}>
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: '0 0 6px' }}>
-            Quản lý nông sản &amp; Báo giá B2B
+          <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a', margin: '0 0 4px' }}>
+            Quản Lý Lô Hàng &amp; Trạng Thái Duyệt FARMGO
           </h1>
-          <p style={{ color: '#64748b', margin: 0 }}>
-            {supplierName} · Quản lý nguồn cung, chỉnh sửa giá bán buôn và cập nhật trạng thái mở bán tức thì.
+          <p style={{ color: '#64748b', margin: 0, fontSize: '0.9rem' }}>
+            {supplierName} · Nông dân chủ động set giá theo bậc sỉ, gửi Admin FARMGO xét duyệt trước khi mở bán trên Chợ Sỉ.
           </p>
         </div>
-        {canSell ? (
-          <Link
-            to="/supplier/new"
-            className="btn-primary"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              backgroundColor: '#16a34a',
-              color: '#fff',
-              padding: '10px 20px',
-              borderRadius: '10px',
-              fontWeight: 700,
-              textDecoration: 'none',
-            }}
-          >
-            <LucideIcon name="plus" size={16} /> Thêm nông sản mới
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <Link to="/supplier/new" className="fg-btn-outline">
+            Form chi tiết cũ
           </Link>
-        ) : (
-          <Link to="/supplier/profile" className="btn-secondary">
-            Hoàn tất duyệt Lớp 1 &amp; 2 để mở bán
-          </Link>
-        )}
+          {canSell ? (
+            <button type="button" className="fg-btn-approve" onClick={() => setCreateOpen(true)}>
+              <LucideIcon name="plus" size={16} /> Đăng Lô Nông Sản Mới
+            </button>
+          ) : (
+            <Link to="/supplier/profile" className="fg-btn-outline">
+              Hoàn tất duyệt Lớp 1 &amp; 2 để mở bán
+            </Link>
+          )}
+        </div>
       </div>
 
       {!loading && !canSell && (
@@ -179,251 +222,369 @@ export function ListingsPage() {
         </div>
       )}
 
+      {/* 4 KPI Summary Cards */}
+      <section className="fg-pricing-kpis" aria-label="Tổng quan trạng thái lô hàng">
+        <div className="fg-kpi-card">
+          <span className="fg-kpi-label">Tổng số lô hàng</span>
+          <strong className="fg-kpi-value">{listings.length} lô</strong>
+          <span className="fg-kpi-sub">Đầy đủ 8 trạng thái trong mục Tất cả</span>
+        </div>
+        <div className="fg-kpi-card is-rose">
+          <span className="fg-kpi-label">Cần nhà vườn phản hồi giá</span>
+          <strong className="fg-kpi-value">{kpiNeedSupplier} lô</strong>
+          <span className="fg-kpi-sub">Chờ thảo luận &amp; Yêu cầu sửa giá</span>
+        </div>
+        <div className="fg-kpi-card is-amber">
+          <span className="fg-kpi-label">Đang chờ Admin duyệt</span>
+          <strong className="fg-kpi-value">{kpiWaitingAdmin} lô</strong>
+          <span className="fg-kpi-sub">Chờ xác nhận &amp; Chờ xác nhận yêu cầu</span>
+        </div>
+        <div className="fg-kpi-card is-emerald">
+          <span className="fg-kpi-label">Đã duyệt / Đang bán / Đã bán</span>
+          <strong className="fg-kpi-value">{kpiApprovedGroup} lô</strong>
+          <span className="fg-kpi-sub">Lô hàng đạt chuẩn &amp; đang giao dịch</span>
+        </div>
+      </section>
+
+      {/* Color Legend Bar */}
+      <div className="fg-legend-bar">
+        <div className="fg-legend-items">
+          <strong>Màu tên lô (tại Chờ xác nhận &amp; Chờ thảo luận):</strong>
+          <span className="fg-legend-pill is-above">
+            <span className="fg-dot is-above" /> Đỏ: Cao hơn mức đề xuất
+          </span>
+          <span className="fg-legend-pill is-below">
+            <span className="fg-dot is-below" /> Vàng: Thấp hơn mức đề xuất
+          </span>
+          <span className="fg-legend-pill is-inrange">
+            <span className="fg-dot is-inrange" /> Xanh lá: Nằm trong mức đề xuất
+          </span>
+        </div>
+        {canSell && (
+          <button type="button" className="fg-btn-approve" onClick={() => setCreateOpen(true)}>
+            <LucideIcon name="plus" size={15} /> Đăng Lô Nông Sản Mới
+          </button>
+        )}
+      </div>
+
       {!loading && yieldSummary && (
-        <section className="fg-yield-panel" aria-label="Kiểm soát trần sản lượng Lớp 4">
+        <section className="fg-yield-panel" aria-label="Kiểm soát trần sản lượng Lớp 4" style={{ marginBottom: 16 }}>
           <div className="fg-row-between">
             <div>
               <strong>Kiểm soát trần sản lượng mùa vụ (Lớp 4)</strong>
               <p>
-                Diện tích: {yieldSummary.farmAreaHa} ha · Trần tối đa: <strong>{yieldSummary.maxCapKg.toLocaleString('vi-VN')} kg</strong> · Đang mở bán: {yieldSummary.activeListingsKg.toLocaleString('vi-VN')} kg · Đơn đã xác nhận: {yieldSummary.confirmedOrdersKg.toLocaleString('vi-VN')} kg · Còn được đăng: <strong>{yieldSummary.remainingCapKg.toLocaleString('vi-VN')} kg</strong>
+                Diện tích: {yieldSummary.farmAreaHa} ha · Trần tối đa: <strong>{yieldSummary.maxCapKg.toLocaleString('vi-VN')} kg</strong> · Đang mở bán: {yieldSummary.activeListingsKg.toLocaleString('vi-VN')} kg · Còn được đăng: <strong>{yieldSummary.remainingCapKg.toLocaleString('vi-VN')} kg</strong>
               </p>
             </div>
             <span className={`fg-status-pill is-${yieldSummary.isExceeded ? 'rejected' : yieldSummary.isNearCap ? 'pending' : 'approved'}`}>
               {yieldSummary.utilizationPercent}% trần vụ
             </span>
           </div>
-          <div className="fg-yield-bar" role="progressbar" aria-valuenow={Math.min(100, yieldSummary.utilizationPercent)} aria-valuemin={0} aria-valuemax={100}>
-            <div style={{ width: `${Math.min(100, yieldSummary.utilizationPercent)}%` }} />
-          </div>
-          {!yieldSummary.isCurrentMonthInSeason && (
-            <small className="fg-yield-warning">
-              Cảnh báo trái mùa: Tháng hiện tại (T{yieldSummary.currentMonth}) nằm ngoài lịch vụ đã khai báo ({yieldSummary.declaredMonths.map(m => `T${m}`).join(', ')}). Các lô đăng mới sẽ gắn nhãn chờ kiểm duyệt.
-            </small>
-          )}
         </section>
       )}
 
-      {error && <ErrorMessage message={error} onRetry={() => setRevision(value => value + 1)} />}
+      {error && <ErrorMessage message={error} onRetry={() => setRevision(v => v + 1)} />}
+
+      {/* Filter Bar */}
+      <section className="fg-filter-card" aria-label="Bộ lọc trạng thái lô hàng">
+        <div className="fg-filter-row">
+          <div className="fg-tab-group">
+            {(
+              [
+                ['ALL', 'Tất cả', listings.length],
+                ['PENDING_CONFIRMATION', 'Chờ xác nhận', counts.PENDING_CONFIRMATION],
+                ['NEED_DISCUSSION', 'Chờ thảo luận', counts.NEED_DISCUSSION],
+                ['APPROVED', 'Đã xác nhận', counts.APPROVED],
+                ['REJECTED', 'Bị từ chối', counts.REJECTED],
+              ] as [MainTab, string, number][]
+            ).map(([key, label, count]) => (
+              <button
+                key={key}
+                type="button"
+                className={`fg-tab-btn${mainTab === key ? ' is-active' : ''}`}
+                onClick={() => {
+                  setMainTab(key);
+                  if (key !== 'ALL') setExtFilter('ALL_8');
+                }}
+              >
+                {label} <span className="fg-tab-count">{count}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="fg-search-box">
+            <span className="fg-search-icon">
+              <LucideIcon name="search" size={15} />
+            </span>
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              placeholder="Tìm tên nông sản hoặc mã lô (#3, #7...)"
+              aria-label="Tìm tên nông sản hoặc mã lô"
+            />
+          </div>
+        </div>
+
+        <div className="fg-subfilter-row">
+          <span>Các trạng thái mở rộng trong mục Tất cả:</span>
+          {(
+            [
+              ['ALL_8', 'Tất cả 8 trạng thái', ''],
+              ['PRICE_REVISION_REQUESTED', `Yêu cầu sửa giá (${counts.PRICE_REVISION_REQUESTED})`, 'is-orange'],
+              ['REVISION_SUBMITTED', `Chờ xác nhận yêu cầu (${counts.REVISION_SUBMITTED})`, 'is-indigo'],
+              ['ACTIVE_SELLING', `Đang đăng bán (${counts.ACTIVE_SELLING})`, 'is-green'],
+              ['SOLD_OUT', `Đã bán xong (${counts.SOLD_OUT})`, 'is-slate'],
+            ] as [ExtendedFilter, string, string][]
+          ).map(([key, label, toneClass]) => (
+            <button
+              key={key}
+              type="button"
+              className={`fg-subpill ${toneClass}${mainTab === 'ALL' && extFilter === key ? ' is-active' : ''}`}
+              onClick={() => {
+                setMainTab('ALL');
+                setExtFilter(key);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="fg-lock-note">
+          <LucideIcon name="lock" size={13} />
+          Trạng thái duyệt do <strong>Admin FARMGO</strong> xử lý; nhà vườn phản hồi tại <em>Chờ thảo luận</em> &amp; <em>Yêu cầu sửa giá</em>.
+        </div>
+      </section>
 
       {loading ? (
         <LoadingSpinner />
       ) : (
-        <>
-          <section className="seller-panel seller-product-table" style={{ background: '#fff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
-            <div className="seller-tabs" style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
-              <label style={{ fontWeight: 600, color: '#475569' }}>Lọc danh mục:</label>
-              {[
-                ['all', `Tất cả (${listings.length})`],
-                ['mekong', 'Trái cây miền Tây'],
-                ['dalat', 'Nông sản Đà Lạt'],
-              ].map(([key, label]) => (
-                <button
-                  key={key}
-                  className={filter === key ? 'active' : ''}
-                  onClick={() => setFilter(key)}
-                  style={{
-                    padding: '6px 14px',
-                    borderRadius: '8px',
-                    border: filter === key ? '2px solid #16a34a' : '1px solid #cbd5e1',
-                    background: filter === key ? '#f0fdf4' : '#fff',
-                    color: filter === key ? '#15803d' : '#475569',
-                    fontWeight: filter === key ? 700 : 500,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-              <span style={{ marginLeft: 'auto', fontSize: '0.9rem', color: '#16a34a', fontWeight: 600, background: '#dcfce7', padding: '4px 10px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                <span style={{ fontSize: '0.65rem' }}>●</span> {visibleIds.filter(id => listings.some(p => p.id === id)).length} / {listings.length} đang mở bán trên sàn
-              </span>
-            </div>
+        <section className="fg-lot-table-wrap">
+          <div style={{ overflowX: 'auto' }}>
+            <table className="fg-lot-table">
+              <thead>
+                <tr>
+                  <th>Lô nông sản, vùng &amp; phân loại</th>
+                  <th>Giá đề xuất bán &amp; khung gợi ý</th>
+                  <th>Trạng thái duyệt FARMGO</th>
+                  <th>Độ chín &amp; chứng chỉ</th>
+                  <th>Sản lượng (Tổng / Bán / Còn)</th>
+                  <th style={{ textAlign: 'center' }}>Thao tác nhà vườn</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredListings.map(lot => {
+                  const status = resolveLotPriceStatus(lot);
+                  const statusMeta = PRICE_STATUS_META[status];
+                  const displayPrice = lot.proposedPricePerKg ?? lot.publicPricePerKg;
+                  const band = evaluatePriceBand(displayPrice, lot.referenceMinPrice, lot.referenceMaxPrice);
+                  const showColoredName =
+                    status === 'PENDING_CONFIRMATION' ||
+                    status === 'NEED_DISCUSSION' ||
+                    status === 'PRICE_REVISION_REQUESTED' ||
+                    status === 'REVISION_SUBMITTED';
+                  const colorClass = showColoredName
+                    ? band.position === 'ABOVE'
+                      ? 'is-above'
+                      : band.position === 'BELOW'
+                      ? 'is-below'
+                      : 'is-inrange'
+                    : 'is-neutral';
+                  const bandClass =
+                    band.position === 'ABOVE'
+                      ? 'is-above'
+                      : band.position === 'BELOW'
+                      ? 'is-below'
+                      : 'is-inrange';
 
-            <div className="table-responsive" style={{ overflowX: 'auto' }}>
-              <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-                <thead>
-                  <tr style={{ borderBottom: '2px solid #e2e8f0', color: '#64748b', fontSize: '0.85rem', textTransform: 'uppercase' }}>
-                    <th style={{ padding: '12px 10px' }}>Ảnh &amp; Tên Nông Sản</th>
-                    <th style={{ padding: '12px 10px' }}>Xuất xứ &amp; Đóng gói</th>
-                    <th style={{ padding: '12px 10px' }}>Giá chào sỉ</th>
-                    <th style={{ padding: '12px 10px' }}>Tồn kho</th>
-                    <th style={{ padding: '12px 10px' }}>Trạng thái sàn</th>
-                    <th style={{ padding: '12px 10px', textAlign: 'center' }}>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredListings.map(item => {
-                    const qc = quality.find(q => q.productId === item.id);
-                    const isLive = visibleIds.includes(item.id) && item.active !== false;
+                  const totalKg = lot.totalKg ?? lot.availableKg;
+                  const soldKg = lot.soldKg ?? Math.max(0, totalKg - lot.availableKg);
 
-                    return (
-                      <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9', verticalAlign: 'middle' }}>
-                        <td style={{ padding: '14px 10px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <img
-                              src={item.imageUrl || '/product-photos/avocado-034.webp'}
-                              alt={item.name}
-                              style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover', border: '1px solid #e2e8f0' }}
-                              onError={e => {
-                                (e.currentTarget as HTMLImageElement).src = '/product-photos/avocado-034.webp';
-                              }}
-                            />
-                            <div>
-                              <strong style={{ fontSize: '1rem', color: '#0f172a', display: 'block' }}>{item.name}</strong>
-                              <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Mã: {item.id}</span>
-                            </div>
-                          </div>
-                        </td>
-                        <td style={{ padding: '14px 10px', color: '#475569', fontSize: '0.9rem' }}>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            <LucideIcon name="mapPin" size={13} /> {item.originLabel || 'Việt Nam'}
-                          </div>
-                          <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '2px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            <LucideIcon name="package" size={13} /> {item.packagingLabel || 'Theo kg'}
-                          </div>
-                        </td>
-                        <td style={{ padding: '14px 10px' }}>
-                          <strong style={{ color: '#16a34a', fontSize: '1.05rem' }}>{money(item.publicPricePerKg)}</strong>
-                          <span style={{ fontSize: '0.85rem', color: '#64748b' }}> /kg</span>
-                        </td>
-                        <td style={{ padding: '14px 10px' }}>
-                          <strong style={{ color: item.availableKg > 0 ? '#1e293b' : '#ef4444' }}>
-                            {item.availableKg.toLocaleString('vi-VN')} kg
-                          </strong>
-                        </td>
-                        <td style={{ padding: '14px 10px' }}>
-                          {isLive ? (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600, background: '#dcfce7', color: '#14532d' }}>
-                              Đang mở bán
+                  return (
+                    <tr key={lot.id}>
+                      <td>
+                        <div className="fg-lot-identity">
+                          <img
+                            className="fg-lot-thumb"
+                            src={lot.imageUrl || '/product-photos/avocado-034.webp'}
+                            alt={lot.name}
+                            onError={e => {
+                              (e.currentTarget as HTMLImageElement).src = '/product-photos/avocado-034.webp';
+                            }}
+                          />
+                          <div>
+                            <span className={`fg-lot-name ${colorClass}`}>
+                              {lot.name} • {lot.grade ? GRADE_META[lot.grade].shortLabel : lot.variety || 'Loại 1'}{' '}
+                              {lot.lotCode ? `(${lot.lotCode})` : ''}
                             </span>
+                            <div className="fg-lot-meta">
+                              <LucideIcon name="mapPin" size={12} /> {lot.originLabel || 'Gia Lai / Tây Nguyên'}
+                            </div>
+                            {lot.priceSubmittedAt && (
+                              <div className="fg-lot-meta">
+                                {new Date(lot.priceSubmittedAt).toLocaleString('vi-VN', {
+                                  day: '2-digit',
+                                  month: '2-digit',
+                                  year: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td>
+                        <div style={{ fontSize: '0.76rem', color: '#64748b' }}>Giá đề xuất bán:</div>
+                        <div className={`fg-price-main ${bandClass}`}>{money(displayPrice)}/kg</div>
+                        {lot.wholesaleTiersEnabled && lot.wholesaleTiers && lot.wholesaleTiers.length > 0 && (
+                          <div className="fg-tier-summary">
+                            {lot.wholesaleTiers
+                              .map(t => `${t.label.replace(/\s+/g, '')}: ${money(t.pricePerKg)}`)
+                              .join(' | ')}
+                          </div>
+                        )}
+                        {lot.referenceMinPrice && lot.referenceMaxPrice && (
+                          <div className={`fg-band-chip ${bandClass}`}>
+                            <span>
+                              {band.position === 'IN_RANGE' ? '✓ ' : '⚠ '}
+                              {band.badgeText}
+                            </span>
+                            <span>
+                              ({money(lot.referenceMinPrice)} – {money(lot.referenceMaxPrice)} / kg)
+                            </span>
+                          </div>
+                        )}
+                      </td>
+
+                      <td>
+                        <span className={`fg-status-badge tone-${statusMeta.tone}`}>
+                          {statusMeta.label}
+                        </span>
+                        <div className={`fg-status-note${status === 'NEED_DISCUSSION' || status === 'REJECTED' ? ' is-alert' : ''}`}>
+                          {lot.adminPriceNote || statusMeta.description}
+                        </div>
+                      </td>
+
+                      <td>
+                        <div className="fg-ripeness-badge">
+                          {lot.ripenessPercent ?? 85}% Chín
+                        </div>
+                        <div className="fg-cert-list">
+                          {lot.certifications && lot.certifications.length > 0 ? (
+                            lot.certifications.map(cert => (
+                              <span key={cert} className="fg-cert-badge">
+                                ● {cert}
+                              </span>
+                            ))
                           ) : (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600, background: '#f1f5f9', color: '#334155' }}>
-                              Tạm ẩn
+                            <span style={{ fontSize: '0.76rem', color: '#94a3b8' }}>Không chứng chỉ</span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td>
+                        <div className="fg-qty-stack">
+                          <div>Tổng: <strong>{totalKg.toLocaleString('vi-VN')} kg</strong></div>
+                          <div>Bán: <strong>{soldKg.toLocaleString('vi-VN')} kg</strong></div>
+                          <div>Còn: <strong>{lot.availableKg.toLocaleString('vi-VN')} kg</strong></div>
+                        </div>
+                      </td>
+
+                      <td>
+                        <div className="fg-action-col">
+                          {status === 'NEED_DISCUSSION' && (
+                            <button
+                              type="button"
+                              className="fg-btn-discuss"
+                              onClick={() => setResponseModal({ lot, mode: 'DISCUSSION_REPLY' })}
+                            >
+                              Thảo luận &amp; Nêu lý do
+                            </button>
+                          )}
+
+                          {status === 'PRICE_REVISION_REQUESTED' && (
+                            <button
+                              type="button"
+                              className="fg-btn-revise"
+                              onClick={() => setResponseModal({ lot, mode: 'PRICE_REVISION' })}
+                            >
+                              Sửa giá theo yêu cầu
+                            </button>
+                          )}
+
+                          {(status === 'PENDING_CONFIRMATION' || status === 'REVISION_SUBMITTED') && (
+                            <span className="fg-locked-label">
+                              <LucideIcon name="lock" size={12} /> Duyệt bởi Admin
                             </span>
                           )}
-                          {item.moderationStatus === 'PENDING_MODERATION' && (
-                            <div style={{ marginTop: '6px', fontSize: '0.78rem', fontWeight: 600, background: '#fef2f2', color: '#991b1b', padding: '4px 8px', borderRadius: '6px', border: '1px solid #fecaca' }}>
-                              Chờ kiểm duyệt Lớp 4{item.moderationNote ? `: ${item.moderationNote}` : ''}
-                            </div>
-                          )}
-                          {item.moderationStatus === 'WARNING' && (
-                            <div style={{ marginTop: '6px', fontSize: '0.78rem', fontWeight: 600, background: '#fef3c7', color: '#80500f', padding: '4px 8px', borderRadius: '6px', border: '1px solid #fde68a' }}>
-                              Cảnh báo mùa vụ / sản lượng{item.moderationNote ? `: ${item.moderationNote}` : ''}
-                            </div>
-                          )}
-                          {qc?.yieldPercent && (
-                            <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: '4px' }}>
-                              Đạt chuẩn: {qc.yieldPercent}%
-                            </div>
-                          )}
-                        </td>
-                        <td style={{ padding: '14px 10px', textAlign: 'center' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                            {/* Xem trên sàn */}
-                            <Link
-                              to={`/customer/products/${item.id}`}
-                              target="_blank"
-                              title="Xem trang sản phẩm phía người mua"
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '6px 10px',
-                                borderRadius: '6px',
-                                fontSize: '0.85rem',
-                                fontWeight: 600,
-                                textDecoration: 'none',
-                                background: '#eff6ff',
-                                color: '#2563eb',
-                                border: '1px solid #bfdbfe',
-                              }}
-                            >
-                              <LucideIcon name="eye" size={14} /> Xem
-                            </Link>
 
-                            {/* Chỉnh sửa */}
-                            <Link
-                              to={`/supplier/products/${item.id}/edit`}
-                              title="Chỉnh sửa giá, tồn kho, tên sản phẩm"
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '6px 10px',
-                                borderRadius: '6px',
-                                fontSize: '0.85rem',
-                                fontWeight: 600,
-                                textDecoration: 'none',
-                                background: '#f8fafc',
-                                color: '#334155',
-                                border: '1px solid #cbd5e1',
-                              }}
-                            >
-                              <LucideIcon name="pencil" size={14} /> Sửa
-                            </Link>
-
-                            {/* Tạm ẩn / Mở bán */}
+                          {(status === 'APPROVED' || status === 'ACTIVE_SELLING') && (
                             <button
                               type="button"
-                              disabled={!!busy}
-                              onClick={() => void toggle(item)}
-                              title={item.active ? 'Tạm dừng hiển thị trên chợ sỉ' : 'Mở bán lại cho khách F&B'}
-                              style={{
-                                padding: '6px 10px',
-                                borderRadius: '6px',
-                                fontSize: '0.85rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                background: item.active ? '#fff7ed' : '#f0fdf4',
-                                color: item.active ? '#c2410c' : '#15803d',
-                                border: `1px solid ${item.active ? '#fed7aa' : '#bbf7d0'}`,
-                              }}
+                              className={status === 'ACTIVE_SELLING' ? 'fg-btn-outline' : 'fg-btn-approve'}
+                              disabled={busy === lot.id}
+                              onClick={() => void handleToggleSelling(lot)}
                             >
-                              {busy === item.id ? '...' : item.active ? 'Ẩn' : 'Bán'}
+                              {busy === lot.id ? '...' : status === 'ACTIVE_SELLING' ? 'Tạm ẩn khỏi sàn' : 'Mở bán ngay'}
                             </button>
+                          )}
 
-                            {/* Xóa sản phẩm */}
+                          <button
+                            type="button"
+                            className="fg-btn-outline"
+                            onClick={() => setResponseModal({ lot, mode: 'DETAIL' })}
+                          >
+                            Xem chi tiết
+                          </button>
+
+                          {status === 'REJECTED' && (
                             <button
                               type="button"
-                              disabled={!!busy}
-                              onClick={() => void handleDelete(item)}
-                              title="Xóa hẳn sản phẩm khỏi danh mục"
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '6px 10px',
-                                borderRadius: '6px',
-                                fontSize: '0.85rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                background: '#fef2f2',
-                                color: '#dc2626',
-                                border: '1px solid #fecaca',
-                              }}
+                              className="fg-btn-outline"
+                              style={{ color: '#dc2626', borderColor: '#fecaca' }}
+                              disabled={busy === lot.id}
+                              onClick={() => void handleDelete(lot)}
                             >
-                              {busy === item.id ? '...' : <><LucideIcon name="trash" size={14} /> Xóa</>}
+                              Xóa lô
                             </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-            {filteredListings.length === 0 && (
-              <p style={{ textAlign: 'center', padding: '32px 0', color: '#64748b' }}>
-                Không có nông sản nào phù hợp với bộ lọc hiện tại.
-              </p>
-            )}
-          </section>
+          {filteredListings.length === 0 && (
+            <p style={{ textAlign: 'center', padding: '32px 16px', color: '#64748b', margin: 0 }}>
+              Không có lô nông sản nào khớp với bộ lọc hiện tại.
+            </p>
+          )}
+        </section>
+      )}
 
-          <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginTop: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            <LucideIcon name="lightbulb" size={14} /> Mẹo: Khi nhà vườn bấm <strong>"Thêm nông sản mới"</strong>, sản phẩm sẽ được tự động đồng bộ vào hệ thống dữ liệu và hiển thị ngay trên Chợ Sỉ cho khách hàng F&B đặt mua.
-          </p>
-        </>
+      <SetLotPricingModal
+        open={createOpen}
+        supplierId={supplierId}
+        defaultRegion={supplierRegion}
+        commodities={commodities}
+        onClose={() => setCreateOpen(false)}
+        onSubmitted={() => setRevision(v => v + 1)}
+      />
+
+      {responseModal && (
+        <LotPriceResponseModal
+          lot={responseModal.lot}
+          mode={responseModal.mode}
+          supplierId={supplierId}
+          onClose={() => setResponseModal(null)}
+          onUpdated={() => setRevision(v => v + 1)}
+        />
       )}
     </>
   );

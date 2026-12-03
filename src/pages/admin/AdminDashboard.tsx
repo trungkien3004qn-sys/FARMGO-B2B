@@ -21,6 +21,7 @@ import { LucideIcon } from '../../components/shared/LucideIcon';
 const navigation = [
   { title: 'Quản trị hệ thống', items: [
     { to: '/admin/approvals', label: 'Duyệt Doanh Nghiệp F&B', mark: 'building' },
+    { to: '/admin/products', label: 'Duyệt giá & Lô hàng', mark: 'tag' },
     { to: '/admin/suppliers', label: 'Nhà cung cấp', mark: 'sprout' },
     { to: '/admin/quality', label: 'Kiểm duyệt nhà cung cấp', mark: 'shieldCheck' },
     { to: '/admin/claims', label: 'Khiếu nại SLA 2h', mark: 'alertTriangle' },

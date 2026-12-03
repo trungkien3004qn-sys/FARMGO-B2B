@@ -49,3 +49,12 @@ Dữ liệu v5 bổ sung hai mảng tùy chọn `greenPickups` và `greenVoucher
 Quán đăng ký thu gom ở FARMGO Xanh. Cổng HTX mô phỏng xác nhận yêu cầu, điều xe và cân tại quán theo chuỗi WAITING → CONFIRMED → EN_ROUTE → COMPLETE. COMPLETE lưu số kg thực tế và thời điểm cộng điểm đúng một lần. Khi nhập xưởng, ghi thêm receivedAt trên cùng yêu cầu và không cộng lại điểm. Các bản ghi COMPLETE trước đây tiếp tục giữ điểm và chỉ tính vào lượng nhập xưởng khi có receivedAt.
 
 Dữ liệu thương mại HTX là phần mở rộng tùy chọn của bản lưu v5. Cổng dùng danh mục, tồn và đơn vật tư mẫu riêng. Khi chuyển đơn đang chờ sang đang giao, trừ tồn một lần. Doanh thu tính từ đơn đã giao. Cổng HTX là môi trường thao tác mô phỏng mở qua đường dẫn riêng.
+
+## Set giá & Duyệt giá lô hàng (Seller & Admin)
+
+Mở rộng trên `ProductListing` với 8 trạng thái duyệt giá (`PriceApprovalStatus`): `PENDING_CONFIRMATION` (Chờ xác nhận), `NEED_DISCUSSION` (Chờ thảo luận), `PRICE_REVISION_REQUESTED` (Yêu cầu sửa giá), `REVISION_SUBMITTED` (Chờ xác nhận yêu cầu), `APPROVED` (Đã xác nhận), `ACTIVE_SELLING` (Đang đăng bán), `SOLD_OUT` (Đã bán xong), `REJECTED` (Bị từ chối).
+
+- Mỗi lô hàng có thể khai báo phân loại (`GRADE_1` / `GRADE_2` / `GRADE_3`), độ chín (`ripenessPercent`), chứng chỉ tùy chọn (`certifications`), khung giá tham chiếu vùng (`referenceMinPrice`, `referenceMaxPrice`), giá đề xuất (`proposedPricePerKg`), và bậc giá sỉ theo sản lượng (`wholesaleTiers`: 10–29kg, 30–50kg, >50kg).
+- Lô mới tạo từ luồng đăng lô set giá đi vào `PENDING_CONFIRMATION` (`active = false`) và chỉ hiển thị trên Chợ Sỉ sau khi Admin duyệt (`ACTIVE_SELLING`). Dữ liệu cũ không có `priceApprovalStatus` vẫn giữ tương thích ngược.
+- `pricingService.ts` cung cấp: `getReferencePriceBands`, `updateReferencePriceBand`, `submitLotPricing`, `respondToPriceReview`, `reviewProductPrice`, `toggleApprovedLotSelling`, `evaluatePriceBand`.
+- Admin xử lý duyệt giá tại `/admin/products` (`PricingPage`): Duyệt & mở bán, Duyệt (chưa mở bán), Mở thảo luận, Yêu cầu sửa giá (kèm giá gợi ý & ghi chú), hoặc Từ chối (bắt buộc lý do). Nhà vườn phản hồi thảo luận hoặc sửa giá sẽ chuyển lô sang `REVISION_SUBMITTED` để Admin xác nhận lại.

@@ -97,6 +97,24 @@ export interface ProductListing {
   moderationStatus?: 'APPROVED' | 'WARNING' | 'PENDING_MODERATION';
   moderationNote?: string;
   seasonMonths?: number[];
+  // Lot pricing & Admin price-approval workflow
+  lotCode?: string;
+  grade?: LotGrade;
+  ripenessPercent?: number;
+  certifications?: string[];
+  totalKg?: number;
+  soldKg?: number;
+  referenceMinPrice?: number;
+  referenceMaxPrice?: number;
+  proposedPricePerKg?: number;
+  wholesaleTiersEnabled?: boolean;
+  wholesaleTiers?: WholesalePriceTier[];
+  priceApprovalStatus?: PriceApprovalStatus;
+  adminPriceNote?: string;
+  adminSuggestedPrice?: number;
+  priceDiscussion?: PriceDiscussionEntry[];
+  priceSubmittedAt?: string;
+  priceReviewedAt?: string;
 }
 export interface CustomerProduct extends ProductListing {
   qc?: QualityReview;
@@ -234,3 +252,22 @@ export type {
 import type { QualityReview } from './governance';
 export type { DeliverySlot, EscrowAllocation, LedgerEntry, Withdrawal, FinanceSnapshot } from './finance';
 import type { DeliverySlot } from './finance';
+export type {
+  LotGrade,
+  PriceApprovalStatus,
+  PriceBandPosition,
+  WholesalePriceTier,
+  ReferencePriceBand,
+  PriceDiscussionEntry,
+  SubmitLotPricingInput,
+  SupplierPriceResponseInput,
+  AdminPriceDecision,
+  AdminPriceReviewInput,
+  UpdateReferenceBandInput,
+} from './pricing';
+import type {
+  LotGrade,
+  PriceApprovalStatus,
+  WholesalePriceTier,
+  PriceDiscussionEntry,
+} from './pricing';

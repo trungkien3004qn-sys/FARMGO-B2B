@@ -19,6 +19,13 @@ export function eligible(s: DemoState, id: string): boolean {
 }
 export function visible(s: DemoState, p: T.ProductListing): boolean {
   if (p.active === false) return false;
+  if (
+    p.priceApprovalStatus &&
+    p.priceApprovalStatus !== 'ACTIVE_SELLING' &&
+    p.priceApprovalStatus !== 'APPROVED'
+  ) {
+    return false;
+  }
   const qc = s.qualityReviews?.find(q => q.productId === p.id);
   if (qc && qc.status === 'REJECTED') return false;
   return true;
