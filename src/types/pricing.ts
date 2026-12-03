@@ -91,3 +91,39 @@ export interface UpdateReferenceBandInput {
   maxPricePerKg: number;
   regionLabel?: string;
 }
+
+export type MarketSourceMode = 'LIVE_FETCH' | 'CSV_IMPORT' | 'FALLBACK_SEED';
+
+export interface MarketPriceSnapshot {
+  id?: string;
+  commodityId: string;
+  commodityName: string;
+  regionLabel: string;
+  marketPriceVnd: number;
+  previousPriceVnd: number;
+  changePercent: number;
+  sourceName: string;
+  sourceMode: MarketSourceMode;
+  sourceUrl: string;
+  fetchedAt: string;
+}
+
+export interface AutoPricingConfig {
+  id: string;
+  bandSpreadPercent: number;
+  shockThresholdPercent: number;
+  autoApplyEnabled: boolean;
+  lastSyncedAt?: string | null;
+}
+
+export interface MarketPriceFeedResponse {
+  backendConnected: boolean;
+  sourceUrl: string;
+  config: AutoPricingConfig;
+  snapshots: MarketPriceSnapshot[];
+  message?: string;
+  fetchStatus?: 'LIVE_OK' | 'LIVE_PARTIAL' | 'FALLBACK_CACHE' | 'LOCAL_FALLBACK';
+  liveMatched?: number;
+  autoAppliedCount?: number;
+}
+

@@ -22,10 +22,11 @@ import { HubProductGallery } from '../../components/shared/HubProductPhotos';
 import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 import { money } from '../../components/shared/useCatalog';
 import { LucideIcon } from '../../components/shared/LucideIcon';
+import { MarketPriceMonitorPanel } from './MarketPriceMonitorPanel';
 import '../supplier/seller-pricing.css';
 
 type AdminLot = ProductListing & { supplierName: string; supplierRegion: string };
-type AdminView = 'APPROVALS' | 'REFERENCE_BANDS' | 'GALLERY';
+type AdminView = 'APPROVALS' | 'MARKET_MONITOR' | 'REFERENCE_BANDS' | 'GALLERY';
 type StatusFilter = 'ACTION_NEEDED' | 'ALL' | PriceApprovalStatus;
 
 function AdminReviewModal({
@@ -402,6 +403,13 @@ export function PricingPage() {
           </button>
           <button
             type="button"
+            className={`fg-tab-btn${view === 'MARKET_MONITOR' ? ' is-active' : ''}`}
+            onClick={() => setView('MARKET_MONITOR')}
+          >
+            Theo dõi Giá Thị Trường
+          </button>
+          <button
+            type="button"
             className={`fg-tab-btn${view === 'REFERENCE_BANDS' ? ' is-active' : ''}`}
             onClick={() => setView('REFERENCE_BANDS')}
           >
@@ -423,6 +431,11 @@ export function PricingPage() {
         <LoadingSpinner />
       ) : view === 'GALLERY' ? (
         <HubProductGallery />
+      ) : view === 'MARKET_MONITOR' ? (
+        <MarketPriceMonitorPanel
+          referenceBands={bands}
+          onBandsUpdated={() => setRevision(v => v + 1)}
+        />
       ) : view === 'REFERENCE_BANDS' ? (
         <section className="fg-lot-table-wrap">
           <div style={{ padding: '14px 16px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>

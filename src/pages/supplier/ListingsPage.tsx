@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { Commodity, PriceApprovalStatus, ProductListing } from '../../types';
+import type { Commodity, MarketPriceSnapshot, PriceApprovalStatus, ProductListing, ReferencePriceBand } from '../../types';
 import {
   getBusinessProfiles,
   getCommodities,
   getDemoSession,
+  getMarketPriceFeed,
+  getReferencePriceBands,
   getSupplierListings,
   getSupplierYieldSummary,
   getSuppliers,
@@ -15,6 +17,7 @@ import {
   PRICE_STATUS_META,
   evaluatePriceBand,
   resolveLotPriceStatus,
+  roundTo500,
 } from '../../services/demoService';
 import type { SupplierYieldSummary } from '../../services/governanceService';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
@@ -46,6 +49,10 @@ export function ListingsPage() {
 
   const [listings, setListings] = useState<ProductListing[]>([]);
   const [commodities, setCommodities] = useState<Commodity[]>([]);
+  const [marketSnapshots, setMarketSnapshots] = useState<MarketPriceSnapshot[]>([]);
+  const [referenceBands, setReferenceBands] = useState<ReferencePriceBand[]>([]);
+  const [showMarketStrip, setShowMarketStrip] = useState(true);
+  const [selectedCommodityForNew, setSelectedCommodityForNew] = useState<string | undefined>();
   const [supplierId, setSupplierId] = useState('supplier-1');
   const [supplierName, setSupplierName] = useState('');
   const [supplierRegion, setSupplierRegion] = useState('Gia Lai / Tây Nguyên');
@@ -69,12 +76,14 @@ export function ListingsPage() {
       try {
         const session = await getDemoSession();
         const activeId = session.activeSupplierId || 'supplier-1';
-        const [products, suppliers, comms, profiles, yieldInfo] = await Promise.all([
+        const [products, suppliers, comms, profiles, yieldInfo, marketFeed, bands] = await Promise.all([
           getSupplierListings(activeId),
           getSuppliers(),
           getCommodities(),
           getBusinessProfiles(),
           getSupplierYieldSummary(activeId),
+          getMarketPriceFeed(),
+          getReferencePriceBands(),
         ]);
         if (!disposed && current === request) {
           const prof = profiles.find(p => p.id === activeId && p.role === 'SUPPLIER');
@@ -98,6 +107,8 @@ export function ListingsPage() {
           setYieldSummary(yieldInfo);
           setCommodities(comms);
           setListings(products);
+          setMarketSnapshots(marketFeed.snapshots || []);
+          setReferenceBands(bands);
           setError(undefined);
         }
       } catch (err) {
@@ -285,6 +296,96 @@ export function ListingsPage() {
 
       {error && <ErrorMessage message={error} onRetry={() => setRevision(v => v + 1)} />}
 
+      {/* Market Suggested Price Strip for Seller */}
+      {!loading && marketSnapshots.length > 0 && (
+        <section className="fg-filter-card" aria-label="Giá gợi ý thị trường hôm nay">
+          <div className="fg-filter-row">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <strong style={{ fontSize: '0.9rem', color: '#0f172a' }}>
+                Giá gợi ý thị trường hôm nay
+              </strong>
+              <span className="fg-status-badge tone-green">Nguồn: thitruongnongsan.gov.vn &amp; Admin FARMGO</span>
+            </div>
+            <button
+              type="button"
+              className="fg-btn-outline"
+              onClick={() => setShowMarketStrip(prev => !prev)}
+            >
+              {showMarketStrip ? 'Thu gọn bảng giá' : `Xem ${marketSnapshots.length} mặt hàng`}
+            </button>
+          </div>
+
+          {showMarketStrip && (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))',
+                gap: 10,
+              }}
+            >
+              {marketSnapshots.slice(0, 8).map(snap => {
+                const band = referenceBands.find(
+                  b => b.commodityId === snap.commodityId && b.grade === 'GRADE_1'
+                );
+                return (
+                  <div
+                    key={snap.commodityId}
+                    style={{
+                      border: '1px solid #e2e8f0',
+                      borderRadius: 10,
+                      padding: '10px 12px',
+                      background: '#f8fafc',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <strong style={{ fontSize: '0.86rem', color: '#0f172a' }}>{snap.commodityName}</strong>
+                      <span
+                        style={{
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          color:
+                            snap.changePercent > 0
+                              ? '#dc2626'
+                              : snap.changePercent < 0
+                              ? '#15803d'
+                              : '#64748b',
+                        }}
+                      >
+                        {snap.changePercent > 0 ? `+${snap.changePercent}%` : `${snap.changePercent}%`}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '1rem', fontWeight: 800, color: '#15803d' }}>
+                      {money(snap.marketPriceVnd)}/kg
+                    </div>
+                    {band && (
+                      <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                        Khung Loại 1: {money(band.minPricePerKg)} – {money(band.maxPricePerKg)}
+                      </div>
+                    )}
+                    {canSell && (
+                      <button
+                        type="button"
+                        className="fg-btn-outline"
+                        style={{ marginTop: 4, padding: '5px 8px', fontSize: '0.74rem' }}
+                        onClick={() => {
+                          setSelectedCommodityForNew(snap.commodityId);
+                          setCreateOpen(true);
+                        }}
+                      >
+                        + Đăng lô theo giá này
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Filter Bar */}
       <section className="fg-filter-card" aria-label="Bộ lọc trạng thái lô hàng">
         <div className="fg-filter-row">
@@ -457,6 +558,25 @@ export function ListingsPage() {
                             </span>
                           </div>
                         )}
+                        {(() => {
+                          const snap = marketSnapshots.find(m => m.commodityId === lot.commodityId);
+                          if (!snap) return null;
+                          const factor = lot.grade ? GRADE_META[lot.grade].factor : 1;
+                          const suggested = roundTo500(snap.marketPriceVnd * factor);
+                          return (
+                            <div style={{ fontSize: '0.73rem', color: '#475569', marginTop: 5 }}>
+                              Gợi ý thị trường: <strong>{money(suggested)}/kg</strong>{' '}
+                              <span
+                                style={{
+                                  fontWeight: 700,
+                                  color: snap.changePercent > 0 ? '#dc2626' : snap.changePercent < 0 ? '#15803d' : '#64748b',
+                                }}
+                              >
+                                ({snap.changePercent > 0 ? `+${snap.changePercent}%` : `${snap.changePercent}%`})
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       <td>
@@ -573,7 +693,11 @@ export function ListingsPage() {
         supplierId={supplierId}
         defaultRegion={supplierRegion}
         commodities={commodities}
-        onClose={() => setCreateOpen(false)}
+        initialCommodityId={selectedCommodityForNew}
+        onClose={() => {
+          setCreateOpen(false);
+          setSelectedCommodityForNew(undefined);
+        }}
         onSubmitted={() => setRevision(v => v + 1)}
       />
 

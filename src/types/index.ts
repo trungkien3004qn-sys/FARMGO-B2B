@@ -264,6 +264,10 @@ export type {
   AdminPriceDecision,
   AdminPriceReviewInput,
   UpdateReferenceBandInput,
+  MarketSourceMode,
+  MarketPriceSnapshot,
+  AutoPricingConfig,
+  MarketPriceFeedResponse,
 } from './pricing';
 import type {
   LotGrade,

@@ -521,3 +521,392 @@ export async function getAllPricingLots(): Promise<(T.ProductListing & { supplie
     };
   });
 }
+
+// === MARKET PRICE INTELLIGENCE & AUTO-PRICING ===
+
+export const GOV_MARKET_PORTAL_URL = 'https://thitruongnongsan.gov.vn/vn/tm.aspx';
+
+const LOCAL_MARKET_KEYWORDS: Record<string, string[]> = {
+  'ca-chua-gia-lai': ['ca chua', 'tomato'],
+  'mit-gia-lai': ['mit', 'mit thai'],
+  'xa-lach-gia-lai': ['xa lach', 'rau xa lach'],
+  'bo-gia-lai': ['bo sap', 'bo 034', 'bo'],
+  'khoai-lang-gia-lai': ['khoai lang', 'khoai lang mat'],
+  'xoai-gia-lai': ['xoai', 'xoai cat'],
+  'thanh-long-gia-lai': ['thanh long'],
+  'cam-gia-lai': ['cam sanh', 'cam'],
+  'chanh-day-gia-lai': ['chanh day', 'chanh leo'],
+  'sau-rieng-gia-lai': ['sau rieng'],
+  'chuoi-gia-lai': ['chuoi'],
+  'dua-leo-gia-lai': ['dua leo', 'dua chuot'],
+  'ot-gia-lai': ['ot chi thien', 'ot'],
+  'khoai-tay-gia-lai': ['khoai tay'],
+  'buoi-gia-lai': ['buoi', 'buoi da xanh'],
+};
+
+function normalizeVi(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
+}
+
+function calcPct(current: number, prev: number): number {
+  if (!prev || prev <= 0) return 0;
+  return Number((((current - prev) / prev) * 100).toFixed(1));
+}
+
+function parseCsvPrice(raw: string): number | null {
+  const cleaned = raw.replace(/[^\d.,]/g, '').trim();
+  if (!cleaned) return null;
+  const digitsOnly = cleaned.replace(/[.,](?=\d{3}(\D|$))/g, '');
+  const numeric = Number(digitsOnly.replace(',', '.'));
+  if (!Number.isFinite(numeric) || numeric <= 0) return null;
+  const vnd = numeric < 500 ? Math.round(numeric * 1000) : Math.round(numeric);
+  if (vnd < 1000 || vnd > 500000) return null;
+  return roundTo500(vnd);
+}
+
+function getLocalMarketSeed(state: DemoState): {
+  config: T.AutoPricingConfig;
+  snapshots: T.MarketPriceSnapshot[];
+} {
+  const config: T.AutoPricingConfig = state.autoPricingConfig ?? {
+    id: 'default',
+    bandSpreadPercent: 12,
+    shockThresholdPercent: 10,
+    autoApplyEnabled: false,
+    lastSyncedAt: null,
+  };
+
+  if (state.marketPriceSnapshots && state.marketPriceSnapshots.length > 0) {
+    return { config, snapshots: state.marketPriceSnapshots };
+  }
+
+  const snapshots: T.MarketPriceSnapshot[] = Object.entries(DEFAULT_BASE_BANDS).map(([cid, band], idx) => {
+    const commodity = state.commodities.find(c => c.id === cid);
+    const mid = roundTo500((band.min + band.max) / 2);
+    const prev = idx % 3 === 0 ? roundTo500(mid * 0.96) : idx % 3 === 1 ? roundTo500(mid * 1.03) : mid;
+    return {
+      commodityId: cid,
+      commodityName: commodity?.name || cid,
+      regionLabel: band.region,
+      marketPriceVnd: mid,
+      previousPriceVnd: prev,
+      changePercent: calcPct(mid, prev),
+      sourceName: 'thitruongnongsan.gov.vn',
+      sourceMode: 'FALLBACK_SEED',
+      sourceUrl: GOV_MARKET_PORTAL_URL,
+      fetchedAt: state.demoNow,
+    };
+  });
+
+  return { config, snapshots };
+}
+
+export async function getMarketPriceFeed(): Promise<T.MarketPriceFeedResponse> {
+  try {
+    const res = await api.getMarketPrices();
+    if (res && Array.isArray(res.snapshots)) {
+      await mutate('DATA_CHANGED', state => {
+        state.marketPriceSnapshots = res.snapshots;
+        state.autoPricingConfig = res.config;
+      });
+      return {
+        backendConnected: true,
+        sourceUrl: res.sourceUrl || GOV_MARKET_PORTAL_URL,
+        config: res.config,
+        snapshots: res.snapshots,
+      };
+    }
+  } catch {
+    // Backend offline -> fallback to local state seamlessly
+  }
+
+  const state = readState();
+  const local = getLocalMarketSeed(state);
+  return {
+    backendConnected: false,
+    sourceUrl: GOV_MARKET_PORTAL_URL,
+    config: local.config,
+    snapshots: local.snapshots,
+    fetchStatus: 'LOCAL_FALLBACK',
+    message: 'Đang dùng bộ nhớ cục bộ (khởi chạy Backend bằng npm run dev:all để đồng bộ qua SQLite & server proxy).',
+  };
+}
+
+export async function updateAutoPricingConfig(patch: {
+  bandSpreadPercent?: number;
+  shockThresholdPercent?: number;
+  autoApplyEnabled?: boolean;
+}): Promise<{ backendConnected: boolean; config: T.AutoPricingConfig }> {
+  let backendConnected = false;
+  let serverConfig: T.AutoPricingConfig | undefined;
+  try {
+    serverConfig = await api.updateAutoPricingConfig(patch);
+    backendConnected = true;
+  } catch {
+    // Fallback local
+  }
+
+  const saved = await mutate('DATA_CHANGED', state => {
+    const current = getLocalMarketSeed(state).config;
+    const next: T.AutoPricingConfig = serverConfig ?? {
+      ...current,
+      bandSpreadPercent:
+        patch.bandSpreadPercent !== undefined
+          ? Math.min(35, Math.max(3, Math.round(patch.bandSpreadPercent)))
+          : current.bandSpreadPercent,
+      shockThresholdPercent:
+        patch.shockThresholdPercent !== undefined
+          ? Math.min(40, Math.max(2, Math.round(patch.shockThresholdPercent)))
+          : current.shockThresholdPercent,
+      autoApplyEnabled:
+        patch.autoApplyEnabled !== undefined ? patch.autoApplyEnabled : current.autoApplyEnabled,
+    };
+    state.autoPricingConfig = next;
+    return next;
+  });
+
+  return { backendConnected, config: saved };
+}
+
+export async function applyMarketPricesToReferenceBands(options?: {
+  commodityIds?: string[];
+  onlySafe?: boolean;
+}): Promise<{ appliedCount: number; skippedShockCount: number }> {
+  return mutate('DATA_CHANGED', state => {
+    const { config, snapshots } = getLocalMarketSeed(state);
+    const spread = (config.bandSpreadPercent || 12) / 100;
+    const shockLimit = config.shockThresholdPercent || 10;
+    const targetList = options?.commodityIds?.length
+      ? snapshots.filter(s => options.commodityIds!.includes(s.commodityId))
+      : snapshots;
+
+    const bands = state.referencePriceBands ? [...state.referencePriceBands] : [];
+    let appliedCount = 0;
+    let skippedShockCount = 0;
+
+    for (const snap of targetList) {
+      if (options?.onlySafe && Math.abs(snap.changePercent) > shockLimit) {
+        skippedShockCount += 1;
+        continue;
+      }
+
+      const grades: T.LotGrade[] = ['GRADE_1', 'GRADE_2', 'GRADE_3'];
+      for (const grade of grades) {
+        const factor = GRADE_META[grade].factor;
+        const baseForGrade = snap.marketPriceVnd * factor;
+        const minPricePerKg = roundTo500(baseForGrade * (1 - spread));
+        const maxPricePerKg = Math.max(minPricePerKg + 500, roundTo500(baseForGrade * (1 + spread)));
+        const suggestedPricePerKg = roundTo500((minPricePerKg + maxPricePerKg) / 2);
+
+        const nextBand: T.ReferencePriceBand = {
+          commodityId: snap.commodityId,
+          commodityName: snap.commodityName,
+          regionLabel: snap.regionLabel,
+          grade,
+          minPricePerKg,
+          maxPricePerKg,
+          suggestedPricePerKg,
+          updatedAt: state.demoNow,
+        };
+
+        const idx = bands.findIndex(b => b.commodityId === snap.commodityId && b.grade === grade);
+        if (idx >= 0) bands[idx] = nextBand;
+        else bands.push(nextBand);
+      }
+      appliedCount += 1;
+    }
+
+    state.referencePriceBands = bands;
+    return { appliedCount, skippedShockCount };
+  });
+}
+
+export async function syncMarketPricesFromGov(): Promise<T.MarketPriceFeedResponse> {
+  try {
+    const res = await api.syncMarketPrices();
+    if (res && Array.isArray(res.snapshots)) {
+      await mutate('DATA_CHANGED', state => {
+        state.marketPriceSnapshots = res.snapshots;
+        state.autoPricingConfig = res.config;
+      });
+      let autoAppliedCount = 0;
+      if (res.config?.autoApplyEnabled) {
+        const applied = await applyMarketPricesToReferenceBands({ onlySafe: true });
+        autoAppliedCount = applied.appliedCount;
+      }
+      return {
+        backendConnected: true,
+        sourceUrl: res.sourceUrl || GOV_MARKET_PORTAL_URL,
+        config: res.config,
+        snapshots: res.snapshots,
+        fetchStatus: res.fetchStatus,
+        liveMatched: res.liveMatched,
+        message: res.message,
+        autoAppliedCount,
+      };
+    }
+  } catch {
+    // Fallback local simulation if backend is not running
+  }
+
+  const localRes = await mutate('DATA_CHANGED', state => {
+    const { config, snapshots } = getLocalMarketSeed(state);
+    const updated: T.MarketPriceSnapshot[] = snapshots.map((row, idx) => {
+      const drift = idx === 0 ? 1.12 : idx % 3 === 0 ? 1.04 : idx % 3 === 1 ? 0.97 : 1.02;
+      const nextPrice = Math.max(5000, roundTo500(row.marketPriceVnd * drift));
+      return {
+        ...row,
+        previousPriceVnd: row.marketPriceVnd,
+        marketPriceVnd: nextPrice,
+        changePercent: calcPct(nextPrice, row.marketPriceVnd),
+        sourceMode: 'FALLBACK_SEED',
+        fetchedAt: new Date().toISOString(),
+      };
+    });
+    const nextConfig: T.AutoPricingConfig = {
+      ...config,
+      lastSyncedAt: new Date().toISOString(),
+    };
+    state.marketPriceSnapshots = updated;
+    state.autoPricingConfig = nextConfig;
+    return { config: nextConfig, snapshots: updated };
+  });
+
+  let autoAppliedCount = 0;
+  if (localRes.config.autoApplyEnabled) {
+    const applied = await applyMarketPricesToReferenceBands({ onlySafe: true });
+    autoAppliedCount = applied.appliedCount;
+  }
+
+  return {
+    backendConnected: false,
+    sourceUrl: GOV_MARKET_PORTAL_URL,
+    config: localRes.config,
+    snapshots: localRes.snapshots,
+    fetchStatus: 'LOCAL_FALLBACK',
+    autoAppliedCount,
+    message:
+      'Backend chưa chạy (localhost:3000) nên hệ thống đã đồng bộ bản tin giá dự phòng cục bộ. Bật Backend bằng npm run dev:all để fetch trực tiếp từ server.',
+  };
+}
+
+export async function importMarketPriceCsv(csvText: string): Promise<T.MarketPriceFeedResponse & { matchedCount: number }> {
+  check(csvText.trim().length > 0, 'Nội dung file CSV trống.');
+
+  try {
+    const res = await api.importMarketPricesCsv(csvText);
+    if (res && Array.isArray(res.snapshots)) {
+      await mutate('DATA_CHANGED', state => {
+        state.marketPriceSnapshots = res.snapshots;
+        state.autoPricingConfig = res.config;
+      });
+      let autoAppliedCount = 0;
+      if (res.config?.autoApplyEnabled && res.matchedCount > 0) {
+        const applied = await applyMarketPricesToReferenceBands({ onlySafe: true });
+        autoAppliedCount = applied.appliedCount;
+      }
+      return {
+        backendConnected: true,
+        sourceUrl: GOV_MARKET_PORTAL_URL,
+        config: res.config,
+        snapshots: res.snapshots,
+        matchedCount: res.matchedCount || 0,
+        message: res.message,
+        autoAppliedCount,
+      };
+    }
+  } catch {
+    // Fallback parse CSV locally in browser
+  }
+
+  const parsedResult = await mutate('DATA_CHANGED', state => {
+    const { config, snapshots } = getLocalMarketSeed(state);
+    const lines = csvText
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean);
+
+    const nextSnapshots = [...snapshots];
+    let matchedCount = 0;
+
+    for (const line of lines) {
+      const delimiter = line.includes(';') && !line.includes(',') ? ';' : ',';
+      const cells = line.split(delimiter).map(c => c.replace(/^"|"$/g, '').trim());
+      if (cells.length < 2) continue;
+      const normalized = normalizeVi(cells.join(' '));
+      const matchedId = Object.keys(LOCAL_MARKET_KEYWORDS).find(cid =>
+        LOCAL_MARKET_KEYWORDS[cid].some(kw => normalized.includes(kw))
+      );
+      if (!matchedId) continue;
+
+      let price: number | null = null;
+      for (let i = 1; i < cells.length; i++) {
+        price = parseCsvPrice(cells[i]);
+        if (price) break;
+      }
+      if (!price) continue;
+
+      const idx = nextSnapshots.findIndex(s => s.commodityId === matchedId);
+      if (idx >= 0) {
+        const prev = nextSnapshots[idx].marketPriceVnd;
+        nextSnapshots[idx] = {
+          ...nextSnapshots[idx],
+          previousPriceVnd: prev,
+          marketPriceVnd: price,
+          changePercent: calcPct(price, prev),
+          sourceMode: 'CSV_IMPORT',
+          fetchedAt: new Date().toISOString(),
+        };
+        matchedCount += 1;
+      }
+    }
+
+    const nextConfig: T.AutoPricingConfig = {
+      ...config,
+      lastSyncedAt: new Date().toISOString(),
+    };
+    state.marketPriceSnapshots = nextSnapshots;
+    state.autoPricingConfig = nextConfig;
+    return { config: nextConfig, snapshots: nextSnapshots, matchedCount };
+  });
+
+  let autoAppliedCount = 0;
+  if (parsedResult.config.autoApplyEnabled && parsedResult.matchedCount > 0) {
+    const applied = await applyMarketPricesToReferenceBands({ onlySafe: true });
+    autoAppliedCount = applied.appliedCount;
+  }
+
+  return {
+    backendConnected: false,
+    sourceUrl: GOV_MARKET_PORTAL_URL,
+    config: parsedResult.config,
+    snapshots: parsedResult.snapshots,
+    matchedCount: parsedResult.matchedCount,
+    autoAppliedCount,
+    message:
+      parsedResult.matchedCount > 0
+        ? `Đã nhập ${parsedResult.matchedCount} mặt hàng từ CSV (lưu cục bộ vì Backend đang tắt).`
+        : 'Không tìm thấy dòng nông sản khớp trong file CSV.',
+  };
+}
+
+export function buildSampleMarketCsv(): string {
+  return [
+    'Mat hang,Gia thi truong (VND/kg),Khu vuc,Nguon',
+    'Ca chua Beef,29000,Da Lat / Lam Dong,thitruongnongsan.gov.vn',
+    'Mit Thai,19500,Gia Lai / Tay Nguyen,thitruongnongsan.gov.vn',
+    'Bo sap 034,45000,Dak Lak / Tay Nguyen,thitruongnongsan.gov.vn',
+    'Xa lach thuy canh,22500,Da Lat / Lam Dong,thitruongnongsan.gov.vn',
+    'Khoai lang mat,24000,Ta Nung / Lam Dong,thitruongnongsan.gov.vn',
+    'Chanh day tim,28000,Dak Doa / Gia Lai,thitruongnongsan.gov.vn',
+    'Sau rieng,79000,Chu Se / Gia Lai,thitruongnongsan.gov.vn',
+    'Ot chi thien,44000,Dak Doa / Gia Lai,thitruongnongsan.gov.vn',
+  ].join('\n');
+}

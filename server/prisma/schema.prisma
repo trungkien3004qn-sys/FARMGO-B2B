@@ -249,3 +249,29 @@ model BioFertilizerOrder {
   product       BioFertilizerProduct @relation(fields: [productId], references: [id])
 }
 
+// 10. THEO DÕI GIÁ THỊ TRƯỜNG NÔNG SẢN (thitruongnongsan.gov.vn & CSV & AUTO-PRICING)
+model MarketPriceSnapshot {
+  id               String   @id @default(uuid())
+  commodityId      String   @unique
+  commodityName    String
+  regionLabel      String
+  marketPriceVnd   Int
+  previousPriceVnd Int
+  changePercent    Float    @default(0)
+  sourceName       String   @default("thitruongnongsan.gov.vn")
+  sourceMode       String   @default("FALLBACK_SEED") // LIVE_FETCH | CSV_IMPORT | FALLBACK_SEED
+  sourceUrl        String   @default("https://thitruongnongsan.gov.vn/vn/tm.aspx")
+  fetchedAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model AutoPricingConfig {
+  id                    String    @id @default("default")
+  bandSpreadPercent     Int       @default(12)
+  shockThresholdPercent Int       @default(10)
+  autoApplyEnabled      Boolean   @default(false)
+  lastSyncedAt          DateTime?
+  updatedAt             DateTime  @updatedAt
+}
+
+

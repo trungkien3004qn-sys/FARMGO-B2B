@@ -252,4 +252,36 @@ export const api = {
   async getGreenSummary(): Promise<any> {
     return request('/green/my-summary');
   },
+
+  // 8. Market Price Intelligence & Auto-Pricing
+  async getMarketPrices(): Promise<any> {
+    return request('/market-prices', { signal: AbortSignal.timeout(2500) });
+  },
+
+  async syncMarketPrices(): Promise<any> {
+    return request('/market-prices/sync', {
+      method: 'POST',
+      signal: AbortSignal.timeout(9000),
+    });
+  },
+
+  async importMarketPricesCsv(csvText: string): Promise<any> {
+    return request('/market-prices/import-csv', {
+      method: 'POST',
+      body: JSON.stringify({ csvText }),
+      signal: AbortSignal.timeout(5000),
+    });
+  },
+
+  async updateAutoPricingConfig(config: {
+    bandSpreadPercent?: number;
+    shockThresholdPercent?: number;
+    autoApplyEnabled?: boolean;
+  }): Promise<any> {
+    return request('/market-prices/config', {
+      method: 'PATCH',
+      body: JSON.stringify(config),
+      signal: AbortSignal.timeout(3000),
+    });
+  },
 };

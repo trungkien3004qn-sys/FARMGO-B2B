@@ -21,6 +21,8 @@ export interface DemoState {
   preorders?: Preorder[];
   harvestRequests?: HarvestRequest[];
   referencePriceBands?: import('../types/pricing').ReferencePriceBand[];
+  marketPriceSnapshots?: import('../types/pricing').MarketPriceSnapshot[];
+  autoPricingConfig?: import('../types/pricing').AutoPricingConfig;
   version: 5;
   allocations: EscrowAllocation[];
   ledger: LedgerEntry[];

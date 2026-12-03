@@ -7,6 +7,7 @@ import { OrdersModule } from './modules/orders/orders.module';
 import { EscrowModule } from './modules/escrow/escrow.module';
 import { LogisticsModule } from './modules/logistics/logistics.module';
 import { GreenModule } from './modules/green/green.module';
+import { MarketPricesModule } from './modules/market-prices/market-prices.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { GreenModule } from './modules/green/green.module';
     EscrowModule,
     LogisticsModule,
     GreenModule,
+    MarketPricesModule,
   ],
   controllers: [AppController],
 })

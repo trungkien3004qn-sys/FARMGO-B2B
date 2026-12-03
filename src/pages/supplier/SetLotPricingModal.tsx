@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Commodity, LotGrade, ReferencePriceBand, WholesalePriceTier } from '../../types';
+import type { Commodity, LotGrade, MarketPriceSnapshot, ReferencePriceBand, WholesalePriceTier } from '../../types';
 import {
   CERTIFICATION_OPTIONS,
   GRADE_META,
   buildDefaultWholesaleTiers,
   evaluatePriceBand,
+  getMarketPriceFeed,
   getReferencePriceBands,
+  roundTo500,
   submitLotPricing,
 } from '../../services/pricingService';
 import { money } from '../../components/shared/useCatalog';
@@ -35,6 +37,7 @@ export function SetLotPricingModal({
   supplierId,
   defaultRegion,
   commodities,
+  initialCommodityId,
   onClose,
   onSubmitted,
 }: {
@@ -42,11 +45,13 @@ export function SetLotPricingModal({
   supplierId: string;
   defaultRegion: string;
   commodities: Commodity[];
+  initialCommodityId?: string;
   onClose: () => void;
   onSubmitted: () => void;
 }) {
   const [bands, setBands] = useState<ReferencePriceBand[]>([]);
-  const [commodityId, setCommodityId] = useState('mit-gia-lai');
+  const [marketSnapshots, setMarketSnapshots] = useState<MarketPriceSnapshot[]>([]);
+  const [commodityId, setCommodityId] = useState(initialCommodityId || 'mit-gia-lai');
   const [name, setName] = useState('Mít');
   const [originLabel, setOriginLabel] = useState(defaultRegion || 'Gia Lai / Tây Nguyên');
   const [grade, setGrade] = useState<LotGrade>('GRADE_1');
@@ -85,13 +90,32 @@ export function SetLotPricingModal({
 
   useEffect(() => {
     if (!open) return;
-    void getReferencePriceBands().then(setBands).catch(() => {});
-  }, [open]);
+    if (initialCommodityId) {
+      setCommodityId(initialCommodityId);
+      const found = commodities.find(c => c.id === initialCommodityId);
+      if (found) setName(found.name);
+    }
+    void Promise.all([getReferencePriceBands(), getMarketPriceFeed()])
+      .then(([loadedBands, marketFeed]) => {
+        setBands(loadedBands);
+        setMarketSnapshots(marketFeed.snapshots || []);
+      })
+      .catch(() => {});
+  }, [open, initialCommodityId]);
 
   const activeBand = useMemo(
     () => bands.find(b => b.commodityId === commodityId && b.grade === grade),
     [bands, commodityId, grade]
   );
+
+  const activeMarket = useMemo(
+    () => marketSnapshots.find(m => m.commodityId === commodityId),
+    [marketSnapshots, commodityId]
+  );
+
+  const gradeMarketPrice = activeMarket
+    ? roundTo500(activeMarket.marketPriceVnd * GRADE_META[grade].factor)
+    : undefined;
 
   useEffect(() => {
     if (!activeBand) return;
@@ -296,15 +320,50 @@ export function SetLotPricingModal({
                 <div className="fg-ref-range-value">
                   {money(refMin)} – {money(refMax)} / kg
                 </div>
+                {activeMarket && gradeMarketPrice && (
+                  <div
+                    style={{
+                      fontSize: '0.76rem',
+                      color: '#334155',
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: 8,
+                      padding: '7px 9px',
+                      marginBottom: 10,
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <div>
+                      Giá thị trường hôm nay:{' '}
+                      <strong style={{ color: '#0f172a' }}>{money(gradeMarketPrice)}/kg</strong>{' '}
+                      <strong
+                        style={{
+                          color:
+                            activeMarket.changePercent > 0
+                              ? '#dc2626'
+                              : activeMarket.changePercent < 0
+                              ? '#15803d'
+                              : '#64748b',
+                        }}
+                      >
+                        ({activeMarket.changePercent > 0 ? `+${activeMarket.changePercent}%` : `${activeMarket.changePercent}%`})
+                      </strong>
+                    </div>
+                    <div style={{ color: '#64748b', fontSize: '0.72rem' }}>
+                      Nguồn: {activeMarket.sourceName}
+                    </div>
+                  </div>
+                )}
                 <button
                   type="button"
                   className="fg-ref-apply-btn"
                   onClick={() => {
-                    setPriceText(String(suggestedMid));
-                    if (autoCalcTiers) syncTiersFromPrice(suggestedMid);
+                    const target = gradeMarketPrice ?? suggestedMid;
+                    setPriceText(String(target));
+                    if (autoCalcTiers) syncTiersFromPrice(target);
                   }}
                 >
-                  Dùng mức gợi ý ({money(suggestedMid)}/kg)
+                  Dùng mức gợi ý ({money(gradeMarketPrice ?? suggestedMid)}/kg)
                 </button>
               </div>
 
