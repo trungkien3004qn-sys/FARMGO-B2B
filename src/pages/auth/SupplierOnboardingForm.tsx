@@ -47,6 +47,7 @@ export function SupplierOnboardingForm({
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('123456');
+  const [showPassword, setShowPassword] = useState(false);
 
   // Lớp 1
   const [contactName, setContactName] = useState(initialProfile?.contactName ?? '');
@@ -56,9 +57,12 @@ export function SupplierOnboardingForm({
   const [taxCode, setTaxCode] = useState(initialProfile?.taxCode ?? '');
   const [address, setAddress] = useState(initialProfile?.address ?? '');
   const [mapPin, setMapPin] = useState<MapPin>(
-    initialProfile?.mapPin ?? { lat: 13.9985, lng: 108.1172, areaName: 'Đak Đoa, Gia Lai' }
+    initialProfile?.mapPin ?? { lat: 13.9985, lng: 108.1172, areaName: 'Xã Ia Băng, Tỉnh Gia Lai' }
   );
-  const [farmAreaHa, setFarmAreaHa] = useState<number>(initialProfile?.farmAreaHa ?? 2);
+  const [farmAreaText, setFarmAreaText] = useState<string>(
+    initialProfile?.farmAreaHa !== undefined ? String(initialProfile.farmAreaHa) : '2'
+  );
+  const parsedFarmAreaHa = Number(farmAreaText.replace(',', '.').trim());
   const [mainCrops, setMainCrops] = useState<string[]>(
     initialProfile?.mainCrops?.length ? initialProfile.mainCrops : ['bo-gia-lai']
   );
@@ -150,8 +154,8 @@ export function SupplierOnboardingForm({
       setLocalError('Số điện thoại phải gồm 9-11 chữ số bắt đầu bằng 0.');
       return;
     }
-    if (!address.trim() || !farmAreaHa || farmAreaHa <= 0) {
-      setLocalError('Vui lòng nhập địa chỉ vườn và diện tích canh tác (> 0 ha).');
+    if (!address.trim() || !Number.isFinite(parsedFarmAreaHa) || parsedFarmAreaHa <= 0) {
+      setLocalError('Vui lòng nhập địa chỉ vườn và diện tích canh tác hợp lệ (> 0 ha).');
       return;
     }
     if (mainCrops.length === 0 || seasonalPlans.length === 0) {
@@ -177,7 +181,7 @@ export function SupplierOnboardingForm({
       taxCode: taxCode.trim(),
       address: address.trim(),
       mapPin,
-      farmAreaHa: Number(farmAreaHa),
+      farmAreaHa: parsedFarmAreaHa,
       mainCrops,
       seasonalPlans,
       farmPhotos,
@@ -216,13 +220,24 @@ export function SupplierOnboardingForm({
             </label>
             <label>
               Mật khẩu *
-              <input
-                type="password"
-                autoComplete="new-password"
-                required
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-              />
+              <div className="fg-password-input-wrap">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  placeholder="Nhập mật khẩu đăng nhập"
+                />
+                <button
+                  type="button"
+                  className="fg-password-toggle-btn"
+                  onClick={() => setShowPassword(v => !v)}
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                >
+                  {showPassword ? 'Ẩn' : 'Hiện'}
+                </button>
+              </div>
             </label>
           </div>
         </fieldset>
@@ -275,12 +290,17 @@ export function SupplierOnboardingForm({
           <label>
             Diện tích canh tác (hecta) *
             <input
-              type="number"
-              min="0.1"
-              step="0.1"
+              type="text"
+              inputMode="decimal"
               required
-              value={farmAreaHa}
-              onChange={e => setFarmAreaHa(Number(e.target.value))}
+              value={farmAreaText}
+              onChange={e => {
+                const raw = e.target.value;
+                if (/^[0-9]*[.,]?[0-9]*$/.test(raw)) {
+                  setFarmAreaText(raw);
+                }
+              }}
+              placeholder="VD: 2.5"
             />
           </label>
           <label>
@@ -290,13 +310,13 @@ export function SupplierOnboardingForm({
         </div>
 
         <label className="fg-field-block">
-          Địa chỉ vườn chi tiết *
+          Địa chỉ vườn chi tiết (Thôn, Xã/Phường, Tỉnh) *
           <input
             required
             autoComplete="street-address"
             value={address}
             onChange={e => setAddress(e.target.value)}
-            placeholder="Thôn, Xã, Huyện, Tỉnh Gia Lai"
+            placeholder="Thôn, Xã/Phường, Tỉnh (VD: Thôn 3, Xã Ia Băng, Tỉnh Gia Lai)"
           />
         </label>
 

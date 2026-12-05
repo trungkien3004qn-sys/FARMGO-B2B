@@ -68,6 +68,72 @@ function validateListing(product: T.ProductListing) {
   for (const key of ['variety', 'originLabel', 'packagingLabel'] as const) if (product[key] !== undefined) requireValue(typeof product[key] === 'string', 'Mô tả không hợp lệ.', key);
   requireValue(typeof product.active === 'boolean', 'Trạng thái không hợp lệ.', 'active');
 }
+export interface BuyerCheckoutVoucher {
+  id: string;
+  code: string;
+  type: 'SHIPPING' | 'ORDER';
+  title: string;
+  description: string;
+  minSubtotalVnd: number;
+  discountVnd?: number;
+  discountPercent?: number;
+  maxDiscountVnd?: number;
+  badge: string;
+}
+
+export const BUYER_CHECKOUT_VOUCHERS: BuyerCheckoutVoucher[] = [
+  {
+    id: 'FREESHIP_35K',
+    code: 'FREESHIP35',
+    type: 'SHIPPING',
+    title: 'Miễn phí vận chuyển tối đa 35.000đ',
+    description: 'Áp dụng cho đơn nông sản từ 300.000đ',
+    minSubtotalVnd: 300000,
+    discountVnd: 35000,
+    badge: 'FREE SHIP',
+  },
+  {
+    id: 'FREESHIP_20K',
+    code: 'SHIP20K',
+    type: 'SHIPPING',
+    title: 'Giảm 20.000đ phí vận chuyển',
+    description: 'Áp dụng mọi đơn sỉ F&B, không giới hạn giá trị',
+    minSubtotalVnd: 0,
+    discountVnd: 20000,
+    badge: 'FREE SHIP',
+  },
+  {
+    id: 'FNB_50K',
+    code: 'FARMGO50K',
+    type: 'ORDER',
+    title: 'Giảm 50.000đ cho đơn sỉ F&B',
+    description: 'Đơn tối thiểu 1.000.000đ',
+    minSubtotalVnd: 1000000,
+    discountVnd: 50000,
+    badge: 'GIẢM 50K',
+  },
+  {
+    id: 'FNB_5PCT',
+    code: 'FNB5PCT',
+    type: 'ORDER',
+    title: 'Giảm 5% tối đa 100.000đ',
+    description: 'Đơn tối thiểu 500.000đ',
+    minSubtotalVnd: 500000,
+    discountPercent: 5,
+    maxDiscountVnd: 100000,
+    badge: 'GIẢM 5%',
+  },
+];
+
+function computeVoucherDiscount(voucher: BuyerCheckoutVoucher, baseAmountVnd: number, subtotalVnd: number): number {
+  if (subtotalVnd < voucher.minSubtotalVnd) return 0;
+  if (voucher.discountPercent) {
+    const raw = Math.round((baseAmountVnd * voucher.discountPercent) / 100);
+    return Math.min(raw, voucher.maxDiscountVnd ?? raw, baseAmountVnd);
+  }
+  return Math.min(voucher.discountVnd ?? 0, baseAmountVnd);
+}
+
 function quote(state: DemoState, input: T.NewOrderInput): T.CheckoutQuote {
   schedule(state, input);
   let customer = state.customers.find(c => c.id === input.customerId);
@@ -120,7 +186,9 @@ function quote(state: DemoState, input: T.NewOrderInput): T.CheckoutQuote {
     }
     const currentProduct: T.ProductListing = product!;
     if (quantityKg > currentProduct.availableKg) fail('INSUFFICIENT_STOCK', 'Số lượng đặt vượt tồn kho khả dụng.', { productId, requestedKg: quantityKg, availableKg: currentProduct.availableKg });
-    const unitPriceVnd = currentProduct.publicPricePerKg || 35000;
+    const baseUnitPriceVnd = currentProduct.publicPricePerKg || 35000;
+    const wholesaleDiscountPct = quantityKg >= 10 ? Math.min(15, 1 + Math.floor((quantityKg - 10) / 5)) : 0;
+    const unitPriceVnd = wholesaleDiscountPct > 0 ? Math.round(baseUnitPriceVnd * (1 - wholesaleDiscountPct / 100)) : baseUnitPriceVnd;
     const lineTotalVnd = quantityKg * unitPriceVnd;
     integer(lineTotalVnd, 'Tiền hàng');
     const supplierObj = state.suppliers.find(s => s.id === currentProduct.supplierId) || { id: currentProduct.supplierId, name: currentProduct.originLabel || 'Nhà vườn liên kết FARMGO' };
@@ -135,15 +203,42 @@ function quote(state: DemoState, input: T.NewOrderInput): T.CheckoutQuote {
   }
   const insuranceFeeVnd = options?.insurance ? Math.round(subtotalVnd * 0.005) : 0;
   let shippingDiscountVnd = 0;
+  let appliedShippingVoucherId: string | undefined;
   if (input.greenVoucherId) {
     const voucher = state.greenVouchers?.find(row => row.id === input.greenVoucherId && row.customerId === input.customerId && !row.usedOrderId);
     requireValue(state.session.role === 'CUSTOMER' && state.session.activeCustomerId === input.customerId && voucher, 'Voucher đã dùng hoặc không thuộc tài khoản.', 'greenVoucherId');
     shippingDiscountVnd = Math.min(voucher.valueVnd, shippingFeeVnd);
+  } else if (input.shippingVoucherId) {
+    const shipVoucher = BUYER_CHECKOUT_VOUCHERS.find(v => v.id === input.shippingVoucherId && v.type === 'SHIPPING');
+    if (shipVoucher) {
+      shippingDiscountVnd = computeVoucherDiscount(shipVoucher, shippingFeeVnd, subtotalVnd);
+      if (shippingDiscountVnd > 0) appliedShippingVoucherId = shipVoucher.id;
+    }
   }
-  const totalVnd = subtotalVnd + shippingFeeVnd + insuranceFeeVnd - shippingDiscountVnd;
+  let orderDiscountVnd = 0;
+  let appliedOrderVoucherId: string | undefined;
+  if (input.orderVoucherId) {
+    const orderVoucher = BUYER_CHECKOUT_VOUCHERS.find(v => v.id === input.orderVoucherId && v.type === 'ORDER');
+    if (orderVoucher) {
+      orderDiscountVnd = computeVoucherDiscount(orderVoucher, subtotalVnd, subtotalVnd);
+      if (orderDiscountVnd > 0) appliedOrderVoucherId = orderVoucher.id;
+    }
+  }
+  const totalVnd = Math.max(0, subtotalVnd + shippingFeeVnd + insuranceFeeVnd - shippingDiscountVnd - orderDiscountVnd);
   integer(totalVnd, 'Tổng tiền');
-  return { items, subtotalVnd, shippingFeeVnd, totalVnd, ...(options ? { checkoutOptions: { ...options }, insuranceFeeVnd } : {}),
-    ...(input.greenVoucherId ? { greenVoucherId: input.greenVoucherId, shippingDiscountVnd } : {}) };
+  return {
+    items,
+    subtotalVnd,
+    shippingFeeVnd,
+    totalVnd,
+    ...(options ? { checkoutOptions: { ...options }, insuranceFeeVnd } : {}),
+    ...(input.greenVoucherId ? { greenVoucherId: input.greenVoucherId } : {}),
+    ...(appliedShippingVoucherId ? { shippingVoucherId: appliedShippingVoucherId } : {}),
+    ...(appliedOrderVoucherId ? { orderVoucherId: appliedOrderVoucherId } : {}),
+    ...(shippingDiscountVnd > 0 ? { shippingDiscountVnd } : {}),
+    ...(orderDiscountVnd > 0 ? { orderDiscountVnd } : {}),
+    ...(input.buyerTaxCode?.trim() ? { buyerTaxCode: input.buyerTaxCode.trim() } : {}),
+  };
 }
 function demand(state: DemoState): T.DemandLine[] {
   const lines = new Map<string, T.DemandLine>();
@@ -579,7 +674,7 @@ export async function placeOrder(input: T.NewOrderInput): Promise<T.Order> {
       deliverySlot: delivery.deliverySlot || 'MORNING',
       orderMode: input.checkoutOptions?.orderMode || 'SINGLE',
       shippingFeeVnd: result.shippingFeeVnd,
-      discountVnd: (result as any).shippingDiscountVnd || 0,
+      discountVnd: (result.shippingDiscountVnd || 0) + (result.orderDiscountVnd || 0),
       totalVnd: result.totalVnd,
       items: result.items.map(i => ({
         productId: i.productId,

@@ -954,6 +954,7 @@
 /* Stepper & Action button */
 .taste-buy-action {
   display: flex;
+  flex-direction: column;
   align-items: stretch;
   gap: 8px;
   margin-top: 14px;
@@ -2677,4 +2678,329 @@
   .options-cards-grid {
     grid-template-columns: 1fr;
   }
+}
+
+
+/* ==========================================================================
+   Buyer Card: Add to Cart + Buy Now side-by-side
+   ========================================================================== */
+.taste-buy-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.taste-buy-buttons .btn-taste-add.is-secondary-cart {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1.5px solid #166534;
+  padding: 0 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.taste-buy-buttons .btn-taste-add.is-secondary-cart:hover:not(:disabled) {
+  background: #dcfce7;
+  color: #14532d;
+  box-shadow: none;
+}
+
+.taste-buy-buttons .btn-taste-add.is-secondary-cart:disabled {
+  background: #f1f5f9;
+  color: #94a3b8;
+  border-color: #cbd5e1;
+}
+
+.btn-taste-buy-now {
+  min-height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: #166534;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 0 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: background 0.18s, transform 0.12s, box-shadow 0.18s;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  user-select: none;
+}
+
+.btn-taste-buy-now:hover:not(:disabled) {
+  background: #15803d;
+  box-shadow: 0 4px 10px rgba(22, 101, 52, 0.25);
+}
+
+.btn-taste-buy-now:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+  background: #14532d;
+}
+
+.btn-taste-buy-now:disabled {
+  background: #e2e8f0;
+  color: #94a3b8;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   Checkout: F&B Tax Code + Shopee-style Voucher Selector
+   ========================================================================== */
+.checkout-tax-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.checkout-tax-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.checkout-tax-row input {
+  width: 100%;
+  max-width: 380px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.92rem;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.checkout-tax-row input:focus {
+  outline: none;
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
+}
+
+.checkout-tax-hint {
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.voucher-toggle-btn {
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #166534;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.voucher-toggle-btn:hover {
+  background: #f0fdf4;
+  border-color: #16a34a;
+}
+
+.shopee-voucher-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.shopee-voucher-ticket {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s, box-shadow 0.16s, background 0.16s;
+}
+
+.shopee-voucher-ticket:hover:not(:disabled) {
+  border-color: #16a34a;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+.shopee-voucher-ticket.is-selected {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  box-shadow: 0 0 0 1px #16a34a;
+}
+
+.shopee-voucher-ticket.is-disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+  background: #f8fafc;
+}
+
+.shopee-voucher-ticket .voucher-stub {
+  flex: 0 0 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 8px;
+  color: #ffffff;
+  text-align: center;
+  border-right: 1.5px dashed rgba(255, 255, 255, 0.45);
+}
+
+.shopee-voucher-ticket.is-shipping .voucher-stub {
+  background: #0f766e;
+}
+
+.shopee-voucher-ticket.is-order .voucher-stub {
+  background: #ea580c;
+}
+
+.shopee-voucher-ticket .voucher-stub span {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+}
+
+.shopee-voucher-ticket .voucher-stub small {
+  font-size: 0.68rem;
+  opacity: 0.9;
+  font-weight: 600;
+}
+
+.shopee-voucher-ticket .voucher-body {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.shopee-voucher-ticket .voucher-body strong {
+  font-size: 0.88rem;
+  color: #0f172a;
+  line-height: 1.3;
+}
+
+.shopee-voucher-ticket .voucher-body span {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.shopee-voucher-ticket .voucher-ok {
+  font-size: 0.74rem;
+  color: #15803d;
+  font-weight: 600;
+}
+
+.shopee-voucher-ticket .voucher-missing {
+  font-size: 0.74rem;
+  color: #b45309;
+  font-weight: 600;
+}
+
+.shopee-voucher-ticket .voucher-radio {
+  align-self: center;
+  margin-right: 12px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid #cbd5e1;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: #ffffff;
+}
+
+.shopee-voucher-ticket .voucher-radio.is-checked {
+  border-color: #16a34a;
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.summary-voucher-bar {
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.summary-voucher-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.summary-voucher-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.summary-voucher-head a,
+.summary-voucher-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #15803d;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.summary-voucher-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.voucher-chip {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.voucher-chip.is-ship {
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
+.voucher-chip.is-order {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.voucher-chip.is-empty {
+  background: #e2e8f0;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.summary-breakdown .breakdown-row.is-discount span,
+.summary-breakdown .breakdown-row.is-discount strong {
+  color: #15803d;
+}
+
+.summary-total-row .vat-hint.is-saving {
+  color: #15803d;
+  font-weight: 600;
 }

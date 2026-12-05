@@ -21,6 +21,7 @@ const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
     name: 'The Coffee House (Flagship Cao Thắng)',
     role: 'BUYER',
     companyName: 'Công ty CP Seedcom F&B (The Coffee House)',
+    taxCode: '0312867172',
     phone: '02871082828',
     address: '86-88 Cao Thắng, Phường 4, Quận 3, TP.HCM',
   },
@@ -31,6 +32,7 @@ const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
     name: 'Chuỗi Lẩu Haidilao Hotpot',
     role: 'BUYER',
     companyName: 'Công ty TNHH Haidilao Việt Nam',
+    taxCode: '0315239841',
     phone: '02836228888',
     address: '72 Lê Thánh Tôn, Bến Nghé, Quận 1, TP.HCM',
   },
@@ -41,6 +43,7 @@ const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
     name: 'Phúc Long Coffee & Tea',
     role: 'BUYER',
     companyName: 'Công ty CP Phúc Long Heritage',
+    taxCode: '0316871719',
     phone: '02838228333',
     address: '42 Ngô Đức Kế, Bến Nghé, Quận 1, TP.HCM',
   },
@@ -270,6 +273,8 @@ export async function registerBasicAccount(input: {
   name: string;
   role: 'BUYER' | 'DRIVER';
   companyName?: string;
+  taxCode?: string;
+  businessLicense?: string;
   phone?: string;
   address?: string;
 }): Promise<{ user: BackendUser; source: 'backend' | 'simulation' }> {
@@ -296,7 +301,11 @@ export async function registerBasicAccount(input: {
       phone: input.phone?.trim(),
       address: input.address?.trim(),
     });
-    user = res.user;
+    user = {
+      ...res.user,
+      taxCode: input.taxCode?.trim() || res.user.taxCode,
+      businessLicense: input.businessLicense?.trim() || res.user.businessLicense,
+    };
     source = 'backend';
   } catch (err) {
     if (err instanceof Error && err.message.includes('Email này đã được sử dụng')) {
@@ -309,6 +318,8 @@ export async function registerBasicAccount(input: {
       name: input.name.trim(),
       role: input.role,
       companyName: input.companyName?.trim(),
+      taxCode: input.taxCode?.trim(),
+      businessLicense: input.businessLicense?.trim(),
       phone: input.phone?.trim(),
       address: input.address?.trim(),
     };
@@ -317,6 +328,22 @@ export async function registerBasicAccount(input: {
 
   localAccounts.push({ ...user, password: input.password });
   writeLocalAccounts(localAccounts);
+  if (input.role === 'BUYER') {
+    try {
+      const { saveBusinessProfile } = await import('./demoService');
+      await saveBusinessProfile({
+        id: user.id,
+        changes: {
+          businessName: user.companyName || user.name,
+          taxCode: user.taxCode || '',
+          contactName: user.name,
+          address: user.address || '',
+        },
+      });
+    } catch {
+      /* keep non-blocking for newly registered demo accounts */
+    }
+  }
   await syncRoleSession(user);
   notifyAuthChanged();
   return { user, source };

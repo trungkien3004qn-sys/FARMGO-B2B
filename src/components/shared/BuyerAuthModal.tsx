@@ -27,6 +27,7 @@ export function BuyerAuthModal({
 
   const [regName, setRegName] = useState('');
   const [regCompany, setRegCompany] = useState('');
+  const [regTaxCode, setRegTaxCode] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regAddress, setRegAddress] = useState('');
@@ -89,6 +90,7 @@ export function BuyerAuthModal({
         name: regName,
         role: 'BUYER',
         companyName: regCompany,
+        taxCode: regTaxCode,
         phone: regPhone,
         address: regAddress,
       });
@@ -192,6 +194,10 @@ export function BuyerAuthModal({
               <label>
                 Tên quán / Doanh nghiệp F&amp;B
                 <input value={regCompany} onChange={e => setRegCompany(e.target.value)} placeholder="Tên quán hoặc công ty" />
+              </label>
+              <label>
+                Mã số thuế (MST) *
+                <input required value={regTaxCode} onChange={e => setRegTaxCode(e.target.value)} placeholder="VD: 0312867172" />
               </label>
               <label>
                 Email *

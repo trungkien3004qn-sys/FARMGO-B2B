@@ -14,6 +14,8 @@ export interface BackendUser {
   name: string;
   role: 'BUYER' | 'SUPPLIER' | 'ADMIN' | 'DRIVER' | 'FERTILIZER';
   companyName?: string;
+  taxCode?: string;
+  businessLicense?: string;
   phone?: string;
   address?: string;
 }

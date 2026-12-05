@@ -136,7 +136,11 @@ export interface OrderItem {
 
 export interface Order {
   greenVoucherId?: string;
+  shippingVoucherId?: string;
+  orderVoucherId?: string;
   shippingDiscountVnd?: number;
+  orderDiscountVnd?: number;
+  buyerTaxCode?: string;
   checkoutOptions?: CheckoutOptions;
   insuranceFeeVnd?: number;
   deliveryDate?: string;
@@ -157,7 +161,11 @@ export interface Order {
 
 export interface CheckoutQuote {
   greenVoucherId?: string;
+  shippingVoucherId?: string;
+  orderVoucherId?: string;
   shippingDiscountVnd?: number;
+  orderDiscountVnd?: number;
+  buyerTaxCode?: string;
   checkoutOptions?: CheckoutOptions;
   insuranceFeeVnd?: number;
   items: OrderItem[];
@@ -204,6 +212,9 @@ export interface CheckoutOptions {
 
 export interface NewOrderInput {
   greenVoucherId?: string;
+  shippingVoucherId?: string;
+  orderVoucherId?: string;
+  buyerTaxCode?: string;
   checkoutOptions?: CheckoutOptions;
   deliveryDate?: string;
   deliverySlot?: DeliverySlot;

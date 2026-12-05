@@ -12,6 +12,7 @@ import {
 } from '../../services/pricingService';
 import { money } from '../../components/shared/useCatalog';
 import { LucideIcon } from '../../components/shared/LucideIcon';
+import { prepareProductPhoto } from '../../components/shared/prepareProductPhoto';
 
 const COMMODITY_IMAGES: Record<string, string> = {
   'ca-chua-gia-lai': '/product-photos/tomato.webp',
@@ -67,6 +68,8 @@ export function SetLotPricingModal({
     buildDefaultWholesaleTiers(18500).map(t => String(t.pricePerKg))
   );
   const [certifications, setCertifications] = useState<string[]>([]);
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string>('');
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -182,6 +185,22 @@ export function SetLotPricingModal({
 
   if (!open) return null;
 
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotoBusy(true);
+    setError(undefined);
+    try {
+      const prepared = await prepareProductPhoto(file);
+      setUploadedImageUrl(prepared);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể xử lý hình ảnh sản phẩm.');
+    } finally {
+      setPhotoBusy(false);
+      e.target.value = '';
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -201,8 +220,9 @@ export function SetLotPricingModal({
         wholesaleTiersEnabled: tiersEnabled,
         wholesaleTiers: tiers,
         certifications,
-        imageUrl: COMMODITY_IMAGES[commodityId] || '/product-photos/avocado-034.webp',
+        imageUrl: uploadedImageUrl || COMMODITY_IMAGES[commodityId] || '/product-photos/avocado-034.webp',
       });
+      setUploadedImageUrl('');
       onSubmitted();
       onClose();
     } catch (err) {
@@ -263,15 +283,54 @@ export function SetLotPricingModal({
             </div>
 
             <div className="fg-field">
-              <label htmlFor="lot-origin">Khu vực thu hoạch (tự ghi) *</label>
+              <label htmlFor="lot-origin">Khu vực thu hoạch (Thôn, Xã/Phường, Tỉnh) *</label>
               <input
                 id="lot-origin"
                 type="text"
                 required
                 value={originLabel}
                 onChange={e => setOriginLabel(e.target.value)}
-                placeholder="VD: Gia Lai / Tây Nguyên"
+                placeholder="VD: Xã Ia Băng, Tỉnh Gia Lai"
               />
+            </div>
+          </div>
+
+          <div className="fg-lot-photo-upload">
+            <div className="fg-lot-photo-preview">
+              <img
+                src={uploadedImageUrl || COMMODITY_IMAGES[commodityId] || '/product-photos/avocado-034.webp'}
+                alt={name || 'Ảnh lô nông sản'}
+              />
+            </div>
+            <div className="fg-lot-photo-controls">
+              <strong>Hình ảnh thực tế lô nông sản</strong>
+              <p>
+                {uploadedImageUrl
+                  ? 'Đã tải ảnh thực tế của lô hàng. Ảnh sẽ hiển thị trên chợ B2B sau khi Admin duyệt.'
+                  : 'Tải ảnh thật tại vườn (JPG, PNG, WEBP) để tăng tỷ lệ duyệt nhanh và thu hút quán F&B.'}
+              </p>
+              <div className="fg-lot-photo-actions">
+                <label className="fg-lot-photo-btn">
+                  <LucideIcon name="camera" size={14} />
+                  {photoBusy ? 'Đang tải ảnh...' : uploadedImageUrl ? 'Đổi ảnh khác' : 'Tải ảnh sản phẩm lên'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={photoBusy || saving}
+                    onChange={e => void handlePhotoChange(e)}
+                    hidden
+                  />
+                </label>
+                {uploadedImageUrl && (
+                  <button
+                    type="button"
+                    className="fg-btn-outline"
+                    onClick={() => setUploadedImageUrl('')}
+                  >
+                    Dùng ảnh mẫu mặc định
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 

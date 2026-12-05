@@ -81,6 +81,22 @@ export function AdminPortalApp() {
   );
 }
 
+interface CarrierRegisterPayload {
+  displayName: string;
+  account: string;
+  password: string;
+  taxCode: string;
+  businessLicense: string;
+  address: string;
+}
+
+const PRESET_CARRIERS = [
+  'Giao Hàng Nhanh (GHN Express)',
+  'Giao Hàng Tiết Kiệm (GHTK)',
+  'Viettel Post Logistics',
+  'J&T Express Agriculture',
+];
+
 export function TransportPortalApp() {
   const [session, setSession] = useState<PortalSession | null | undefined>(() => resolvePortalSession('transport'));
   const [error, setError] = useState('');
@@ -104,12 +120,16 @@ export function TransportPortalApp() {
     }
   };
 
-  const register = async (displayName: string, account: string, password: string) => {
+  const register = async (payload: CarrierRegisterPayload) => {
     try {
       await registerBasicAccount({
-        email: account,
-        password,
-        name: displayName,
+        email: payload.account,
+        password: payload.password,
+        name: payload.displayName,
+        companyName: payload.displayName,
+        taxCode: payload.taxCode,
+        businessLicense: payload.businessLicense,
+        address: payload.address,
         role: 'DRIVER',
       });
       setSession(resolvePortalSession('transport'));
@@ -161,13 +181,17 @@ function PortalLogin({
   mode?: 'login' | 'register';
   error: string;
   onSignIn: (account: string, password: string) => Promise<void> | void;
-  onRegister?: (displayName: string, account: string, password: string) => Promise<void> | void;
+  onRegister?: (payload: CarrierRegisterPayload) => Promise<void> | void;
 }) {
   const isTransport = portal === 'transport';
   const [displayName, setDisplayName] = useState('');
+  const [taxCode, setTaxCode] = useState('');
+  const [businessLicense, setBusinessLicense] = useState('');
+  const [address, setAddress] = useState('212 Trần Thị Kỷ, Phường 10, Quận 10, TP.HCM');
+  const [liabilityAgreed, setLiabilityAgreed] = useState(true);
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('123456');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('123456');
   const [localError, setLocalError] = useState('');
   const [busy, setBusy] = useState(false);
   const [sampleAccounts, setSampleAccounts] = useState<BackendUser[]>([]);
@@ -192,10 +216,21 @@ function PortalLogin({
       setLocalError('Mật khẩu nhập lại chưa khớp.');
       return;
     }
+    if (registering && !liabilityAgreed) {
+      setLocalError('Vui lòng đồng ý với Quy chế Bồi thường & Cơ chế Ví Điện Tử FarmGo.');
+      return;
+    }
     setBusy(true);
     try {
       if (registering) {
-        await onRegister?.(displayName, account, password);
+        await onRegister?.({
+          displayName,
+          account,
+          password,
+          taxCode,
+          businessLicense,
+          address,
+        });
       } else {
         await onSignIn(account, password);
       }
@@ -260,19 +295,69 @@ function PortalLogin({
 
           <form className="auth-form" onSubmit={e => void submit(e)}>
             {registering && (
-              <label>
-                Tên hiển thị
-                <input
-                  autoComplete="name"
-                  value={displayName}
-                  onChange={event => setDisplayName(event.target.value)}
-                  placeholder="Tên tài xế hoặc đội xe"
-                  required
-                />
-              </label>
+              <>
+                <div className="carrier-preset-block">
+                  <span className="carrier-preset-label">Chọn nhanh Hãng / Đơn vị vận chuyển</span>
+                  <div className="carrier-preset-grid">
+                    {PRESET_CARRIERS.map(name => (
+                      <button
+                        key={name}
+                        type="button"
+                        className={`carrier-preset-btn ${displayName === name ? 'is-selected' : ''}`}
+                        onClick={() => setDisplayName(name)}
+                      >
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label>
+                  Tên Hãng / Đơn vị vận chuyển *
+                  <input
+                    autoComplete="organization"
+                    value={displayName}
+                    onChange={event => setDisplayName(event.target.value)}
+                    placeholder="Nhập tên hãng vận chuyển..."
+                    required
+                  />
+                </label>
+
+                <div className="carrier-two-col">
+                  <label>
+                    Mã Số Thuế (MST) *
+                    <input
+                      value={taxCode}
+                      onChange={event => setTaxCode(event.target.value)}
+                      placeholder="Ví dụ: 0312984572"
+                      required
+                    />
+                  </label>
+                  <label>
+                    Số Giấy Phép KD *
+                    <input
+                      value={businessLicense}
+                      onChange={event => setBusinessLicense(event.target.value)}
+                      placeholder="GPKD-2026/TPHCM"
+                      required
+                    />
+                  </label>
+                </div>
+
+                <label>
+                  Địa Chỉ Trụ Sở Cụ Thể (Gần vùng nông sản) *
+                  <input
+                    autoComplete="street-address"
+                    value={address}
+                    onChange={event => setAddress(event.target.value)}
+                    placeholder="Số nhà, Tên đường, Phường/Xã, Quận/Huyện, Tỉnh/TP"
+                    required
+                  />
+                </label>
+              </>
             )}
             <label>
-              {isTransport ? 'Email tài khoản vận chuyển' : 'Email quản trị'}
+              {isTransport ? 'Email tài khoản vận chuyển *' : 'Email quản trị'}
               <input
                 type="email"
                 autoComplete="username"
@@ -283,7 +368,7 @@ function PortalLogin({
               />
             </label>
             <label>
-              Mật khẩu
+              Mật khẩu *
               <input
                 type="password"
                 autoComplete={registering ? 'new-password' : 'current-password'}
@@ -294,17 +379,35 @@ function PortalLogin({
               />
             </label>
             {registering && (
-              <label>
-                Nhập lại mật khẩu
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={event => setConfirmPassword(event.target.value)}
-                  placeholder="Nhập lại mật khẩu"
-                  required
-                />
-              </label>
+              <>
+                <label>
+                  Nhập lại mật khẩu *
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={event => setConfirmPassword(event.target.value)}
+                    placeholder="Nhập lại mật khẩu"
+                    required
+                  />
+                </label>
+
+                <div className="carrier-liability-box">
+                  <strong>Quy Định Trách Nhiệm Vận Chuyển &amp; Cơ Chế Ví FarmGo</strong>
+                  <p>
+                    Khi hàng giao đến bị hư hỏng, Admin FarmGo sẽ tạm ứng hoàn tiền cho người mua và tiến hành truy xuất dữ liệu bàn giao. Nếu xác định lỗi phát sinh trong quá trình vận chuyển, số tiền bồi thường sẽ được <strong>truy thu trực tiếp từ Ví Nhà Xe</strong> (có quyền phản bác kèm bằng chứng trong 24h).
+                  </p>
+                  <label className="carrier-liability-check">
+                    <input
+                      type="checkbox"
+                      checked={liabilityAgreed}
+                      onChange={e => setLiabilityAgreed(e.target.checked)}
+                      required
+                    />
+                    <span>Tôi đồng ý với Quy chế Bồi thường &amp; Cơ chế Ví Điện Tử FarmGo.</span>
+                  </label>
+                </div>
+              </>
             )}
             {(error || localError) && (
               <p className="auth-error" role="alert">
@@ -312,7 +415,7 @@ function PortalLogin({
               </p>
             )}
             <button className="auth-submit" type="submit" disabled={busy}>
-              {busy ? 'Đang xử lý...' : registering ? 'Tạo tài khoản vận chuyển' : 'Đăng nhập vào cổng'}
+              {busy ? 'Đang xử lý...' : registering ? 'Đăng Ký & Kích Hoạt Ví Nhà Xe →' : 'Đăng nhập vào cổng'}
             </button>
           </form>
           <div className="auth-demo-note">

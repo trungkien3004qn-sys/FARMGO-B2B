@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { CustomerProduct } from '../../types';
 import { FruitPhoto } from '../../components/shared/FruitPhoto';
 import { money, categoryLabels } from '../../components/shared/useCatalog';
@@ -10,6 +10,7 @@ import { ProductCardFacts } from './ProductCardFacts';
 import { ProductCondition } from './ProductCondition';
 import { StoreIcon } from './StoreIcon';
 import { LucideIcon } from '../../components/shared/LucideIcon';
+import { calculateWholesaleDiscountPercent, calculateWholesaleUnitPrice } from '../../services/pricingService';
 
 interface StoreProductCardProps {
   product: CustomerProduct;
@@ -18,27 +19,34 @@ interface StoreProductCardProps {
 
 export function StoreProductCard({ product, compareCount }: StoreProductCardProps) {
   const cart = useBuyerCart();
+  const navigate = useNavigate();
   const [quantity, setQuantity] = useState<number>(10);
   const [justAdded, setJustAdded] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [pendingAdd, setPendingAdd] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'add' | 'buy' | null>(null);
   const certification = product.supplier.certifications?.[0];
 
   const isOutOfStock = product.availableKg <= 0;
   const isInputValid = Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= product.availableKg;
 
   useEffect(() => {
-    if (!pendingAdd || !cart.ready || !getActiveUserForRole('BUYER')) return;
-    setPendingAdd(false);
+    if (!pendingAction || !cart.ready || !getActiveUserForRole('BUYER')) return;
+    const action = pendingAction;
+    setPendingAction(null);
     if (cart.add(product.id, quantity)) {
-      setJustAdded(true);
-      setTimeout(() => setJustAdded(false), 1600);
+      if (action === 'buy') {
+        navigate('/customer/checkout?step=payment');
+      } else {
+        setJustAdded(true);
+        setTimeout(() => setJustAdded(false), 1600);
+      }
     }
-  }, [pendingAdd, cart, product.id, quantity]);
+  }, [pendingAction, cart, product.id, quantity, navigate]);
 
   const handleAddToCart = () => {
     if (isOutOfStock || !isInputValid) return;
     if (!getActiveUserForRole('BUYER')) {
+      setPendingAction('add');
       setAuthModalOpen(true);
       return;
     }
@@ -47,6 +55,20 @@ export function StoreProductCard({ product, compareCount }: StoreProductCardProp
     if (ok) {
       setJustAdded(true);
       setTimeout(() => setJustAdded(false), 1600);
+    }
+  };
+
+  const handleBuyNow = () => {
+    if (isOutOfStock || !isInputValid) return;
+    if (!getActiveUserForRole('BUYER')) {
+      setPendingAction('buy');
+      setAuthModalOpen(true);
+      return;
+    }
+    if (!cart.ready) return;
+    const ok = cart.add(product.id, quantity);
+    if (ok) {
+      navigate('/customer/checkout?step=payment');
     }
   };
 
@@ -115,10 +137,27 @@ export function StoreProductCard({ product, compareCount }: StoreProductCardProp
         <div className="card-price-inventory-block">
           <div className="card-price-wrap">
             <span className="card-price-tag">Giá sỉ B2B</span>
-            <div className="market-price">
-              <span className="price-num">{money(product.publicPricePerKg)}</span>
-              <small className="price-unit">/kg</small>
-            </div>
+            {(() => {
+              const discountPct = calculateWholesaleDiscountPercent(quantity);
+              const effectivePrice = calculateWholesaleUnitPrice(product.publicPricePerKg, quantity);
+              return (
+                <>
+                  <div className="market-price">
+                    <span className="price-num">{money(effectivePrice)}</span>
+                    <small className="price-unit">/kg</small>
+                  </div>
+                  {discountPct > 0 ? (
+                    <span style={{ display: 'inline-block', marginTop: '2px', fontSize: '0.72rem', fontWeight: 700, color: '#15803d', background: '#dcfce7', padding: '1px 6px', borderRadius: '5px' }}>
+                      Giảm sỉ -{discountPct}% ({quantity}kg)
+                    </span>
+                  ) : (
+                    <span style={{ display: 'block', marginTop: '2px', fontSize: '0.7rem', color: '#64748b' }}>
+                      Từ 10kg giảm 1% (+5kg -1%, max 15%)
+                    </span>
+                  )}
+                </>
+              );
+            })()}
           </div>
           <div className="card-stock-wrap">
             <span className="stock-label">
@@ -170,23 +209,34 @@ export function StoreProductCard({ product, compareCount }: StoreProductCardProp
             </button>
           </div>
 
-          <button 
-            type="button" 
-            className={`btn-taste-add ${justAdded ? 'is-added' : ''}`}
-            disabled={isOutOfStock || !isInputValid}
-            onClick={handleAddToCart}
-            aria-label={isOutOfStock ? `${product.name} tạm hết hàng` : `Thêm ${product.name} vào giỏ`}
-          >
-            {justAdded ? (
-              <span className="added-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <LucideIcon name="check" size={14} /> Đã thêm!
-              </span>
-            ) : isOutOfStock ? (
-              'Hết hàng'
-            ) : (
-              'Thêm vào giỏ'
-            )}
-          </button>
+          <div className="taste-buy-buttons">
+            <button
+              type="button"
+              className={`btn-taste-add is-secondary-cart ${justAdded ? 'is-added' : ''}`}
+              disabled={isOutOfStock || !isInputValid}
+              onClick={handleAddToCart}
+              aria-label={isOutOfStock ? `${product.name} tạm hết hàng` : `Thêm ${product.name} vào giỏ`}
+            >
+              {justAdded ? (
+                <span className="added-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <LucideIcon name="check" size={14} /> Đã thêm!
+                </span>
+              ) : isOutOfStock ? (
+                'Hết hàng'
+              ) : (
+                'Thêm vào giỏ'
+              )}
+            </button>
+            <button
+              type="button"
+              className="btn-taste-buy-now"
+              disabled={isOutOfStock || !isInputValid}
+              onClick={handleBuyNow}
+              aria-label={isOutOfStock ? `${product.name} tạm hết hàng` : `Mua ngay ${product.name}`}
+            >
+              Mua ngay
+            </button>
+          </div>
           <span className="store-visually-hidden" role="status">{justAdded ? `Đã thêm ${quantity} kg ${product.name} vào giỏ` : ''}</span>
         </div>
         {!isOutOfStock && !isInputValid && <p id={`qty-error-${product.id}`} className="store-quantity-error" role="status">Nhập số kg nguyên từ 1 đến {product.availableKg.toLocaleString('vi-VN')}.</p>}
@@ -202,10 +252,13 @@ export function StoreProductCard({ product, compareCount }: StoreProductCardProp
 
       <BuyerAuthModal
         open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setPendingAction(null);
+        }}
         onSuccess={() => {
           setAuthModalOpen(false);
-          setPendingAdd(true);
+          if (!pendingAction) setPendingAction('add');
         }}
       />
     </article>

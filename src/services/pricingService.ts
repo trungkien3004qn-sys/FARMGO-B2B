@@ -106,31 +106,43 @@ const DEFAULT_BASE_BANDS: Record<string, { min: number; max: number; region: str
   'buoi-gia-lai': { min: 25000, max: 36000, region: 'Chư Sê / Gia Lai' },
 };
 
+export function calculateWholesaleDiscountPercent(quantityKg: number): number {
+  if (!Number.isFinite(quantityKg) || quantityKg < 10) return 0;
+  return Math.min(15, 1 + Math.floor((quantityKg - 10) / 5));
+}
+
+export function calculateWholesaleUnitPrice(basePricePerKg: number, quantityKg: number): number {
+  const safeBase = Math.max(0, Math.round(basePricePerKg));
+  const discountPct = calculateWholesaleDiscountPercent(quantityKg);
+  if (discountPct <= 0) return safeBase;
+  return Math.round(safeBase * (1 - discountPct / 100));
+}
+
 export function buildDefaultWholesaleTiers(basePrice: number): T.WholesalePriceTier[] {
   const safeBase = Math.max(1000, Math.round(basePrice));
   return [
     {
       id: 'tier-1',
-      label: '10 – 29 kg',
+      label: 'Từ 10 kg (+5kg -1%)',
       minKg: 10,
-      maxKg: 29,
-      discountLabel: 'Chuẩn',
-      pricePerKg: safeBase,
+      maxKg: 39,
+      discountLabel: '-1% đến -6%',
+      pricePerKg: calculateWholesaleUnitPrice(safeBase, 10),
     },
     {
       id: 'tier-2',
-      label: '30 – 50 kg',
-      minKg: 30,
-      maxKg: 50,
-      discountLabel: '-8% sỉ',
-      pricePerKg: roundTo500(safeBase * 0.92),
+      label: 'Từ 40 kg (+5kg -1%)',
+      minKg: 40,
+      maxKg: 79,
+      discountLabel: '-7% đến -14%',
+      pricePerKg: calculateWholesaleUnitPrice(safeBase, 40),
     },
     {
       id: 'tier-3',
-      label: 'Trên 50 kg',
-      minKg: 51,
-      discountLabel: '-16% sỉ lớn',
-      pricePerKg: roundTo500(safeBase * 0.84),
+      label: 'Từ 80 kg trở lên',
+      minKg: 80,
+      discountLabel: '-15% tối đa',
+      pricePerKg: calculateWholesaleUnitPrice(safeBase, 80),
     },
   ];
 }

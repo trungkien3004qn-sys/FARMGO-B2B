@@ -1,31 +1,56 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import type { Order, OrderItem } from '../../types';
-import { getClaims, getDemoClock, getDemoSession, getCustomerOrders, buyerApproveQCAndSettleEscrow } from '../../services/demoService';
+import type { Order } from '../../types';
+import {
+  getBusinessProfiles,
+  getClaims,
+  getDemoClock,
+  getDemoSession,
+  getCustomerOrders,
+} from '../../services/demoService';
+import { getPreorderMarket } from '../../services/preorderService';
+import { getActiveUserForRole } from '../../services/authService';
 import { StatusBadge } from '../../components/shared/StatusBadge';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
-import { FruitPhoto } from '../../components/shared/FruitPhoto';
-import { money, useCatalog } from '../../components/shared/useCatalog';
+import { LucideIcon } from '../../components/shared/LucideIcon';
+import { money } from '../../components/shared/useCatalog';
 import { useDemoData } from '../../components/shared/useDemoData';
 import { OrderDetailContent } from './OrderDetailPage';
 import { canClaim } from './orderClaimEligibility';
+import type { PreorderStatus } from '../../types/preorder';
 import './buyer-orders.css';
 
-const shortDate = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' });
+const fullDate = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
 
-const orderFilters: { label: string; statuses: Order['status'][] | null }[] = [
-  { label: 'Tất cả', statuses: null },
-  { label: 'Chờ xác nhận', statuses: ['PLACED', 'AGGREGATED'] },
-  { label: 'Chờ lấy hàng', statuses: ['SUPPLIER_CONFIRMED'] },
-  { label: 'Chờ giao hàng', statuses: ['AT_HUB', 'DISPATCHED'] },
-  { label: 'Đã giao', statuses: ['DELIVERED'] },
-  { label: 'Trả hàng', statuses: [] },
-  { label: 'Đã hủy', statuses: [] },
+const preorderStatusLabels: Record<PreorderStatus, string> = {
+  PENDING: 'Chờ xác nhận',
+  CONFIRMED: 'Đã xác nhận · Chờ cọc',
+  DEPOSITED: 'Đặt cọc thành công',
+};
+
+type FilterKey = 'all' | 'pending' | 'pickup' | 'shipping' | 'delivered' | 'refund';
+
+const orderFilters: { key: FilterKey; label: string; statuses: Order['status'][] | null }[] = [
+  { key: 'all', label: '1. Tất cả', statuses: null },
+  { key: 'pending', label: '2. Chờ xác nhận', statuses: ['PLACED', 'AGGREGATED'] },
+  { key: 'pickup', label: '3. Chờ lấy hàng', statuses: ['SUPPLIER_CONFIRMED'] },
+  { key: 'shipping', label: '4. Chờ giao hàng', statuses: ['AT_HUB', 'DISPATCHED'] },
+  { key: 'delivered', label: '5. Đã giao', statuses: ['DELIVERED'] },
+  { key: 'refund', label: '6. Trả hàng / Hoàn tiền', statuses: [] },
 ];
 
 function normalizeSearch(value: string) {
-  return value.toLocaleLowerCase('vi').normalize('NFD')
-    .replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/#/g, '').trim();
+  return value
+    .toLocaleLowerCase('vi')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/đ/g, 'd')
+    .replace(/#/g, '')
+    .trim();
 }
 
 export function OrdersPage() {
@@ -60,191 +85,329 @@ export function OrdersPage() {
     setQuery('');
     searchInput.current?.focus();
   };
-  const { products } = useCatalog();
+
   const s = useDemoData(async () => {
     const session = await getDemoSession();
-    const customerId = session.activeCustomerId || 'customer-1';
-    const [orders, now, claims] = await Promise.all([
-      getCustomerOrders(customerId), getDemoClock(), getClaims(),
+    const activeBuyer = getActiveUserForRole('BUYER');
+    const customerId = session.activeCustomerId || activeBuyer?.id || 'customer-1';
+    const [orders, now, claims, profiles, preorderMarket] = await Promise.all([
+      getCustomerOrders(customerId),
+      getDemoClock(),
+      getClaims(),
+      getBusinessProfiles().catch(() => []),
+      getPreorderMarket('buyer').catch(() => ({ lots: [], orders: [] })),
     ]);
-    return { customerId, orders, now, claims, isBuyer: session.role === 'CUSTOMER' };
+    const profile = profiles.find(p => p.id === customerId);
+    return {
+      customerId,
+      activeBuyer,
+      profile,
+      orders,
+      now,
+      claims,
+      preorderLots: preorderMarket.lots,
+      preorders: preorderMarket.orders,
+      isBuyer: session.role === 'CUSTOMER',
+    };
   });
+
   const { data, error } = s;
 
-  const handleApproveQC = async (orderId: string) => {
-    try {
-      const res = await buyerApproveQCAndSettleEscrow(orderId);
-      alert(res.message);
-      await s.run(async () => {
-        // trigger reload
-      });
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Nghiệm thu thất bại.');
-    }
-  };
-  const productsById = new Map(products.map(product => [product.id, product]));
+  const claimedOrderIds = new Set((data?.claims ?? []).map(c => c.orderId));
   const keyword = normalizeSearch(query);
-  const visibleOrders = data?.orders.filter(order => {
-    if (filter.statuses && !filter.statuses.includes(order.status)) return false;
-    if (!keyword) return true;
-    return [order.id, ...order.items.flatMap(item => [item.productName, item.supplierName ?? ''])]
-      .some(value => normalizeSearch(value).includes(keyword));
-  }) ?? [];
+  const visibleOrders =
+    data?.orders.filter(order => {
+      if (filter.key === 'refund') {
+        if (!claimedOrderIds.has(order.id)) return false;
+      } else if (filter.statuses && !filter.statuses.includes(order.status)) {
+        return false;
+      }
+      if (!keyword) return true;
+      return [
+        order.id,
+        ...order.items.flatMap(item => [item.productName, item.supplierName ?? '']),
+      ].some(value => normalizeSearch(value).includes(keyword));
+    }) ?? [];
+
+  const businessName =
+    data?.profile?.businessName ||
+    data?.activeBuyer?.companyName ||
+    data?.activeBuyer?.name ||
+    'Khách hàng Doanh nghiệp F&B';
+  const contactName = data?.profile?.contactName || data?.activeBuyer?.name || 'Quản lý thu mua';
+  const phone = data?.profile?.phone || data?.activeBuyer?.phone || '028 7108 2828';
+  const taxCode = data?.profile?.taxCode || data?.activeBuyer?.taxCode || 'Chưa cập nhật';
+  const avatarChar = (businessName.trim()[0] || 'F').toUpperCase();
+
+  const totalOrderSpendVnd = (data?.orders ?? []).reduce((sum, o) => sum + o.totalVnd, 0);
+  const totalPreorderSpendVnd = (data?.preorders ?? []).reduce((sum, p) => sum + p.depositVnd, 0);
+  const totalSpendVnd = totalOrderSpendVnd + totalPreorderSpendVnd;
 
   return (
-    <div className="buyer-orders">
-      <header className="buyer-orders-heading">
-        <div>
-          <h1>Đơn hàng của quán</h1>
-          {data && <p>Tài khoản hiện tại: {data.customerId}</p>}
-        </div>
-        <Link className="btn-primary" to="/customer/catalog">Đặt thêm đơn</Link>
-      </header>
-
-      <section className="buyer-order-controls" aria-label="Tìm và lọc đơn hàng">
-        <label htmlFor="buyer-order-search">Tìm kiếm đơn hàng</label>
-        <div className="buyer-order-search">
-          <input
-            id="buyer-order-search"
-            ref={searchInput}
-            type="search"
-            placeholder="Nhập mã đơn, mặt hàng hoặc nhà cung cấp"
-            value={query}
-            onChange={event => setQuery(event.target.value)}
-          />
-          {query && <button type="button" onClick={clearSearch}>Xóa</button>}
-        </div>
-        <div className="buyer-order-filters" role="group" aria-label="Trạng thái đơn hàng">
-          {orderFilters.map(option => (
-            <button key={option.label} type="button" aria-pressed={option === filter} onClick={() => setFilter(option)}>
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </section>
-
+    <div className="buyer-orders buyer-history-overview">
       {error && <ErrorMessage message={error} onRetry={() => window.location.reload()} />}
       {!data && !error && <LoadingSpinner />}
-      {data && (
-        <p className="buyer-order-result-count" role="status">{visibleOrders.length} đơn hàng</p>
-      )}
-      {data && visibleOrders.length === 0 && (
-        <div className="empty-panel buyer-order-empty">
-          <h2>{!data.orders.length && !keyword && !filter.statuses
-            ? 'Bạn chưa có đơn hàng nào'
-            : 'Không tìm thấy đơn hàng phù hợp'}</h2>
-          {query && <button type="button" className="btn-secondary" onClick={clearSearch}>Xóa từ khóa</button>}
-          {!data.orders.length && !keyword && !filter.statuses && <Link to="/customer/catalog">Khám phá nguyên liệu</Link>}
-        </div>
-      )}
-      {data && visibleOrders.map(order => {
-        const groups = new Map<string, OrderItem[]>();
-        for (const item of order.items) {
-          const key = item.supplierId || item.supplierName || '';
-          const group = groups.get(key) ?? [];
-          group.push(item);
-          groups.set(key, group);
-        }
-        const firstItem = order.items[0];
-        const title = groups.size > 1 ? `${groups.size} nhóm nhà cung cấp` :
-          firstItem?.supplierName || firstItem?.supplierId || 'Đơn hàng FARMGO';
-        const detailPath = `/customer/orders/${order.id}`;
-        let delivery = '';
-        if (order.status === 'DELIVERED') {
-          delivery = order.deliveredAt
-            ? `Giao thành công vào ${shortDate.format(new Date(order.deliveredAt))}`
-            : 'Đã giao';
-        } else if (order.deliveryDate) {
-          const slot = order.deliverySlot === 'MORNING' ? ' · 05–07h' :
-            order.deliverySlot === 'AFTERNOON' ? ' · 13–15h' : '';
-          delivery = `Lịch giao: ${shortDate.format(new Date(order.deliveryDate))}${slot}`;
-        }
 
-        return (
-          <article className="buyer-order-card" key={order.id}>
-            <header className="buyer-order-header">
-              <div>
-                <h2>{title}</h2>
-                <p>#{order.id} · {new Date(order.placedAt).toLocaleString('vi-VN')}</p>
+      {data && (
+        <>
+          {/* 1. Header Hồ sơ F&B */}
+          <section className="buyer-ov-profile-card" aria-label="Thông tin tài khoản F&B">
+            <div className="buyer-ov-profile-left">
+              <div className="buyer-ov-avatar" aria-hidden="true">
+                {avatarChar}
               </div>
-              <StatusBadge status={order.status} />
+              <div className="buyer-ov-identity">
+                <h1>{businessName}</h1>
+                <p className="buyer-ov-meta">
+                  <span>Đại diện: {contactName}</span>
+                  <span className="meta-sep">|</span>
+                  <span>SĐT: {phone}</span>
+                  <span className="meta-sep">|</span>
+                  <span>
+                    MST: <strong>{taxCode}</strong>
+                  </span>
+                </p>
+                <span className="buyer-ov-verified-badge">Đã xác minh GPKD B2B</span>
+              </div>
+            </div>
+            <div className="buyer-ov-profile-actions">
+              <Link className="btn-ov-outline" to="/customer/profile">
+                Sửa hồ sơ / MST
+              </Link>
+              <Link className="btn-ov-outline" to="/login">
+                Đổi Tư Cách
+              </Link>
+            </div>
+          </section>
+
+          {/* 2. 3 Thẻ KPI Tổng Quan */}
+          <section className="buyer-ov-kpi-grid" aria-label="Tổng quan lịch sử mua hàng">
+            <article className="buyer-ov-kpi-card">
+              <span className="kpi-label">TỔNG SỐ ĐƠN ĐÃ ĐẶT</span>
+              <strong className="kpi-value">{data.orders.length} Đơn</strong>
+            </article>
+            <article className="buyer-ov-kpi-card is-highlight">
+              <span className="kpi-label">TỔNG SỐ ĐƠN ĐÃ ĐẶT TRƯỚC</span>
+              <strong className="kpi-value">{data.preorders.length} Đơn</strong>
+              <Link to="/customer/preorders" className="kpi-sublink">
+                Xem hợp đồng cọc →
+              </Link>
+            </article>
+            <article className="buyer-ov-kpi-card">
+              <span className="kpi-label">TỔNG CHI PHÍ ĐÃ ĐẶT</span>
+              <strong className="kpi-value is-money">{money(totalSpendVnd)}</strong>
+            </article>
+          </section>
+
+          {/* 3. Danh Sách Đơn Đã Đặt Trước */}
+          <section className="buyer-ov-preorders-card" aria-label="Danh sách đơn đã đặt trước">
+            <header className="buyer-ov-section-head">
+              <h2>
+                <LucideIcon name="clipboardList" size={18} color="#15803d" /> Danh Sách Đơn Đã Đặt Trước ( {data.preorders.length} )
+              </h2>
+              <Link to="/customer/preorders" className="buyer-ov-section-link">
+                Quản lý đặt trước →
+              </Link>
             </header>
 
-            {[...groups].map(([key, items]) => (
-              <div className="buyer-order-group" key={key}>
-                {groups.size > 1 && <h3>{items[0].supplierName || key || 'Chưa rõ nhà cung cấp'}</h3>}
-                <ul>
-                  {items.map((item, index) => {
-                    const product = productsById.get(item.productId);
-                    return (
-                      <li className="buyer-order-item" key={`${item.productId}-${index}`}>
-                        <FruitPhoto id={product?.commodityId ?? item.productId} name={item.productName} imageUrl={product?.imageUrl} />
-                        <div>
-                          <strong>{item.productName}</strong>
-                          <p>{item.quantityKg.toLocaleString('vi-VN')} kg · {money(item.unitPriceVnd)}/kg</p>
-                        </div>
-                        <strong className="buyer-order-line-total">{money(item.lineTotalVnd)}</strong>
-                      </li>
-                    );
-                  })}
-                </ul>
+            {data.preorders.length === 0 ? (
+              <div className="buyer-ov-preorder-empty">
+                <span>Bạn chưa có đơn đặt trước nông sản theo mùa vụ.</span>
+                <Link to="/customer/preorders">Khám phá lô thu hoạch sắp tới →</Link>
               </div>
-            ))}
-
-            <footer className="buyer-order-footer">
-              {delivery && (
-                <Link className="buyer-order-delivery" to={detailPath} aria-haspopup="dialog" onClick={event => openDetail(event, order.id)}>
-                  {delivery}<span aria-hidden="true">›</span>
-                </Link>
-              )}
-              <div className="buyer-order-summary">
-                <div className="buyer-order-total">
-                  <div className="buyer-order-fees">
-                    <span>Phí giao: {money(order.shippingFeeVnd - (order.shippingDiscountVnd ?? 0))}</span>
-                    {(order.insuranceFeeVnd ?? 0) > 0 && <span>Bảo hiểm: {money(order.insuranceFeeVnd ?? 0)}</span>}
-                  </div>
-                  <div>Tổng tiền ({order.items.length} mặt hàng) <strong>{money(order.totalVnd)}</strong></div>
-                </div>
-                <div className="buyer-order-actions">
-                  {order.status === 'DELIVERED' && (order as any).qcStatus !== 'APPROVED' && (
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      style={{ background: '#16a34a', borderColor: '#16a34a', fontSize: '0.85rem' }}
-                      onClick={() => handleApproveQC(order.id)}
+            ) : (
+              <div className="buyer-ov-preorder-list">
+                {data.preorders.map(po => {
+                  const lot = data.preorderLots.find(l => l.id === po.lotId);
+                  return (
+                    <Link
+                      key={po.id}
+                      to={`/customer/preorders?order=${encodeURIComponent(po.id)}`}
+                      className="buyer-ov-preorder-row"
                     >
-                      🛡️ Nghiệm thu QC &amp; Mở khóa Ký quỹ
+                      <div className="preorder-row-main">
+                        <strong>
+                          <span className="preorder-lot-code">{lot?.id || po.id}</span> — {lot?.productName || 'Nông sản đặt trước'} ({po.quantityKg.toLocaleString('vi-VN')} kg)
+                        </strong>
+                        <span>
+                          Nhà vườn: {lot?.supplierName || 'Nhà vườn liên kết FARMGO'} | Cọc: <strong>{money(po.depositVnd)}</strong>
+                        </span>
+                      </div>
+                      <span className="preorder-status-pill">
+                        {preorderStatusLabels[po.status] || po.status}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* 4. Lịch Sử Mua Hàng & Đơn Hàng */}
+          <section className="buyer-ov-history-card" aria-label="Lịch sử mua hàng và đơn hàng">
+            <header className="buyer-ov-history-head">
+              <h2>
+                <LucideIcon name="clock" size={18} color="#15803d" /> Lịch Sử Mua Hàng &amp; Đơn Hàng
+              </h2>
+              <div className="buyer-ov-history-tools">
+                <div className="buyer-ov-search">
+                  <input
+                    id="buyer-order-search"
+                    ref={searchInput}
+                    type="search"
+                    placeholder="Tìm mã đơn, nông sản, nhà vườn..."
+                    value={query}
+                    onChange={event => setQuery(event.target.value)}
+                  />
+                  {query && (
+                    <button type="button" onClick={clearSearch}>
+                      Xóa
                     </button>
                   )}
-                  {order.status === 'DELIVERED' && (order as any).qcStatus === 'APPROVED' && (
-                    <span style={{ fontSize: '0.82rem', color: '#16a34a', fontWeight: 600 }}>
-                      ✅ Đã giải ngân Escrow
-                    </span>
-                  )}
-                  {data.isBuyer && canClaim(order, data.claims, data.now) && (
-                    <Link className="btn-secondary" to={`/customer/claims?orderId=${encodeURIComponent(order.id)}`}>Gửi khiếu nại</Link>
-                  )}
-                  <Link className="btn-primary" to={detailPath} aria-haspopup="dialog" onClick={event => openDetail(event, order.id)}>Xem chi tiết</Link>
                 </div>
+                <Link className="btn-ov-new-order" to="/customer/catalog">
+                  + Đặt thêm đơn
+                </Link>
               </div>
-            </footer>
-          </article>
-        );
-      })}
+            </header>
+
+            <div className="buyer-ov-filter-pills" role="group" aria-label="Trạng thái đơn hàng">
+              {orderFilters.map(option => (
+                <button
+                  key={option.key}
+                  type="button"
+                  className={`buyer-ov-pill ${option.key === filter.key ? 'is-active' : ''}`}
+                  aria-pressed={option.key === filter.key}
+                  onClick={() => setFilter(option)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+
+            {visibleOrders.length === 0 ? (
+              <div className="buyer-ov-empty">
+                <p>
+                  {!data.orders.length && !keyword && filter.key === 'all'
+                    ? 'Bạn chưa có đơn hàng nào.'
+                    : 'Không tìm thấy đơn hàng phù hợp bộ lọc.'}
+                </p>
+                {query && (
+                  <button type="button" className="btn-ov-outline" onClick={clearSearch}>
+                    Xóa từ khóa
+                  </button>
+                )}
+                {!data.orders.length && !keyword && filter.key === 'all' && (
+                  <Link className="btn-ov-new-order" to="/customer/catalog">
+                    Khám phá chợ nông sản
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <div className="buyer-ov-order-list">
+                {visibleOrders.map(order => {
+                  const totalKg = order.items.reduce((sum, i) => sum + i.quantityKg, 0);
+                  const firstItem = order.items[0];
+                  const extraCount = Math.max(0, order.items.length - 1);
+                  const supplierNames = [
+                    ...new Set(order.items.map(i => i.supplierName).filter(Boolean)),
+                  ];
+                  const supplierLabel =
+                    supplierNames.length > 0 ? supplierNames.join(', ') : 'Nhà vườn FARMGO';
+                  const placedDate = order.placedAt
+                    ? fullDate.format(new Date(order.placedAt))
+                    : '—';
+                  const detailPath = `/customer/orders/${order.id}`;
+                  const totalSaved =
+                    (order.shippingDiscountVnd ?? 0) + (order.orderDiscountVnd ?? 0);
+
+                  return (
+                    <article className="buyer-ov-order-row" key={order.id}>
+                      <div className="ov-order-top">
+                        <strong className="ov-order-code">
+                          {order.id.toUpperCase()} ({placedDate})
+                        </strong>
+                        <StatusBadge status={order.status} />
+                      </div>
+
+                      <div className="ov-order-mid">
+                        <div className="ov-order-desc">
+                          <strong>
+                            {totalKg.toLocaleString('vi-VN')} kg {firstItem?.productName || 'Nông sản B2B'}
+                            {extraCount > 0 ? ` (+${extraCount} mặt hàng)` : ''}
+                          </strong>
+                          <span>Nhà vườn: {supplierLabel}</span>
+                          {totalSaved > 0 && (
+                            <span className="ov-order-voucher-tag">
+                              Đã áp dụng Voucher -{money(totalSaved)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="ov-order-price">{money(order.totalVnd)}</div>
+                      </div>
+
+                      <div className="ov-order-foot">
+                        <span className="ov-order-delivery">
+                          {order.deliveryDate
+                            ? `Lịch giao: ${order.deliveryDate.split('-').reverse().join('/')} · ${order.deliverySlot === 'AFTERNOON' ? '13:00–15:00' : '05:00–07:00'}`
+                            : 'Giao hàng B2B'}
+                        </span>
+                        <div className="ov-order-actions">
+                          {data.isBuyer && canClaim(order, data.claims, data.now) && (
+                            <Link
+                              className="btn-ov-outline is-sm"
+                              to={`/customer/claims?orderId=${encodeURIComponent(order.id)}`}
+                            >
+                              Gửi khiếu nại
+                            </Link>
+                          )}
+                          <Link
+                            className="btn-ov-detail"
+                            to={detailPath}
+                            aria-haspopup="dialog"
+                            onClick={event => openDetail(event, order.id)}
+                          >
+                            Xem chi tiết ›
+                          </Link>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
       {detailId && (
         <dialog
           ref={dialogRef}
           className="buyer-detail-dialog"
           aria-labelledby="buyer-detail-title"
-          onCancel={event => { event.preventDefault(); setDetailId(undefined); }}
-          onClick={event => { if (event.target === event.currentTarget) setDetailId(undefined); }}
+          onCancel={event => {
+            event.preventDefault();
+            setDetailId(undefined);
+          }}
+          onClick={event => {
+            if (event.target === event.currentTarget) setDetailId(undefined);
+          }}
         >
           <div className="buyer-detail-shell">
             <header className="buyer-detail-dialog-header">
               <h2 id="buyer-detail-title">Thông tin đơn hàng</h2>
-              <button type="button" className="btn-secondary" autoFocus onClick={() => setDetailId(undefined)}>Đóng</button>
+              <button
+                type="button"
+                className="btn-secondary"
+                autoFocus
+                onClick={() => setDetailId(undefined)}
+              >
+                Đóng
+              </button>
             </header>
-            <div className="buyer-detail-scroll"><OrderDetailContent id={detailId} /></div>
+            <div className="buyer-detail-scroll">
+              <OrderDetailContent id={detailId} />
+            </div>
           </div>
         </dialog>
       )}

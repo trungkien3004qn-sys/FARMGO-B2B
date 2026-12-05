@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { getBuyerWallet, payWithBuyerWallet, saveBuyerWallet } from '../../services/walletService';
 import type { CheckoutOptions, CheckoutQuote, DeliveryAddress, DeliverySlot } from '../../types';
 import {
+  BUYER_CHECKOUT_VOUCHERS,
+  getBusinessProfiles,
   getDeliveryAddresses,
   saveCustomDeliveryAddress,
   quoteCheckout,
@@ -30,8 +32,12 @@ export function CheckoutPage() {
     orderMode: 'SINGLE',
     carrier: 'GHN',
     paymentMethod: 'FARMGOPAY',
-    insurance: true,
+    insurance: false,
   });
+  const [shippingVoucherId, setShippingVoucherId] = useState<string>('FREESHIP_35K');
+  const [orderVoucherId, setOrderVoucherId] = useState<string>('');
+  const [buyerTaxCode, setBuyerTaxCode] = useState<string>(() => getActiveUserForRole('BUYER')?.taxCode || '');
+  const [voucherPanelOpen, setVoucherPanelOpen] = useState<boolean>(true);
   const [deliveryDate, setDeliveryDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
@@ -42,10 +48,29 @@ export function CheckoutPage() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   useEffect(() => {
-    const sync = () => setBuyerUser(getActiveUserForRole('BUYER'));
+    const sync = () => {
+      const active = getActiveUserForRole('BUYER');
+      setBuyerUser(active);
+      if (active?.taxCode) setBuyerTaxCode(prev => prev || active.taxCode || '');
+    };
     sync();
     return subscribeAuth(sync);
   }, []);
+
+  useEffect(() => {
+    if (!cart.customerId) return;
+    let alive = true;
+    getBusinessProfiles()
+      .then(profiles => {
+        if (!alive) return;
+        const found = profiles.find(p => p.id === cart.customerId);
+        if (found?.taxCode) setBuyerTaxCode(prev => prev || found.taxCode);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [cart.customerId]);
 
   useEffect(() => {
     let live = true;
@@ -127,6 +152,9 @@ export function CheckoutPage() {
     deliveryDate,
     deliverySlot,
     checkoutOptions,
+    shippingVoucherId,
+    orderVoucherId,
+    buyerTaxCode,
     revision,
     cart.ready,
   ]);
@@ -141,6 +169,9 @@ export function CheckoutPage() {
         deliveryDate,
         deliverySlot,
         checkoutOptions,
+        shippingVoucherId: shippingVoucherId || undefined,
+        orderVoucherId: orderVoucherId || undefined,
+        buyerTaxCode: buyerTaxCode.trim() || undefined,
       })
         .then(value => {
           if (!disposed) setQuoteState({ key, value });
@@ -153,7 +184,7 @@ export function CheckoutPage() {
     return () => {
       disposed = true;
     };
-  }, [key, cart.ready, cart.items, cart.customerId, addressId, deliveryDate, deliverySlot, checkoutOptions]);
+  }, [key, cart.ready, cart.items, cart.customerId, addressId, deliveryDate, deliverySlot, checkoutOptions, shippingVoucherId, orderVoucherId, buyerTaxCode]);
 
   const quote = quoteState.key === key ? quoteState.value : undefined;
   const requestError = quoteState.key === key ? quoteState.error : undefined;
@@ -174,6 +205,9 @@ export function CheckoutPage() {
         deliveryDate,
         deliverySlot,
         checkoutOptions,
+        shippingVoucherId,
+        orderVoucherId,
+        buyerTaxCode,
       ]);
       const storageKey = `farmgo-checkout-attempt-${cart.customerId}`;
       const previous = JSON.parse(localStorage.getItem(storageKey) || 'null') as {
@@ -203,6 +237,9 @@ export function CheckoutPage() {
         deliveryDate,
         deliverySlot,
         checkoutOptions,
+        shippingVoucherId: shippingVoucherId || undefined,
+        orderVoucherId: orderVoucherId || undefined,
+        buyerTaxCode: buyerTaxCode.trim() || undefined,
       });
 
       try {
@@ -210,7 +247,7 @@ export function CheckoutPage() {
         const txn = bw.transactions.find(t => t.orderId === attempt.requestKey);
         if (txn) {
           txn.orderId = order.id;
-          txn.description = `Thanh toán 1-chạm đơn hàng FARMGO #${order.id} (Đã giữ ký quỹ Escrow)`;
+          txn.description = `Thanh toán đơn hàng FARMGO #${order.id}`;
           saveBuyerWallet(bw);
         }
       } catch {}
@@ -239,7 +276,7 @@ export function CheckoutPage() {
           <LucideIcon name="shoppingCart" size={32} color="#12633f" />
         </div>
         <h1>Đăng nhập Bên mua để tiếp tục đặt hàng</h1>
-        <p>Bạn cần đăng nhập hoặc tạo tài khoản Bên mua để xem giỏ hàng và thanh toán ký quỹ Escrow.</p>
+        <p>Bạn cần đăng nhập hoặc tạo tài khoản Bên mua F&amp;B để xem giỏ hàng và đặt hàng nông sản.</p>
         <div className="action-row" style={{ justifyContent: 'center' }}>
           <button type="button" className="btn-primary" onClick={() => setAuthModalOpen(true)}>
             Đăng nhập / Đăng ký để mua
@@ -282,7 +319,7 @@ export function CheckoutPage() {
         <div className="step-connector"></div>
         <div className={`step-item ${isPayment ? 'is-active' : ''}`}>
           <span className="step-num">2</span>
-          <span className="step-label">Phương thức thanh toán &amp; Ký quỹ Escrow</span>
+          <span className="step-label">Voucher &amp; Xác nhận đặt hàng</span>
         </div>
       </div>
 
@@ -340,6 +377,11 @@ export function CheckoutPage() {
                         </span>
                         <span className="cart-item-unit-price">
                           Đơn giá: {price ? `${money(price.unitPriceVnd)}/kg` : product ? `${money(product.publicPricePerKg)}/kg` : '—'}
+                          {item.quantityKg >= 10 && (
+                            <span style={{ marginLeft: '6px', padding: '1px 6px', borderRadius: '5px', background: '#dcfce7', color: '#15803d', fontSize: '0.74rem', fontWeight: 700 }}>
+                              Giảm sỉ -{Math.min(15, 1 + Math.floor((item.quantityKg - 10) / 5))}%
+                            </span>
+                          )}
                         </span>
                       </div>
 
@@ -504,7 +546,32 @@ export function CheckoutPage() {
             )}
           </section>
 
-          {/* Step 2 Content: Shipping Mode, Payment & Insurance */}
+          {/* F&B Tax Code / VAT Info */}
+          <section className="taste-checkout-card">
+            <div className="checkout-card-header">
+              <h2><LucideIcon name="clipboardList" size={18} /> Thông tin doanh nghiệp F&amp;B &amp; Mã số thuế</h2>
+            </div>
+            <div className="checkout-tax-row">
+              <label htmlFor="checkout-tax-code">
+                Mã số thuế xuất hóa đơn VAT (MST)
+                <input
+                  id="checkout-tax-code"
+                  type="text"
+                  value={buyerTaxCode}
+                  disabled={submitting}
+                  onChange={e => setBuyerTaxCode(e.target.value)}
+                  placeholder="Nhập mã số thuế cơ sở F&B (VD: 0312867172)"
+                />
+              </label>
+              <span className="checkout-tax-hint">
+                {buyerTaxCode.trim()
+                  ? `Hóa đơn điện tử sẽ xuất theo MST ${buyerTaxCode.trim()}`
+                  : 'Có thể cập nhật sẵn trong mục Tài khoản → Hồ sơ doanh nghiệp.'}
+              </span>
+            </div>
+          </section>
+
+          {/* Step 2 Content: Shipping Mode, Shopee-style Vouchers & Payment */}
           {isPayment && (
             <>
               {/* Order Mode (Single vs Group) */}
@@ -547,39 +614,122 @@ export function CheckoutPage() {
                 </div>
               </section>
 
-              {/* Payment Method Selector - ONLY ESCROW */}
-              <section className="taste-checkout-card">
+              {/* Shopee-style FARMGO Voucher Selector */}
+              <section className="taste-checkout-card checkout-voucher-card" id="checkout-vouchers">
                 <div className="checkout-card-header">
-                  <h2><LucideIcon name="creditCard" size={18} /> Phương thức thanh toán Ký quỹ B2B</h2>
-                </div>
-                <div className="payment-options-list">
-                  <div
-                    className="taste-payment-tile is-selected"
-                    style={{
-                      border: '2px solid #16a34a',
-                      background: '#f0fdf4',
-                      padding: '18px',
-                      borderRadius: '12px',
-                    }}
+                  <h2><LucideIcon name="tag" size={18} /> FARMGO Voucher (Chọn mã giảm giá)</h2>
+                  <button
+                    type="button"
+                    className="voucher-toggle-btn"
+                    onClick={() => setVoucherPanelOpen(v => !v)}
                   >
-                    <div className="payment-tile-content">
-                      <div className="tile-title-row" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span className="payment-icon" aria-hidden="true" style={{ fontSize: '1.4rem' }}>🛡️</span>
-                        <strong style={{ fontSize: '1.05rem', color: '#15803d' }}>
-                          Ký Quỹ FARMGO Escrow (Bảo chứng an toàn 100%)
-                        </strong>
-                        <span className="recommended-badge" style={{ background: '#16a34a', color: '#fff', marginLeft: 'auto' }}>
-                          Bắt buộc
-                        </span>
-                      </div>
-                      <p className="payment-tile-desc" style={{ color: '#166534', marginTop: '6px', lineHeight: '1.5' }}>
-                        Hệ thống chỉ chấp nhận phương thức thanh toán ký quỹ: Tiền thanh toán được phong tỏa tại tài khoản trung gian ký quỹ bảo đảm. Chỉ khi quán F&amp;B nhận hàng và kiểm tra đạt chuẩn QC, hệ thống mới tiến hành giải ngân cho nhà vườn.
-                      </p>
-                    </div>
-                  </div>
+                    {voucherPanelOpen ? 'Thu gọn' : 'Chọn Voucher'}
+                  </button>
                 </div>
 
-                {/* FarmGoPay Balance Info box */}
+                {voucherPanelOpen && (
+                  <div className="shopee-voucher-grid">
+                    {BUYER_CHECKOUT_VOUCHERS.map(voucher => {
+                      const subtotal = quote?.subtotalVnd ?? 0;
+                      const eligible = subtotal >= voucher.minSubtotalVnd;
+                      const isShipping = voucher.type === 'SHIPPING';
+                      const isSelected = isShipping
+                        ? shippingVoucherId === voucher.id
+                        : orderVoucherId === voucher.id;
+                      const missing = Math.max(0, voucher.minSubtotalVnd - subtotal);
+
+                      return (
+                        <button
+                          key={voucher.id}
+                          type="button"
+                          disabled={submitting || !eligible}
+                          className={`shopee-voucher-ticket ${isShipping ? 'is-shipping' : 'is-order'} ${isSelected ? 'is-selected' : ''} ${!eligible ? 'is-disabled' : ''}`}
+                          onClick={() => {
+                            if (isShipping) {
+                              setShippingVoucherId(prev => (prev === voucher.id ? '' : voucher.id));
+                            } else {
+                              setOrderVoucherId(prev => (prev === voucher.id ? '' : voucher.id));
+                            }
+                          }}
+                        >
+                          <div className="voucher-stub">
+                            <span>{voucher.badge}</span>
+                            <small>{voucher.code}</small>
+                          </div>
+                          <div className="voucher-body">
+                            <strong>{voucher.title}</strong>
+                            <span>{voucher.description}</span>
+                            {!eligible ? (
+                              <small className="voucher-missing">Mua thêm {money(missing)} để áp dụng</small>
+                            ) : (
+                              <small className="voucher-ok">Đủ điều kiện áp dụng</small>
+                            )}
+                          </div>
+                          <span className={`voucher-radio ${isSelected ? 'is-checked' : ''}`} aria-hidden="true">
+                            {isSelected ? <LucideIcon name="check" size={12} strokeWidth={3} /> : null}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              {/* Payment Method Selector - Simple, no Escrow */}
+              <section className="taste-checkout-card">
+                <div className="checkout-card-header">
+                  <h2><LucideIcon name="creditCard" size={18} /> Phương thức thanh toán</h2>
+                </div>
+                <div className="options-cards-grid">
+                  <label
+                    className={`taste-option-card ${checkoutOptions.paymentMethod === 'FARMGOPAY' ? 'is-selected' : ''}`}
+                  >
+                    <input
+                      type="radio"
+                      name="payment-method"
+                      disabled={submitting}
+                      checked={checkoutOptions.paymentMethod === 'FARMGOPAY'}
+                      onChange={() => setCheckoutOptions({ ...checkoutOptions, paymentMethod: 'FARMGOPAY' })}
+                    />
+                    <div className="option-body">
+                      <strong><LucideIcon name="wallet" size={16} /> Ví FarmGoPay</strong>
+                      <p>Thanh toán nhanh 1 chạm từ số dư tài khoản doanh nghiệp F&amp;B.</p>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`taste-option-card ${checkoutOptions.paymentMethod === 'BANK' ? 'is-selected' : ''}`}
+                  >
+                    <input
+                      type="radio"
+                      name="payment-method"
+                      disabled={submitting}
+                      checked={checkoutOptions.paymentMethod === 'BANK'}
+                      onChange={() => setCheckoutOptions({ ...checkoutOptions, paymentMethod: 'BANK' })}
+                    />
+                    <div className="option-body">
+                      <strong><LucideIcon name="building" size={16} /> Chuyển khoản ngân hàng (VietQR)</strong>
+                      <p>Chuyển khoản doanh nghiệp kèm mã đơn hàng và xuất hóa đơn VAT.</p>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`taste-option-card ${checkoutOptions.paymentMethod === 'COD' ? 'is-selected' : ''}`}
+                  >
+                    <input
+                      type="radio"
+                      name="payment-method"
+                      disabled={submitting}
+                      checked={checkoutOptions.paymentMethod === 'COD'}
+                      onChange={() => setCheckoutOptions({ ...checkoutOptions, paymentMethod: 'COD' })}
+                    />
+                    <div className="option-body">
+                      <strong><LucideIcon name="truck" size={16} /> Thanh toán khi nhận hàng (COD)</strong>
+                      <p>Kiểm hàng tươi tại quán và thanh toán trực tiếp cho tài xế giao nhận.</p>
+                    </div>
+                  </label>
+                </div>
+
                 {checkoutOptions.paymentMethod === 'FARMGOPAY' && (() => {
                   const w = getBuyerWallet(cart.customerId);
                   const hasEnough = !quote || w.balanceVnd >= quote.totalVnd;
@@ -594,9 +744,6 @@ export function CheckoutPage() {
                           <span className="balance-status-badge is-low"><LucideIcon name="alertTriangle" size={14} /> Số dư chưa đủ</span>
                         )}
                       </div>
-                      <p className="escrow-reassurance">
-                        <LucideIcon name="shieldCheck" size={15} /> Tiền thanh toán được giữ an toàn tại tài khoản Escrow của FARMGO và tự động hoàn trả 100% nếu lô hàng không đúng cam kết.
-                      </p>
                       {!hasEnough && (
                         <Link to="/customer/wallet" className="topup-link-btn">
                           + Nạp thêm tiền vào Ví FarmGoPay ngay →
@@ -605,22 +752,6 @@ export function CheckoutPage() {
                     </div>
                   );
                 })()}
-              </section>
-
-              {/* Insurance Checkbox */}
-              <section className="taste-checkout-card insurance-card">
-                <label className="insurance-toggle-label">
-                  <input
-                    type="checkbox"
-                    disabled={submitting}
-                    checked={checkoutOptions.insurance}
-                    onChange={e => setCheckoutOptions({ ...checkoutOptions, insurance: e.target.checked })}
-                  />
-                  <div className="insurance-copy">
-                    <strong><LucideIcon name="shieldCheck" size={16} /> Bảo hiểm rủi ro nông sản &amp; Hư hỏng dập nát (0,5%)</strong>
-                    <p>Được đổi trả hoặc đền bù 100% giá trị trong 24h đối với hàng dập, hỏng hoặc lỗi bảo quản.</p>
-                  </div>
-                </label>
               </section>
             </>
           )}
@@ -640,6 +771,50 @@ export function CheckoutPage() {
                 <span>Khung giờ giao:</span>
                 <strong>05:00 – 07:00 sáng</strong>
               </div>
+              {buyerTaxCode.trim() && (
+                <div className="meta-row">
+                  <span>Mã số thuế (VAT):</span>
+                  <strong>{buyerTaxCode.trim()}</strong>
+                </div>
+              )}
+            </div>
+
+            {/* Shopee-style quick Voucher bar inside summary */}
+            <div className="summary-voucher-bar">
+              <div className="summary-voucher-head">
+                <span><LucideIcon name="tag" size={15} /> FARMGO Voucher</span>
+                {isPayment ? (
+                  <a href="#checkout-vouchers" onClick={() => setVoucherPanelOpen(true)}>
+                    Chọn / Đổi mã ›
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className="summary-voucher-link"
+                    onClick={() => {
+                      setSearchParams({ step: 'payment' });
+                      setVoucherPanelOpen(true);
+                    }}
+                  >
+                    Chọn mã ›
+                  </button>
+                )}
+              </div>
+              <div className="summary-voucher-chips">
+                {(quote?.shippingDiscountVnd ?? 0) > 0 && (
+                  <span className="voucher-chip is-ship">
+                    Freeship -{money(quote!.shippingDiscountVnd!)}
+                  </span>
+                )}
+                {(quote?.orderDiscountVnd ?? 0) > 0 && (
+                  <span className="voucher-chip is-order">
+                    Giảm đơn -{money(quote!.orderDiscountVnd!)}
+                  </span>
+                )}
+                {!(quote?.shippingDiscountVnd) && !(quote?.orderDiscountVnd) && (
+                  <span className="voucher-chip is-empty">Chưa áp dụng mã giảm giá</span>
+                )}
+              </div>
             </div>
 
             <div className="summary-breakdown">
@@ -653,10 +828,18 @@ export function CheckoutPage() {
                     <span>Cước vận chuyển</span>
                     <strong className="num-val">{money(quote.shippingFeeVnd)}</strong>
                   </div>
-                  <div className="breakdown-row">
-                    <span>Bảo hiểm nông sản (0,5%)</span>
-                    <strong className="num-val">{money(quote.insuranceFeeVnd || 0)}</strong>
-                  </div>
+                  {(quote.shippingDiscountVnd ?? 0) > 0 && (
+                    <div className="breakdown-row is-discount">
+                      <span>Voucher vận chuyển</span>
+                      <strong className="num-val">-{money(quote.shippingDiscountVnd!)}</strong>
+                    </div>
+                  )}
+                  {(quote.orderDiscountVnd ?? 0) > 0 && (
+                    <div className="breakdown-row is-discount">
+                      <span>Voucher giảm giá</span>
+                      <strong className="num-val">-{money(quote.orderDiscountVnd!)}</strong>
+                    </div>
+                  )}
                 </>
               ) : (
                 !requestError && <LoadingSpinner text="Đang tính cước & ưu đãi..." />
@@ -669,7 +852,13 @@ export function CheckoutPage() {
                 <span className="total-label">Tổng thanh toán</span>
                 <div className="total-price-wrap">
                   <span className="total-num">{money(quote.totalVnd)}</span>
-                  <small className="vat-hint">(Đã gồm thuế &amp; phí)</small>
+                  {((quote.shippingDiscountVnd ?? 0) + (quote.orderDiscountVnd ?? 0)) > 0 ? (
+                    <small className="vat-hint is-saving">
+                      Đã tiết kiệm {money((quote.shippingDiscountVnd ?? 0) + (quote.orderDiscountVnd ?? 0))} bằng Voucher
+                    </small>
+                  ) : (
+                    <small className="vat-hint">(Đã gồm thuế &amp; phí)</small>
+                  )}
                 </div>
               </div>
             )}
@@ -684,7 +873,7 @@ export function CheckoutPage() {
                     disabled={submitting || !quote}
                     onClick={place}
                   >
-                    {submitting ? 'Đang tạo đơn & ký quỹ...' : (!quote ? 'Đang tính toán cước & giá...' : <><LucideIcon name="shieldCheck" size={16} /> Xác nhận đặt hàng & Ký quỹ</>)}
+                    {submitting ? 'Đang tạo đơn hàng...' : (!quote ? 'Đang tính toán cước & giá...' : <><LucideIcon name="checkCircle" size={16} /> Xác nhận đặt hàng</>)}
                   </button>
                   <button
                     type="button"
@@ -705,13 +894,13 @@ export function CheckoutPage() {
                     window.scrollTo(0, 0);
                   }}
                 >
-                  Tiến hành thanh toán →
+                  Tiến hành đặt hàng →
                 </button>
               )}
             </div>
 
             <p className="summary-disclaimer">
-              Thanh toán &amp; Quỹ ký quỹ Escrow được bảo chứng bởi hệ thống sàn nông sản FARMGO B2B.
+              Đơn hàng B2B được xác nhận trực tiếp với nhà vườn qua hệ thống sàn nông sản FARMGO.
             </p>
           </div>
         </aside>
