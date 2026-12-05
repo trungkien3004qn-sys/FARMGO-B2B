@@ -3004,3 +3004,54 @@
   color: #15803d;
   font-weight: 600;
 }
+
+
+/* Checkout Promo / Voucher Code Input */
+.voucher-code-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.voucher-code-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 0.88rem;
+  color: #0f172a;
+}
+
+.voucher-code-form input:focus {
+  outline: none;
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
+}
+
+.voucher-apply-btn {
+  padding: 10px 18px;
+  border-radius: 9px;
+  border: 0;
+  background: #166534;
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.voucher-apply-btn:hover:not(:disabled) {
+  background: #15803d;
+}
+
+.voucher-feedback {
+  margin: -4px 0 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.voucher-feedback.is-ok { color: #15803d; }
+.voucher-feedback.is-warn { color: #b45309; }
+.voucher-feedback.is-err { color: #dc2626; }

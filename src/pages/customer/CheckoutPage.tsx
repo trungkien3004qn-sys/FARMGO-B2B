@@ -36,6 +36,8 @@ export function CheckoutPage() {
   });
   const [shippingVoucherId, setShippingVoucherId] = useState<string>('FREESHIP_35K');
   const [orderVoucherId, setOrderVoucherId] = useState<string>('');
+  const [voucherCodeInput, setVoucherCodeInput] = useState<string>('');
+  const [voucherFeedback, setVoucherFeedback] = useState<{ tone: 'ok' | 'warn' | 'err'; text: string } | null>(null);
   const [buyerTaxCode, setBuyerTaxCode] = useState<string>(() => getActiveUserForRole('BUYER')?.taxCode || '');
   const [voucherPanelOpen, setVoucherPanelOpen] = useState<boolean>(true);
   const [deliveryDate, setDeliveryDate] = useState(() => {
@@ -188,6 +190,38 @@ export function CheckoutPage() {
 
   const quote = quoteState.key === key ? quoteState.value : undefined;
   const requestError = quoteState.key === key ? quoteState.error : undefined;
+
+  const handleApplyVoucherCode = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const raw = voucherCodeInput.trim().toUpperCase();
+    if (!raw) {
+      setVoucherFeedback({ tone: 'warn', text: 'Vui lòng nhập mã voucher (VD: FREESHIP35, FARMGO50K, FNB5PCT).' });
+      return;
+    }
+    const found = BUYER_CHECKOUT_VOUCHERS.find(
+      v => v.code.toUpperCase() === raw || v.id.toUpperCase() === raw
+    );
+    if (!found) {
+      setVoucherFeedback({ tone: 'err', text: `Mã "${raw}" không tồn tại hoặc đã hết hạn.` });
+      return;
+    }
+    const subtotal = quote?.subtotalVnd ?? 0;
+    if (subtotal < found.minSubtotalVnd) {
+      const missing = found.minSubtotalVnd - subtotal;
+      setVoucherFeedback({
+        tone: 'warn',
+        text: `Đơn cần tối thiểu ${money(found.minSubtotalVnd)} để dùng mã ${found.code} (còn thiếu ${money(missing)}).`,
+      });
+      return;
+    }
+    if (found.type === 'SHIPPING') {
+      setShippingVoucherId(found.id);
+    } else {
+      setOrderVoucherId(found.id);
+    }
+    setVoucherCodeInput('');
+    setVoucherFeedback({ tone: 'ok', text: `Đã áp dụng mã ${found.code} (${found.title}).` });
+  };
 
   const place = async () => {
     if (!buyerUser) {
@@ -571,7 +605,92 @@ export function CheckoutPage() {
             </div>
           </section>
 
-          {/* Step 2 Content: Shipping Mode, Shopee-style Vouchers & Payment */}
+          {/* Shopee-style FARMGO Voucher Selector & Promo Code Input (Always Visible) */}
+          <section className="taste-checkout-card checkout-voucher-card" id="checkout-vouchers">
+            <div className="checkout-card-header">
+              <h2><LucideIcon name="tag" size={18} /> Áp mã FARMGO Voucher</h2>
+              <button
+                type="button"
+                className="voucher-toggle-btn"
+                onClick={() => setVoucherPanelOpen(v => !v)}
+              >
+                {voucherPanelOpen ? 'Thu gọn danh sách' : 'Xem mã có sẵn'}
+              </button>
+            </div>
+
+            <form className="voucher-code-form" onSubmit={handleApplyVoucherCode}>
+              <input
+                type="text"
+                value={voucherCodeInput}
+                disabled={submitting}
+                onChange={e => {
+                  setVoucherCodeInput(e.target.value);
+                  if (voucherFeedback) setVoucherFeedback(null);
+                }}
+                placeholder="Nhập mã voucher (VD: FREESHIP35, SHIP20K, FARMGO50K, FNB5PCT)..."
+                aria-label="Nhập mã voucher FARMGO"
+              />
+              <button type="submit" className="voucher-apply-btn" disabled={submitting}>
+                Áp dụng
+              </button>
+            </form>
+
+            {voucherFeedback && (
+              <p className={`voucher-feedback is-${voucherFeedback.tone}`} role="status">
+                {voucherFeedback.text}
+              </p>
+            )}
+
+            {voucherPanelOpen && (
+              <div className="shopee-voucher-grid">
+                {BUYER_CHECKOUT_VOUCHERS.map(voucher => {
+                  const subtotal = quote?.subtotalVnd ?? 0;
+                  const eligible = subtotal >= voucher.minSubtotalVnd;
+                  const isShipping = voucher.type === 'SHIPPING';
+                  const isSelected = isShipping
+                    ? shippingVoucherId === voucher.id
+                    : orderVoucherId === voucher.id;
+                  const missing = Math.max(0, voucher.minSubtotalVnd - subtotal);
+
+                  return (
+                    <button
+                      key={voucher.id}
+                      type="button"
+                      disabled={submitting || !eligible}
+                      className={`shopee-voucher-ticket ${isShipping ? 'is-shipping' : 'is-order'} ${isSelected ? 'is-selected' : ''} ${!eligible ? 'is-disabled' : ''}`}
+                      onClick={() => {
+                        setVoucherFeedback(null);
+                        if (isShipping) {
+                          setShippingVoucherId(prev => (prev === voucher.id ? '' : voucher.id));
+                        } else {
+                          setOrderVoucherId(prev => (prev === voucher.id ? '' : voucher.id));
+                        }
+                      }}
+                    >
+                      <div className="voucher-stub">
+                        <span>{voucher.badge}</span>
+                        <small>{voucher.code}</small>
+                      </div>
+                      <div className="voucher-body">
+                        <strong>{voucher.title}</strong>
+                        <span>{voucher.description}</span>
+                        {!eligible ? (
+                          <small className="voucher-missing">Mua thêm {money(missing)} để áp dụng</small>
+                        ) : (
+                          <small className="voucher-ok">{isSelected ? 'Đang áp dụng' : 'Đủ điều kiện áp dụng'}</small>
+                        )}
+                      </div>
+                      <span className={`voucher-radio ${isSelected ? 'is-checked' : ''}`} aria-hidden="true">
+                        {isSelected ? <LucideIcon name="check" size={12} strokeWidth={3} /> : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Step 2 Content: Shipping Mode & Payment */}
           {isPayment && (
             <>
               {/* Order Mode (Single vs Group) */}
@@ -612,67 +731,6 @@ export function CheckoutPage() {
                     </div>
                   </label>
                 </div>
-              </section>
-
-              {/* Shopee-style FARMGO Voucher Selector */}
-              <section className="taste-checkout-card checkout-voucher-card" id="checkout-vouchers">
-                <div className="checkout-card-header">
-                  <h2><LucideIcon name="tag" size={18} /> FARMGO Voucher (Chọn mã giảm giá)</h2>
-                  <button
-                    type="button"
-                    className="voucher-toggle-btn"
-                    onClick={() => setVoucherPanelOpen(v => !v)}
-                  >
-                    {voucherPanelOpen ? 'Thu gọn' : 'Chọn Voucher'}
-                  </button>
-                </div>
-
-                {voucherPanelOpen && (
-                  <div className="shopee-voucher-grid">
-                    {BUYER_CHECKOUT_VOUCHERS.map(voucher => {
-                      const subtotal = quote?.subtotalVnd ?? 0;
-                      const eligible = subtotal >= voucher.minSubtotalVnd;
-                      const isShipping = voucher.type === 'SHIPPING';
-                      const isSelected = isShipping
-                        ? shippingVoucherId === voucher.id
-                        : orderVoucherId === voucher.id;
-                      const missing = Math.max(0, voucher.minSubtotalVnd - subtotal);
-
-                      return (
-                        <button
-                          key={voucher.id}
-                          type="button"
-                          disabled={submitting || !eligible}
-                          className={`shopee-voucher-ticket ${isShipping ? 'is-shipping' : 'is-order'} ${isSelected ? 'is-selected' : ''} ${!eligible ? 'is-disabled' : ''}`}
-                          onClick={() => {
-                            if (isShipping) {
-                              setShippingVoucherId(prev => (prev === voucher.id ? '' : voucher.id));
-                            } else {
-                              setOrderVoucherId(prev => (prev === voucher.id ? '' : voucher.id));
-                            }
-                          }}
-                        >
-                          <div className="voucher-stub">
-                            <span>{voucher.badge}</span>
-                            <small>{voucher.code}</small>
-                          </div>
-                          <div className="voucher-body">
-                            <strong>{voucher.title}</strong>
-                            <span>{voucher.description}</span>
-                            {!eligible ? (
-                              <small className="voucher-missing">Mua thêm {money(missing)} để áp dụng</small>
-                            ) : (
-                              <small className="voucher-ok">Đủ điều kiện áp dụng</small>
-                            )}
-                          </div>
-                          <span className={`voucher-radio ${isSelected ? 'is-checked' : ''}`} aria-hidden="true">
-                            {isSelected ? <LucideIcon name="check" size={12} strokeWidth={3} /> : null}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </section>
 
               {/* Payment Method Selector - Simple, no Escrow */}
