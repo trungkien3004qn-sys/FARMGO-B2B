@@ -3055,3 +3055,93 @@
 .voucher-feedback.is-ok { color: #15803d; }
 .voucher-feedback.is-warn { color: #b45309; }
 .voucher-feedback.is-err { color: #dc2626; }
+
+
+/* Flash Sale Card Actions & Flexible Price Filter (Inputs + Slider) */
+.sale-product.sale-product-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.sale-product-link {
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sale-wholesale-pill {
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #15803d;
+  background: #dcfce7;
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+
+.sale-buy-action {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.flexible-price-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 220px;
+}
+
+.flexible-price-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: #475569;
+  font-weight: 600;
+}
+
+.flexible-price-head strong {
+  color: #15803d;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.flexible-price-inputs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.flexible-price-inputs input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 0.84rem;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.flexible-price-inputs input:focus {
+  outline: none;
+  border-color: #16a34a;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.14);
+}
+
+.flexible-price-inputs span {
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.flexible-price-slider {
+  width: 100%;
+  accent-color: #166534;
+  cursor: pointer;
+  margin: 2px 0 0;
+}

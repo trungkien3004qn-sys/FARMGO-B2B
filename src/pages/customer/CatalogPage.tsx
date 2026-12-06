@@ -1,13 +1,23 @@
 import { useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion, type Variants } from 'motion/react';
-import { useCatalog, categoryLabels } from '../../components/shared/useCatalog';
+import { useCatalog, categoryLabels, money } from '../../components/shared/useCatalog';
 import { useBuyerCart } from '../../components/shared/useBuyerCart';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
 import { productRatings } from '../../mocks/productRatings';
-import { productConditions } from '../../mocks/customerMerchandising';
 import { StoreProductCard } from './StoreProductCard';
 import { LucideIcon } from '../../components/shared/LucideIcon';
+import {
+  DISTANCE_OPTIONS,
+  PRICE_SLIDER_MAX,
+  PRICE_SLIDER_STEP,
+  RIPENESS_OPTIONS,
+  distanceFilterLabel,
+  matchesDistanceFilter,
+  matchesFlexiblePrice,
+  matchesRipenessFilter,
+  ripenessFilterLabel,
+} from './catalogFilterUtils';
 
 const catalogContainerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -46,7 +56,8 @@ export function CatalogPage() {
   const [distance, setDistance] = useState('');
   const [rating, setRating] = useState('');
   const [ripeness, setRipeness] = useState('');
-  const [priceBand, setPriceBand] = useState('');
+  const [priceMin, setPriceMin] = useState('');
+  const [priceMax, setPriceMax] = useState('');
   const [area, setArea] = useState('');
   const category = params.get('category') || '';
   const query = params.get('q') || '';
@@ -70,7 +81,7 @@ export function CatalogPage() {
   );
 
   const hasActiveFilters = Boolean(
-    category || supplier || rating || ripeness || priceBand || area || distance || use || cert || query
+    category || supplier || rating || ripeness || priceMin || priceMax || area || distance || use || cert || query
   );
 
   const handleResetFilters = () => {
@@ -78,9 +89,12 @@ export function CatalogPage() {
     setDistance('');
     setRating('');
     setRipeness('');
-    setPriceBand('');
+    setPriceMin('');
+    setPriceMax('');
     setArea('');
   };
+
+  const sliderMaxVal = priceMax ? Math.min(PRICE_SLIDER_MAX, Number(priceMax) || PRICE_SLIDER_MAX) : PRICE_SLIDER_MAX;
 
   const visible = useMemo(() => {
     return products
@@ -91,22 +105,10 @@ export function CatalogPage() {
           const score = (productRatings[product.id] ?? productRatings[product.commodityId])?.score ?? 0;
           if (score < Number(rating)) return false;
         }
-        if (ripeness) {
-          const cond = (productConditions[product.id] || '').toLocaleLowerCase('vi');
-          if (!cond.includes(ripeness.toLocaleLowerCase('vi'))) return false;
-        }
-        if (priceBand) {
-          if (priceBand === 'low' && product.publicPricePerKg >= 30000) return false;
-          if (priceBand === 'mid' && (product.publicPricePerKg < 30000 || product.publicPricePerKg >= 60000)) return false;
-          if (priceBand === 'high' && product.publicPricePerKg < 60000) return false;
-        }
+        if (!matchesRipenessFilter(product, ripeness)) return false;
+        if (!matchesFlexiblePrice(product.publicPricePerKg, priceMin, priceMax)) return false;
         if (area && product.supplier.regionLabel !== area) return false;
-        if (distance) {
-          const region = product.supplier.regionLabel || '';
-          if (distance === 'near' && !['Q1', 'Q3'].includes(region)) return false;
-          if (distance === 'middle' && !['Tiền Giang', 'Lâm Đồng'].includes(region)) return false;
-          if (distance === 'far' && ['Q1', 'Q3', 'Tiền Giang', 'Lâm Đồng'].includes(region)) return false;
-        }
+        if (!matchesDistanceFilter(product, distance)) return false;
         if (use) {
           if (use === 'DRINKS' && !product.uses.some(v => ['JUICE', 'SMOOTHIE'].includes(v))) return false;
           if (use !== 'DRINKS' && !product.uses.includes(use as 'JUICE')) return false;
@@ -132,7 +134,7 @@ export function CatalogPage() {
         }
         return a.name.localeCompare(b.name, 'vi');
       });
-  }, [products, category, supplier, rating, ripeness, priceBand, area, distance, use, cert, query, sort]);
+  }, [products, category, supplier, rating, ripeness, priceMin, priceMax, area, distance, use, cert, query, sort]);
 
   return (
     <div className="taste-catalog-container">
@@ -288,23 +290,9 @@ export function CatalogPage() {
           </div>
 
           <div className="advanced-filter-item">
-            <span className="filter-label">Mức giá sỉ</span>
-            <select 
-              aria-label="Mức giá sỉ" value={priceBand} 
-              onChange={event => setPriceBand(event.target.value)}
-              className="filter-input-select"
-            >
-              <option value="">Tất cả mức giá</option>
-              <option value="low">Dưới 30.000đ/kg (Tiết kiệm)</option>
-              <option value="mid">30.000 – 59.999đ/kg (Phổ thông)</option>
-              <option value="high">Từ 60.000đ/kg (Cao cấp)</option>
-            </select>
-          </div>
-
-          <div className="advanced-filter-item">
             <span className="filter-label">Chất lượng đánh giá</span>
-            <select 
-              aria-label="Đánh giá" value={rating} 
+            <select
+              aria-label="Đánh giá" value={rating}
               onChange={event => setRating(event.target.value)}
               className="filter-input-select"
             >
@@ -316,31 +304,72 @@ export function CatalogPage() {
           </div>
 
           <div className="advanced-filter-item">
-            <span className="filter-label">Độ chín / Quy cách</span>
-            <select 
-              aria-label="Độ chín và quy cách" value={ripeness} 
+            <span className="filter-label">Độ chín (%)</span>
+            <select
+              aria-label="Độ chín theo phần trăm" value={ripeness}
               onChange={event => setRipeness(event.target.value)}
               className="filter-input-select"
             >
-              <option value="">Tất cả quy cách</option>
-              {[...new Set(Object.values(productConditions))].map(value => (
-                <option key={value} value={value}>{value}</option>
+              {RIPENESS_OPTIONS.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
           </div>
 
           <div className="advanced-filter-item">
-            <span className="filter-label">Nhóm khu vực</span>
-            <select 
-              aria-label="Nhóm khu vực" value={distance} 
+            <span className="filter-label">Khoảng cách (km)</span>
+            <select
+              aria-label="Khoảng cách theo km" value={distance}
               onChange={event => setDistance(event.target.value)}
               className="filter-input-select"
             >
-              <option value="">Tất cả khu vực</option>
-              <option value="near">Q1 / Q3</option>
-              <option value="middle">Tiền Giang / Lâm Đồng</option>
-              <option value="far">Vùng trồng xa</option>
+              {DISTANCE_OPTIONS.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
             </select>
+          </div>
+
+          <div className="advanced-filter-item flexible-price-filter">
+            <div className="flexible-price-head">
+              <span className="filter-label">Mức giá sỉ (đ/kg)</span>
+              <strong>
+                {priceMin || priceMax
+                  ? `${priceMin ? money(Number(priceMin)) : '0đ'} – ${priceMax ? money(Number(priceMax)) : 'Không giới hạn'}`
+                  : 'Tất cả'}
+              </strong>
+            </div>
+            <div className="flexible-price-inputs">
+              <input
+                type="text"
+                inputMode="numeric"
+                aria-label="Giá tối thiểu đ/kg"
+                placeholder="Từ (đ)"
+                value={priceMin}
+                onChange={e => setPriceMin(e.target.value.replace(/[^\d]/g, ''))}
+              />
+              <span>–</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                aria-label="Giá tối đa đ/kg"
+                placeholder="Đến (đ)"
+                value={priceMax}
+                onChange={e => setPriceMax(e.target.value.replace(/[^\d]/g, ''))}
+              />
+            </div>
+            <input
+              type="range"
+              className="flexible-price-slider"
+              min={0}
+              max={PRICE_SLIDER_MAX}
+              step={PRICE_SLIDER_STEP}
+              value={sliderMaxVal}
+              aria-label="Kéo chọn mức giá tối đa"
+              onChange={e => {
+                const val = Number(e.target.value);
+                setPriceMax(val >= PRICE_SLIDER_MAX ? '' : String(val));
+              }}
+            />
           </div>
 
           {hasActiveFilters && (
@@ -383,10 +412,22 @@ export function CatalogPage() {
               <button type="button" onClick={() => setSupplier('')}>×</button>
             </span>
           )}
-          {priceBand && (
+          {(priceMin || priceMax) && (
             <span className="filter-chip">
-              Mức giá: {priceBand === 'low' ? '<30k' : priceBand === 'mid' ? '30k-60k' : '>60k'}
-              <button type="button" onClick={() => setPriceBand('')}>×</button>
+              Giá: {priceMin ? money(Number(priceMin)) : '0đ'} – {priceMax ? money(Number(priceMax)) : 'Tối đa'}
+              <button type="button" onClick={() => { setPriceMin(''); setPriceMax(''); }}>×</button>
+            </span>
+          )}
+          {distance && (
+            <span className="filter-chip">
+              Khoảng cách: {distanceFilterLabel(distance)}
+              <button type="button" onClick={() => setDistance('')}>×</button>
+            </span>
+          )}
+          {ripeness && (
+            <span className="filter-chip">
+              Độ chín: {ripenessFilterLabel(ripeness)}
+              <button type="button" onClick={() => setRipeness('')}>×</button>
             </span>
           )}
           {area && (
