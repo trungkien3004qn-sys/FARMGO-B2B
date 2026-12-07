@@ -325,7 +325,7 @@ export async function registerBasicAccount(input: {
   email: string;
   password: string;
   name: string;
-  role: 'BUYER' | 'DRIVER';
+  role: 'BUYER' | 'DRIVER' | 'CARRIER';
   companyName?: string;
   taxCode?: string;
   businessLicense?: string;

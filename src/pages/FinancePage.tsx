@@ -63,7 +63,7 @@ export function FinancePage() {
   });
 
   return <div className="finance-page">
-    <div className="page-heading finance-page-heading"><div><h1>{admin ? 'Đối soát thanh toán & Quản lý Quỹ Hub Sàn FARMGO' : 'Escrow & đối soát'}</h1><p>{admin ? 'Theo dõi dòng tiền ký quỹ Escrow, 4 nguồn doanh thu sàn (7% NCC, 4% Vận chuyển, 0.5% Bảo hiểm, 4% Đối tác Hữu cơ) và quỹ Hub sàn.' : 'Giao dịch đối soát tự động & rã ví khi quán F&B nghiệm thu đơn hàng.'}</p></div>
+    <div className="page-heading finance-page-heading"><div><h1>{admin ? 'Đối soát thanh toán & Quản lý Quỹ Hub Sàn FARMGO' : 'Tiền ký quỹ & đối soát'}</h1><p>{admin ? 'Theo dõi dòng tiền ký quỹ, 2 nguồn doanh thu sàn (7% NCC và 4% Vận chuyển) và quỹ Hub sàn.' : 'Giao dịch đối soát tự động & rã ví khi quán F&B nghiệm thu đơn hàng.'}</p></div>
       {admin && <button type="button" className="btn-primary finance-batch-button" disabled={s.busy || eligible.length === 0} onClick={() => void settleAll()}>Duyệt quyết toán đủ điều kiện ({eligible.length})</button>}
     </div>
     {s.error && <ErrorMessage message={s.error} />}
@@ -75,8 +75,6 @@ export function FinancePage() {
         <div style={{ marginTop: '8px', fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '3px', color: '#166534' }}>
           <span>• 7% từ NCC trên mỗi đơn thành công: <b>{money(platformFund.totalSupplierCommissionsVnd)}</b></span>
           <span>• 4% từ Đối tác Vận chuyển theo thỏa thuận: <b>{money(platformFund.totalDriverCommissionsVnd)}</b></span>
-          <span>• 0.5% từ Đối tác Bảo hiểm nông sản: <b>{money(platformFund.totalInsuranceCommissionsVnd)}</b></span>
-          <span>• 4% từ Đối tác Hữu cơ (Tuần hoàn bã & phân bón): <b>{money(platformFund.totalOrganicCommissionsVnd || 0)}</b></span>
         </div>
       </section>
       <section className="card finance-overview-card">
@@ -96,7 +94,7 @@ export function FinancePage() {
         <header className="finance-section-heading">
           <div>
             <h2>🏛️ Sổ cái Quỹ Doanh Thu Hub Quản Lý Sàn (Dòng doanh thu FARMGO)</h2>
-            <p>Trích lập tự động theo đề án: 7% hoa hồng đơn hàng + 4% cước đối tác vận chuyển + 0.5% bảo hiểm</p>
+            <p>Trích lập tự động theo đề án: 7% hoa hồng đơn hàng từ NCC + 4% cước đối tác vận chuyển</p>
           </div>
           <span style={{ fontWeight: 700, color: '#15803d' }}>{platformFund.transactions.length} lượt thu phí</span>
         </header>
@@ -112,7 +110,6 @@ export function FinancePage() {
                   <th>Mã đơn hàng</th>
                   <th>7% từ NCC</th>
                   <th>4% từ Vận chuyển</th>
-                  <th>0.5% Bảo hiểm</th>
                   <th>Tổng thu Quỹ Sàn</th>
                   <th>Ghi chú</th>
                 </tr>
@@ -125,8 +122,7 @@ export function FinancePage() {
                     <td><b>{tx.orderCode}</b></td>
                     <td style={{ color: '#15803d' }}>+{money(tx.supplierCommissionVnd)}</td>
                     <td style={{ color: '#0284c7' }}>+{money(tx.driverCommissionVnd)}</td>
-                    <td style={{ color: '#d97706' }}>+{money(tx.insuranceCommissionVnd)}</td>
-                    <td><strong style={{ color: '#15803d', fontSize: '1rem' }}>+{money(tx.totalPlatformRevenueVnd)}</strong></td>
+                    <td><strong style={{ color: '#15803d', fontSize: '1rem' }}>+{money(tx.supplierCommissionVnd + tx.driverCommissionVnd)}</strong></td>
                     <td><small>{tx.description}</small></td>
                   </tr>
                 ))}
@@ -141,7 +137,7 @@ export function FinancePage() {
     {supplier && <div className="finance-overview finance-supplier-balances">{finance.balances.map(balance => <section className="card finance-overview-card" key={balance.supplierId}><span>Số dư khả dụng · {supplierName(balance.supplierId)}</span><strong>{money(balance.availableVnd)}</strong><small>Đang giữ chỗ {money(balance.reservedVnd)} · Đã rút {money(balance.paidVnd)}</small></section>)}</div>}
 
     <section className="card finance-section finance-settlement-section">
-      <header className="finance-section-heading"><div><h2>Sổ cái dòng tiền ký quỹ & yêu cầu giải ngân</h2><p>Phí 7% tính trên tiền hàng; cước xe và bảo hiểm phân bổ tự động vào Quỹ Hub sàn.</p></div><span>{finance.allocations.length} khoản</span></header>
+      <header className="finance-section-heading"><div><h2>Sổ cái dòng tiền ký quỹ & yêu cầu giải ngân</h2><p>Phí 7% tính trên tiền hàng và 4% cước vận chuyển phân bổ tự động vào Quỹ Hub sàn.</p></div><span>{finance.allocations.length} khoản</span></header>
       {finance.allocations.length === 0 ? <p className="finance-empty">Chưa có giao dịch ký quỹ. Khi quán nghiệm thu đơn hàng, tiền sẽ giải ngân tự động.</p> : <div className="table-responsive finance-table-scroll"><table className="data-table finance-table"><thead><tr><th>Mã yêu cầu</th><th>Nhà cung cấp</th><th>Tiền hàng</th><th>Phí sàn (7%)</th><th>NCC nhận (93%)</th><th>Thông tin nhận tiền</th><th>Xử lý lệnh</th></tr></thead><tbody>
         {finance.allocations.map(allocation => {
           const order = orders.find(entry => entry.id === allocation.orderId);
