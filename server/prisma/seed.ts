@@ -49,12 +49,58 @@ async function main() {
       passwordHash,
       name: 'Tài xế Nguyễn Văn Minh (Đội xe 1)',
       role: 'DRIVER',
+      companyName: 'Xe tải lạnh 49C-128.92',
       phone: '0908246888',
       address: 'Đội xe tải lạnh 1.5 tấn - Kho Hub Tân Bình',
     },
   });
 
-  // Nhà vườn 1: Nhà Vườn Chú Sáu (Đức Trọng, Lâm Đồng)
+  await prisma.user.createMany({
+    data: [
+      {
+        id: 'carrier-1',
+        email: 'ghn.carrier@farmgo.vn',
+        passwordHash,
+        name: 'GHN Nông Sản Express',
+        role: 'CARRIER',
+        companyName: 'Công ty Vận Tải Nông Sản GHN Express',
+        phone: '1900636677',
+        address: '212 Trần Thị Kỷ, Phường 10, Quận 10, TP.HCM',
+      },
+      {
+        id: 'carrier-2',
+        email: 'gialai.carrier@farmgo.vn',
+        passwordHash,
+        name: 'Đội Xe Lạnh Cao Nguyên Gia Lai',
+        role: 'CARRIER',
+        companyName: 'HTX Vận Tải Lạnh Cao Nguyên Gia Lai',
+        phone: '02693888999',
+        address: 'QL14, TP. Pleiku, Gia Lai',
+      },
+      {
+        id: 'usr-driver-02',
+        email: 'driver2@farmgo.vn',
+        passwordHash,
+        name: 'Tài xế Trần Quốc Bảo (Đội xe 2)',
+        role: 'DRIVER',
+        companyName: 'Xe tải lạnh 81C-204.55',
+        phone: '0914556677',
+        address: 'Tuyến Pleiku - TP.HCM',
+      },
+      {
+        id: 'usr-driver-03',
+        email: 'driver3@farmgo.vn',
+        passwordHash,
+        name: 'Tài xế Lê Hoàng Tuấn (Đội xe 3)',
+        role: 'DRIVER',
+        companyName: 'Xe tải 1.5T 51D-682.19',
+        phone: '0938778899',
+        address: 'Tuyến Nội thành TP.HCM',
+      },
+    ],
+  });
+
+  // Nhà vườn 1: Nhà Vườn Chú Sáu (Đak Đoa, Gia Lai)
   const supplier1 = await prisma.user.create({
     data: {
       id: 'supplier-1',
@@ -62,37 +108,51 @@ async function main() {
       passwordHash,
       name: 'Nhà Vườn Chú Sáu',
       role: 'SUPPLIER',
-      companyName: 'Nông Trại Bơ & Nông Sản Chú Sáu',
+      companyName: 'Nông Trại Bơ & Nông Sản Gia Lai - Chú Sáu',
       phone: '0918234567',
-      address: 'Thôn Tân Hiệp, Xã Liên Hiệp, Đức Trọng, Lâm Đồng',
+      address: 'Xã Ia Băng, Huyện Đak Đoa, Gia Lai',
     },
   });
 
-  // Nhà vườn 2: HTX Trái Cây Cái Bè (Tiền Giang)
+  // Nhà vườn 2: HTX Trái Cây Cao Nguyên Chư Sê (Gia Lai)
   const supplier2 = await prisma.user.create({
     data: {
       id: 'supplier-2',
-      email: 'htxcaibe@farmgo.vn',
+      email: 'htxchuse@farmgo.vn',
       passwordHash,
-      name: 'HTX Trái Cây Cái Bè',
+      name: 'HTX Trái Cây Cao Nguyên Chư Sê',
       role: 'SUPPLIER',
-      companyName: 'Hợp Tác Xã Trái Cây Xuất Khẩu Cái Bè',
+      companyName: 'Hợp Tác Xã Trái Cây Cao Nguyên Chư Sê',
       phone: '0903889922',
-      address: 'Xã Hòa Hưng, Huyện Cái Bè, Tiền Giang',
+      address: 'Thị trấn Chư Sê, Huyện Chư Sê, Gia Lai',
     },
   });
 
-  // Nhà vườn 3: HTX Nông Sản Sạch Đà Lạt (Xuân Thọ, Đà Lạt)
+  // Nhà vườn 3: HTX Rau Củ Sạch Pleiku (Gia Lai)
   const supplier3 = await prisma.user.create({
     data: {
       id: 'supplier-3',
-      email: 'htxdalat@farmgo.vn',
+      email: 'htxpleiku@farmgo.vn',
       passwordHash,
-      name: 'HTX Nông Sản Sạch Đà Lạt',
+      name: 'HTX Rau Củ Sạch Pleiku',
       role: 'SUPPLIER',
-      companyName: 'Hợp Tác Xã Nông Sản Sạch Đà Lạt',
+      companyName: 'Hợp Tác Xã Rau Củ Sạch Pleiku',
       phone: '0937654321',
-      address: 'Thôn Đa Lộc, Xã Xuân Thọ, TP. Đà Lạt, Lâm Đồng',
+      address: 'Xã An Phú, TP. Pleiku, Gia Lai',
+    },
+  });
+
+  // Nhà vườn 4: Vườn Chanh Dây Mang Yang (Gia Lai)
+  await prisma.user.create({
+    data: {
+      id: 'supplier-pending-1',
+      email: 'trangtraimangyang@farmgo.vn',
+      passwordHash,
+      name: 'Vườn Chanh Dây Mang Yang',
+      role: 'SUPPLIER',
+      companyName: 'Hộ kinh doanh Nguyễn Thanh Tùng',
+      phone: '0945112233',
+      address: 'Thôn 2, Xã Kon Thụp, Huyện Mang Yang, Gia Lai',
     },
   });
 

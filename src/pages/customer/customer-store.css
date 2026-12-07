@@ -22,7 +22,7 @@
 .customer-store .home-categories span { font-size: 18px; }
 .customer-store .home-categories small { font-size: 14px; }
 .customer-store .market-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 20px; }
-.customer-store .market-card { display: flex; flex-direction: column; border: 1px solid #dce7df; border-radius: 10px; overflow: hidden; box-shadow: none; background: white; min-width: 0; }
+.customer-store .market-card { display: flex; flex-direction: column; height: 100%; border: 1px solid #dce7df; border-radius: 10px; overflow: hidden; box-shadow: none; background: white; min-width: 0; }
 .customer-store .market-card > a { display: block; }
 .customer-store .market-card .supplier-fruit-photo { margin: 0; }
 .customer-store .market-card .supplier-photo-frame { height: 190px; background: #f3f7f0; }
@@ -221,7 +221,7 @@
 .buyer-notification-body a span { margin:0; }
 .store-search-header .buyer-icon-nav .buyer-nav-icon { position:relative; display:grid; place-items:center; color:inherit; margin:0; }
 .buyer-nav-icon svg { width:22px; height:22px; }
-.buyer-nav-icon b { position:absolute; top:-5px; left:18px; min-width:16px; padding:0 3px; border-radius:9px; background:#087456; color:white; font-size:10px; }
+.buyer-nav-icon b { position:absolute; top:-7px; right:-8px; left:auto; min-width:18px; height:18px; line-height:14px; text-align:center; padding:0 4px; border-radius:999px; background:#087456; color:#ffffff; font-size:10px; font-weight:700; border:2px solid #ffffff; box-sizing:border-box; }
 @media(max-width:700px) {
   .customer-store { padding-bottom:calc(68px + env(safe-area-inset-bottom)); }
   .customer-app .demo-control-widget { bottom:calc(68px + env(safe-area-inset-bottom)); }

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useDemoData } from '../../components/shared/useDemoData';
 import * as api from '../../services/demoService';
+import { getActiveUserForRole } from '../../services/authService';
+import { API_BASE_URL } from '../../services/apiClient';
 import { getSupplierYieldSummary, submitSupplierOnboarding } from '../../services/governanceService';
 import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 import { SmartQrCode } from '../../components/shared/SmartQrCode';
@@ -32,22 +34,24 @@ export function SellerProfile() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
+  const activeSellerUser = getActiveUserForRole('SUPPLIER');
   const s = useDemoData(async () => {
     const session = await api.getDemoSession();
-    const activeId = session.activeSupplierId || 'supplier-1';
+    const activeId = activeSellerUser?.id || session.activeSupplierId || 'supplier-1';
     const [profiles, suppliers, yieldSummary] = await Promise.all([
       api.getBusinessProfiles(),
       api.getSuppliers(),
       getSupplierYieldSummary(activeId),
     ]);
-    return { session, profiles, suppliers, yieldSummary };
+    return { session, activeId, profiles, suppliers, yieldSummary };
   });
 
-  const supplier = s.data?.suppliers.find(p => p.id === s.data?.session.activeSupplierId);
-  const profile = s.data?.profiles.find(p => p.id === s.data?.session.activeSupplierId);
+  const resolvedSupplierId = s.data?.activeId || activeSellerUser?.id || 'supplier-1';
+  const supplier = s.data?.suppliers.find(p => p.id === resolvedSupplierId);
+  const profile = s.data?.profiles.find(p => p.id === resolvedSupplierId);
   const yieldSummary = s.data?.yieldSummary;
 
-  const storageKey = `farmgo-seller-profile-${s.data?.session.activeSupplierId || 'default'}`;
+  const storageKey = `farmgo-seller-profile-${resolvedSupplierId}`;
   const [form, setForm] = useState<FormState | null>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
@@ -60,26 +64,30 @@ export function SellerProfile() {
 
   const defaults: FormState = {
     farmName:
-      supplier && supplier.name !== 'Nhà vườn Chú Sáu'
-        ? supplier.name
-        : 'HTX Nông Sản Sạch Đà Lạt (Xuân Thọ)',
-    tagline: 'Chuyên canh Bơ sáp 034, Cà chua bi & Rau củ ôn đới chuẩn VietGAP cho chuỗi F&B',
+      activeSellerUser?.name ||
+      supplier?.name ||
+      profile?.businessName ||
+      'Nhà Vườn Chú Sáu',
+    tagline: 'Chuyên canh nông sản cao nguyên Gia Lai đạt chuẩn VietGAP cho chuỗi F&B',
     ownerName:
-      profile && profile.contactName && profile.contactName !== 'Chú Sáu'
-        ? profile.contactName
-        : 'Nguyễn Văn Năm (Chú Năm)',
+      profile?.contactName ||
+      activeSellerUser?.name ||
+      supplier?.name ||
+      'Chủ vườn FARMGO',
     phone:
-      supplier && supplier.phone && supplier.phone !== '0900000001'
-        ? supplier.phone
-        : '0918 234 567',
+      activeSellerUser?.phone ||
+      supplier?.phone ||
+      profile?.phone ||
+      '0918 234 567',
     taxCode:
-      supplier && supplier.taxCode && supplier.taxCode !== 'DEMO-MST-NCC-01'
-        ? supplier.taxCode
-        : '5801234567',
+      supplier?.taxCode ||
+      profile?.taxCode ||
+      'MST-5801456789',
     gardenAddress:
-      supplier && supplier.gardenAddress && supplier.gardenAddress !== 'Vườn demo, Lâm Đồng'
-        ? supplier.gardenAddress
-        : 'Tổ 5, Thôn Lạc Trường, Xã Xuân Thọ, TP. Đà Lạt, Tỉnh Lâm Đồng (Kho tiếp vận Pleiku, Tỉnh Gia Lai)',
+      activeSellerUser?.address ||
+      supplier?.gardenAddress ||
+      profile?.address ||
+      'Gia Lai, Việt Nam',
     vietGapCode: 'VietGAP-BDL-2024-8839',
     vietGapExpiry: '2027',
     hasVatInvoice: true,
@@ -98,6 +106,18 @@ export function SellerProfile() {
   const handleSave = () => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(f));
+      void fetch(`${API_BASE_URL}/supplier-profiles/${encodeURIComponent(supplier?.id || 'supplier-1')}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          businessName: f.farmName,
+          contactName: f.ownerName,
+          phone: f.phone,
+          taxCode: f.taxCode,
+          address: f.gardenAddress,
+          description: f.story,
+        }),
+      }).catch(() => {});
       setMessage('Đã lưu cập nhật hồ sơ trang trại & mã QR thành công!');
       setTimeout(() => setMessage(''), 4000);
     } catch {

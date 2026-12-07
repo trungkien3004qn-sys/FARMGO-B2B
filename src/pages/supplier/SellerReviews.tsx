@@ -45,7 +45,7 @@ export function SellerReviews() {
 
   const supplierId = sessionData.data.session.activeSupplierId || 'supplier-1';
   const supplier = sessionData.data.suppliers.find(s => s.id === supplierId);
-  const sellerName = supplier?.name || 'Nhà vườn Chú Sáu';
+  const sellerName = supplier?.name || 'Nhà Vườn Chú Sáu';
 
   // Filter for this seller
   const sellerReviews = reviews.filter(r => r.supplierId === supplierId);

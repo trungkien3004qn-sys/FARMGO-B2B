@@ -649,6 +649,37 @@ export async function quoteCheckout(input: T.NewOrderInput): Promise<T.CheckoutQ
 export async function placeOrder(input: T.NewOrderInput): Promise<T.Order> {
   const state = readState();
   await syncBackendProducts(state);
+
+  const deliveryPreview = schedule(state, input, true);
+  const resultPreview = quote(state, input);
+
+  // Đồng bộ trực tiếp sang Backend NestJS (SQL Server / SQLite) trước khi trả về để lấy đúng orderCode
+  let backendOrderCode: string | undefined;
+  let backendDbId: string | undefined;
+  try {
+    const dbRes: any = await api.checkout({
+      buyerId: input.customerId || 'customer-1',
+      requestKey: input.requestKey,
+      deliveryDate: deliveryPreview.deliveryDate || new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+      deliverySlot: deliveryPreview.deliverySlot || 'MORNING',
+      orderMode: input.checkoutOptions?.orderMode || 'SINGLE',
+      shippingFeeVnd: resultPreview.shippingFeeVnd,
+      discountVnd: (resultPreview.shippingDiscountVnd || 0) + (resultPreview.orderDiscountVnd || 0),
+      totalVnd: resultPreview.totalVnd,
+      items: resultPreview.items.map(i => ({
+        productId: i.productId,
+        supplierId: i.supplierId,
+        productName: i.productName,
+        quantityKg: i.quantityKg,
+        unitPriceVnd: i.unitPriceVnd,
+      })),
+    });
+    backendOrderCode = dbRes?.orderCode || dbRes?.order?.orderCode;
+    backendDbId = dbRes?.id || dbRes?.order?.id;
+  } catch (err) {
+    console.warn('Backend sync warning (running local fallback):', err);
+  }
+
   const place = (liveState: DemoState) => {
     const key = `order:${requestKey(input.requestKey)}`;
     const fingerprint = requestFingerprint(input);
@@ -660,33 +691,28 @@ export async function placeOrder(input: T.NewOrderInput): Promise<T.Order> {
       const prod = liveState.products.find(p => p.id === item.productId);
       if (prod) prod.availableKg = Math.max(0, prod.availableKg - item.quantityKg);
     }
-    const order: T.Order = { id: `order-${liveState.nextId++}`, customerId: input.customerId, deliveryAddressId: input.deliveryAddressId, ...result, ...delivery, paymentRequestKey: input.requestKey, status: 'PLACED', paymentStatus: 'PAID', placedAt: liveState.demoNow };
-    if (result.greenVoucherId) state.greenVouchers!.find(row => row.id === result.greenVoucherId)!.usedOrderId = order.id;
-    state.orders.push(order); holdOrder(state, order); state.operations[key] = { fingerprint, entityId: order.id };
+    const orderId = backendOrderCode || `order-${liveState.nextId++}`;
+    const order: T.Order = {
+      id: orderId,
+      ...(backendDbId ? { dbId: backendDbId, orderCode: backendOrderCode } as any : {}),
+      customerId: input.customerId,
+      deliveryAddressId: input.deliveryAddressId,
+      ...result,
+      ...delivery,
+      paymentRequestKey: input.requestKey,
+      status: 'PLACED',
+      paymentStatus: 'PAID',
+      placedAt: new Date().toISOString(),
+    };
+    if (result.greenVoucherId) {
+      const voucher = liveState.greenVouchers?.find(row => row.id === result.greenVoucherId);
+      if (voucher) voucher.usedOrderId = order.id;
+    }
+    liveState.orders.unshift(order);
+    holdOrder(liveState, order);
+    liveState.operations[key] = { fingerprint, entityId: order.id };
     const affectedSuppliers = new Set(order.items.map(it => liveState.products.find(p => p.id === it.productId)?.supplierId || it.supplierId).filter(Boolean) as string[]);
     for (const supId of affectedSuppliers) reconcileSupplierYieldAfterOrder(liveState, supId);
-    
-    // Đồng bộ sang Backend NestJS (SQLite dev.db)
-    void api.checkout({
-      buyerId: input.customerId || 'customer-1',
-      requestKey: input.requestKey,
-      deliveryDate: delivery.deliveryDate || new Date(Date.now() + 86400000).toISOString().slice(0, 10),
-      deliverySlot: delivery.deliverySlot || 'MORNING',
-      orderMode: input.checkoutOptions?.orderMode || 'SINGLE',
-      shippingFeeVnd: result.shippingFeeVnd,
-      discountVnd: (result.shippingDiscountVnd || 0) + (result.orderDiscountVnd || 0),
-      totalVnd: result.totalVnd,
-      items: result.items.map(i => ({
-        productId: i.productId,
-        supplierId: i.supplierId,
-        productName: i.productName,
-        quantityKg: i.quantityKg,
-        unitPriceVnd: i.unitPriceVnd,
-      })),
-    }).then(dbRes => {
-      console.log('✅ Đã lưu đơn hàng vào SQLite Database dev.db:', dbRes);
-    }).catch(err => console.warn('Backend sync warning (running local fallback):', err));
-
     return order;
   };
   return input.greenVoucherId ? updateGreenCheckout(place) : mutate('DATA_CHANGED', place);
@@ -735,7 +761,7 @@ export async function getAllOrders(): Promise<T.Order[]> {
           ...(isEscrowSettled ? { escrowStatus: 'SETTLED', qcStatus: 'APPROVED' } : {}),
           items: (dbo.items || []).map((it: any) => {
             const supp = state.suppliers.find(s => s.id === it.supplierId);
-            const supplierName = supp?.name || (it.supplierId === 'supplier-1' ? 'Nhà Vườn Chú Sáu' : it.supplierId === 'supplier-2' ? 'HTX Trái Cây Cái Bè' : 'HTX Nông Sản Sạch Đà Lạt');
+            const supplierName = supp?.name || (it.supplierId === 'supplier-1' ? 'Nhà Vườn Chú Sáu' : it.supplierId === 'supplier-2' ? 'HTX Trái Cây Cao Nguyên Chư Sê' : 'HTX Rau Củ Sạch Pleiku');
             return {
               productId: it.productId,
               productName: it.product?.name || it.productName || it.productId,

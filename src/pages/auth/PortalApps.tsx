@@ -14,10 +14,12 @@ import type { BackendUser } from '../../services/apiClient';
 import type { PortalName, PortalSession } from '../../types/portalSession';
 import { AdminDashboard } from '../admin/AdminDashboard';
 import { TransportDashboard } from '../transport/TransportDashboard';
+import { CarrierDashboard } from '../carrier/CarrierDashboard';
+import { UnifiedAuthPage } from './UnifiedAuthPage';
 import './portal-auth.css';
 
 function resolvePortalSession(portal: PortalName): PortalSession | null {
-  const requiredRole = portal === 'admin' ? 'ADMIN' : 'DRIVER';
+  const requiredRole = portal === 'admin' ? 'ADMIN' : portal === 'carrier' ? 'CARRIER' : 'DRIVER';
   const authUser = getActiveUserForRole(requiredRole);
   if (!authUser) return null;
   const existing = getPortalSession(portal);
@@ -67,7 +69,7 @@ export function AdminPortalApp() {
     signOutDemoPortal('admin');
     await signOutAll();
     setSession(null);
-    navigate('/admin/login', { replace: true });
+    navigate('/login', { replace: true });
   };
 
   if (session === undefined) return <PortalLoading />;
@@ -96,6 +98,43 @@ const PRESET_CARRIERS = [
   'Viettel Post Logistics',
   'J&T Express Agriculture',
 ];
+
+export function CarrierPortalApp() {
+  const [session, setSession] = useState<PortalSession | null | undefined>(() =>
+    resolvePortalSession('carrier')
+  );
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const sync = () => setSession(resolvePortalSession('carrier'));
+    sync();
+    return subscribeAuth(sync);
+  }, []);
+
+  const signOut = async () => {
+    signOutDemoPortal('carrier');
+    await signOutAll();
+    setSession(null);
+    navigate('/login', { replace: true });
+  };
+
+  if (session === undefined) return <PortalLoading />;
+  if (!session) {
+    return (
+      <UnifiedAuthPage
+        initialRole="CARRIER"
+        lockedRole
+        onAuthenticated={() => setSession(resolvePortalSession('carrier'))}
+      />
+    );
+  }
+
+  return (
+    <div className="isolated-portal isolated-carrier">
+      <CarrierDashboard session={session} onSignOut={() => void signOut()} />
+    </div>
+  );
+}
 
 export function TransportPortalApp() {
   const [session, setSession] = useState<PortalSession | null | undefined>(() => resolvePortalSession('transport'));
@@ -144,7 +183,7 @@ export function TransportPortalApp() {
     signOutDemoPortal('transport');
     await signOutAll();
     setSession(null);
-    navigate('/transport/login', { replace: true });
+    navigate('/login', { replace: true });
   };
 
   if (session === undefined) return <PortalLoading />;
@@ -418,14 +457,6 @@ function PortalLogin({
               {busy ? 'Đang xử lý...' : registering ? 'Đăng Ký & Kích Hoạt Ví Nhà Xe →' : 'Đăng nhập vào cổng'}
             </button>
           </form>
-          <div className="auth-demo-note">
-            <span>i</span>
-            <p>
-              {isTransport
-                ? 'Khi chạy không có máy chủ backend, tài khoản được xác thực mô phỏng trong trình duyệt.'
-                : 'Phiên đăng nhập quản trị phục vụ kiểm thử điều phối và duyệt hồ sơ 4 lớp.'}
-            </p>
-          </div>
           {!isTransport && <p className="auth-no-register">Tài khoản Admin do hệ thống cấp, không mở đăng ký công khai.</p>}
           <Link to="/customer" className="auth-return-link">
             Quay về trang mua hàng

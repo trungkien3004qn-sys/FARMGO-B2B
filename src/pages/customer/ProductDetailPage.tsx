@@ -1,5 +1,4 @@
 import { ProductRating } from './ProductRating';
-import { ProductSuggestion } from './ProductSuggestion';
 import { ProductCondition } from './ProductCondition';
 import { ProductSellerChat } from './ProductSellerChat';
 import { calculateTrueCost } from '../../services/demoService';
@@ -161,7 +160,6 @@ export function ProductDetailPage() {
                 )}
               </p>
               <ProductCondition id={product.id} />
-              <ProductSuggestion product={product} full />
             </div>
           </div>
 

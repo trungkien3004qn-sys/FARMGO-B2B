@@ -24,12 +24,13 @@ export function SupplierDashboard() {
         <Route path="claims" element={<SellerClaims />} />
         <Route path="profile" element={<SellerProfile />} />
         <Route path="quality" element={<QualityPage />} />
-        <Route index element={<SellerOverview />} />
+        <Route index element={<Navigate to="/supplier/orders" replace />} />
+        <Route path="overview" element={<SellerOverview />} />
         <Route path="products" element={<ListingsPage />} />
         <Route path="new" element={<AddProductPage />} />
         <Route path="products/:id/edit" element={<AddProductPage />} />
         <Route path="demand" element={<DemandPage />} />
-        <Route path="*" element={<Navigate to="/supplier" replace />} />
+        <Route path="*" element={<Navigate to="/supplier/orders" replace />} />
       </Routes>
     </SellerLayout>
   );

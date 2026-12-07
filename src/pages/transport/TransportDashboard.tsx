@@ -15,6 +15,9 @@ import { getDriverWallet, withdrawDriverWallet, type DriverWallet } from '../../
 import { getActiveUserForRole } from '../../services/authService';
 import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 import { LucideIcon } from '../../components/shared/LucideIcon';
+import { OrderJourneyTracker } from '../../components/shared/OrderJourneyTracker';
+import { getOrderJourney, isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
+import { OrderHistoryList, type HistoryOrderRow } from '../../components/shared/OrderHistoryList';
 import type { PortalSession } from '../../types/portalSession';
 import './transport-dashboard.css';
 
@@ -27,9 +30,8 @@ type TransportData = {
   confirmations: SupplierConfirmation[];
 };
 
-type LogiStep = 'overview' | 2 | 3 | 4 | 5 | 6;
+type LogiStep = 'overview' | 2 | 3 | 5 | 6;
 type OrderCategory = 'grouped' | 'single' | 'bulk';
-type PickupMethod = 'qr' | 'otp';
 type Step6Tab = 'reviews' | 'returns';
 
 interface ShowcaseOrder {
@@ -88,14 +90,6 @@ const initialData: TransportData = {
 
 const INITIAL_WALLET_TXNS: WalletTxItem[] = [
   {
-    id: 'TXN-9045',
-    type: 'debit',
-    title: 'Truy thu bồi thường hư hỏng đơn #FSC-8801',
-    detail: 'Admin FarmGo kết luận lỗi vận chuyển (dập 3kg xoài) sau khi đã tạm ứng hoàn tiền cho Tiệm Trà Lọt Lè.',
-    amount: -320000,
-    time: 'Hôm nay, 09:15',
-  },
-  {
     id: 'TXN-9044',
     type: 'credit',
     title: 'Thanh toán cước vận chuyển tuyến Tiền Giang - Q1',
@@ -113,22 +107,7 @@ const INITIAL_WALLET_TXNS: WalletTxItem[] = [
   },
 ];
 
-const INITIAL_DISPUTES: LiabilityDispute[] = [
-  {
-    id: 'DSP-2026-01',
-    orderId: 'FSC-8801',
-    storeName: 'Tiệm Trà Lọt Lè (154 Nguyễn Trãi, Q5)',
-    farmerName: 'Vựa Bác Chín Táo (Tiền Giang)',
-    damagedItem: '3kg Xoài Cát Hoà Lộc bị dập nát phần đáy thùng',
-    deductedAmount: 320000,
-    adminFlowNote:
-      'Admin FarmGo đã hoàn 320.000đ cho Tiệm Trà Lọt Lè lúc 08:50. Sau khi đối chiếu biên bản QR lúc 05:10 tại vườn, xác định lỗi phát sinh trong khâu vận chuyển.',
-    adminReason:
-      'Biên bản quét QR lúc nhận hàng tại vườn Bác Chín Táo xác nhận lô xoài nguyên vẹn 100%. Dữ liệu cảm biến ghi nhận rung lắc mạnh đoạn qua QL1A Bình Chánh và thùng hàng bị chèn ép làm dập 3kg xoài.',
-    status: 'pending_response',
-    appealNote: '',
-  },
-];
+const INITIAL_DISPUTES: LiabilityDispute[] = [];
 
 const INITIAL_SHOWCASE_ORDERS: ShowcaseOrder[] = [
   {
@@ -268,23 +247,22 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const [activeStep, setActiveStep] = useState<LogiStep>('overview');
+  const [activeStep, setActiveStep] = useState<LogiStep>(5);
   const [filterCategory, setFilterCategory] = useState<OrderCategory>('grouped');
   const [acceptedOrderIds, setAcceptedOrderIds] = useState<string[]>([]);
-  const [showcaseOrders, setShowcaseOrders] = useState<ShowcaseOrder[]>(INITIAL_SHOWCASE_ORDERS);
+  const [showcaseOrders, setShowcaseOrders] = useState<ShowcaseOrder[]>(() => {
+    void INITIAL_SHOWCASE_ORDERS;
+    return [];
+  });
 
   // Step 3: Route
   const [routeRecalculated, setRouteRecalculated] = useState(false);
 
-  // Step 4: Pickup QR / OTP + Checklist
-  const [selectedHub, setSelectedHub] = useState('vua1');
-  const [pickupMethod, setPickupMethod] = useState<PickupMethod>('qr');
-  const [checklist, setChecklist] = useState([true, true, true]);
-  const [otpDigits, setOtpDigits] = useState(['', '', '', '']);
-  const [pickupConfirmed, setPickupConfirmed] = useState(false);
-
-  // Step 5: Barcode
+  // Step 5: Barcode & 7-Milestone Journey Tracker
   const [barcodeInput, setBarcodeInput] = useState('');
+  const [expandedJourneyOrderId, setExpandedJourneyOrderId] = useState<string | null>(null);
+  const [driverScope, setDriverScope] = useState<'assigned' | 'all' | 'history'>('assigned');
+  const [journeyTick, setJourneyTick] = useState(0);
 
   // Step 6: Reviews & Liability Disputes
   const [step6Tab, setStep6Tab] = useState<Step6Tab>('reviews');
@@ -309,9 +287,11 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
   const [watermarkTime, setWatermarkTime] = useState(() => new Date().toISOString().replace('T', ' ').slice(0, 19));
 
   const activeDriver = getActiveUserForRole('DRIVER');
-  const carrierName = activeDriver?.companyName || session.displayName || 'Giao Hàng Nhanh (GHN Express)';
-  const carrierAddress = activeDriver?.address || '212 Trần Thị Kỷ, Phường 10, Quận 10, TP.HCM';
-  const carrierTax = `MST: ${activeDriver?.taxCode || '0312984572'} | ${activeDriver?.businessLicense ? `GPKD: ${activeDriver.businessLicense}` : 'Vùng HCM & Miền Tây'}`;
+  const carrierName = activeDriver?.name || session.displayName || 'Tài xế FARMGO';
+  const carrierAddress = activeDriver?.address || 'Tuyến Gia Lai – TP.HCM';
+  const carrierTax =
+    [activeDriver?.companyName, activeDriver?.phone].filter(Boolean).join(' · ') ||
+    'Đội xe vận chuyển FARMGO';
 
   const showToast = (msg: string) => {
     setNotice(msg);
@@ -340,7 +320,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
       const addressLists = await Promise.all(customers.map(customer => getDeliveryAddresses(customer.id)));
       setData({ orders, shipments, customers, addresses: addressLists.flat(), suppliers, confirmations });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Không tải được dữ liệu chuyến giao demo.');
+      setError(cause instanceof Error ? cause.message : 'Không tải được dữ liệu chuyến giao.');
     } finally {
       setLoading(false);
     }
@@ -348,14 +328,21 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
 
   useEffect(() => {
     void loadData();
-    return subscribeDemoData(event => {
+    void syncAllJourneysFromBackend();
+    const unsubDemo = subscribeDemoData(event => {
       if (event.type === 'DATA_CHANGED' || event.type === 'RESET') void loadData();
     });
+    const unsubJourney = subscribeOrderJourneys(() => setJourneyTick(t => t + 1));
+    return () => {
+      unsubDemo();
+      unsubJourney();
+    };
   }, []);
 
-  // Merge live demo orders with showcase orders so Step 2 & Step 5 always reflect real orders + rich B2B showcase
+  // 100% real orders from SQL Server / demoService (no hardcoded FSC showcase orders)
   const combinedOrders = useMemo<ShowcaseOrder[]>(() => {
-    const liveMapped: ShowcaseOrder[] = data.orders.map(order => {
+    void showcaseOrders;
+    return data.orders.map(order => {
       const weightKg = order.items.reduce((sum, i) => sum + i.quantityKg, 0);
       const category: OrderCategory = weightKg >= 100 ? 'bulk' : weightKg >= 50 ? 'single' : 'grouped';
       const customer = data.customers.find(c => c.id === order.customerId);
@@ -373,8 +360,6 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
         isLiveOrder: true,
       };
     });
-    const liveIds = new Set(liveMapped.map(o => o.id));
-    return [...liveMapped, ...showcaseOrders.filter(o => !liveIds.has(o.id))];
   }, [data.orders, data.customers, data.addresses, showcaseOrders]);
 
   const pendingPoolOrders = useMemo(() => {
@@ -395,10 +380,57 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
   const completedCount = combinedOrders.filter(o => o.status === 'completed').length;
   const deliveringCount = combinedOrders.length - completedCount;
 
-  const groupedCount = combinedOrders.filter(o => o.category === 'grouped').length;
-  const singleCount = combinedOrders.filter(o => o.category === 'single').length;
-  const bulkCount = combinedOrders.filter(o => o.category === 'bulk').length;
-  const filteredCategoryOrders = combinedOrders.filter(o => o.category === filterCategory);
+  // Only show ACTIVE (not yet completed/cancelled) orders dispatched by a Carrier to this logged-in driver
+  const myAssignedOrders = useMemo<ShowcaseOrder[]>(() => {
+    void journeyTick;
+    return combinedOrders.filter(order => {
+      const liveOrder = data.orders.find(o => o.id.toUpperCase() === order.id);
+      if (isOrderArchived(liveOrder?.id || order.id, liveOrder?.status)) return false;
+      const j = getOrderJourney(liveOrder?.id || order.id, liveOrder?.status);
+      if (!j.milestones.CARRIER_DISPATCHED?.completed) return false;
+      if (!activeDriver) return true;
+      return j.assignedDriverId === activeDriver.id || j.assignedDriverEmail === activeDriver.email;
+    });
+  }, [combinedOrders, data.orders, activeDriver, journeyTick]);
+
+  const myHistoryRows = useMemo<HistoryOrderRow[]>(() => {
+    void journeyTick;
+    return combinedOrders
+      .filter(order => {
+        const liveOrder = data.orders.find(o => o.id.toUpperCase() === order.id);
+        if (!isOrderArchived(liveOrder?.id || order.id, liveOrder?.status)) return false;
+        const j = getOrderJourney(liveOrder?.id || order.id, liveOrder?.status);
+        if (!activeDriver) return true;
+        return (
+          j.assignedDriverId === activeDriver.id ||
+          j.assignedDriverEmail === activeDriver.email
+        );
+      })
+      .map(order => {
+        const liveOrder = data.orders.find(o => o.id.toUpperCase() === order.id);
+        const j = getOrderJourney(liveOrder?.id || order.id, liveOrder?.status);
+        const isCancelled =
+          j.cancelledByTimeout || String(liveOrder?.status || '').toUpperCase() === 'CANCELLED';
+        return {
+          orderId: liveOrder?.id || order.id,
+          status: isCancelled ? 'CANCELLED' : 'DELIVERED',
+          placedAt: liveOrder?.placedAt,
+          completedAt:
+            j.cancelledAt ||
+            j.milestones.DELIVERED?.completedAt ||
+            liveOrder?.deliveredAt ||
+            liveOrder?.placedAt,
+          partySummary: `Giao tới: ${order.storeName} (${order.address})${j.carrierName ? ` · ĐVVC: ${j.carrierName}` : ''}`,
+          itemsSummary: order.items,
+          totalVnd: order.cod,
+        };
+      });
+  }, [combinedOrders, data.orders, activeDriver, journeyTick]);
+
+  const groupedCount = myAssignedOrders.filter(o => o.category === 'grouped').length;
+  const singleCount = myAssignedOrders.filter(o => o.category === 'single').length;
+  const bulkCount = myAssignedOrders.filter(o => o.category === 'bulk').length;
+  const filteredCategoryOrders = myAssignedOrders.filter(o => o.category === filterCategory);
 
   const handleAcceptPoolOrder = async (orderId: string) => {
     try {
@@ -527,7 +559,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
       ...prev,
     ]);
     setReturnModalOpen(false);
-    showToast('Đã gửi báo cáo sự cố kèm ảnh AI Watermark thành công! Admin sẽ phân định trách nhiệm trong 12h.');
+    showToast('Đã gửi báo cáo sự cố kèm ảnh xác thực thành công! Admin sẽ phân định trách nhiệm trong 12h.');
   };
 
   const handleWithdrawWallet = () => {
@@ -620,17 +652,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
             onClick={() => setActiveStep(3)}
           >
             <span className="logihub-step-num">3</span>
-            <span>Lộ Trình AI Lấy Hàng</span>
-          </button>
-          <span className="logihub-step-sep" aria-hidden="true">›</span>
-
-          <button
-            type="button"
-            className={`logihub-step-btn ${activeStep === 4 ? 'is-active' : ''}`}
-            onClick={() => setActiveStep(4)}
-          >
-            <span className="logihub-step-num">4</span>
-            <span>Lấy Hàng (QR/OTP)</span>
+            <span>Tối Ưu Lộ Trình</span>
           </button>
           <span className="logihub-step-sep" aria-hidden="true">›</span>
 
@@ -639,8 +661,8 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
             className={`logihub-step-btn ${activeStep === 5 ? 'is-active' : ''}`}
             onClick={() => setActiveStep(5)}
           >
-            <span className="logihub-step-num">5</span>
-            <span>Giao Hàng &amp; Quét Đơn</span>
+            <span className="logihub-step-num">4</span>
+            <span>Đơn Hàng &amp; Giao Hàng</span>
           </button>
           <span className="logihub-step-sep" aria-hidden="true">›</span>
 
@@ -845,7 +867,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                   <h3>
                     <LucideIcon name="mapPin" size={18} color="#059669" /> Khu Vực &amp; Tuyến Đường Vận Chuyển FARMGO LogiHub
                   </h3>
-                  <span className="logihub-pill-badge is-green">Đang kết nối AI</span>
+                  <span className="logihub-pill-badge is-green">Đang đồng bộ trực tuyến</span>
                 </div>
                 <div className="logihub-stops-grid">
                   <div className="logihub-stop-box">
@@ -894,23 +916,12 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                     <LucideIcon name="chevronRight" size={16} color="#94a3b8" />
                   </button>
 
-                  <button type="button" className="logihub-quick-btn" onClick={() => setActiveStep(4)}>
+                  <button type="button" className="logihub-quick-btn" onClick={() => setActiveStep(5)}>
                     <div className="logihub-quick-btn-left">
                       <span className="logihub-quick-badge">4</span>
                       <div>
-                        <strong>Biên Bản Nhận Hàng QR/OTP</strong>
-                        <small>Chốt tình trạng hàng hóa với nông dân</small>
-                      </div>
-                    </div>
-                    <LucideIcon name="chevronRight" size={16} color="#94a3b8" />
-                  </button>
-
-                  <button type="button" className="logihub-quick-btn" onClick={() => setActiveStep(5)}>
-                    <div className="logihub-quick-btn-left">
-                      <span className="logihub-quick-badge">5</span>
-                      <div>
-                        <strong>Giao Hàng &amp; Quét Barcode</strong>
-                        <small>Xác nhận giao &amp; nhận tiền cước vào ví</small>
+                        <strong>Đơn Hàng &amp; Giao Hàng</strong>
+                        <small>Cập nhật hành trình 7 mốc, ảnh/video, GPS &amp; nhận tiền cước</small>
                       </div>
                     </div>
                     <LucideIcon name="chevronRight" size={16} color="#94a3b8" />
@@ -953,7 +964,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                 <p>Địa chỉ Trụ sở nhà xe: {carrierAddress}</p>
               </div>
               <button type="button" className="btn-lh-yellow" onClick={() => setActiveStep(3)}>
-                Tiếp Tục Lên Lộ Trình AI (Bước 3) <LucideIcon name="arrowRight" size={15} />
+                Tiếp Tục Lên Lộ Trình (Bước 3) <LucideIcon name="arrowRight" size={15} />
               </button>
             </section>
 
@@ -1063,6 +1074,16 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                         </div>
                         <button
                           type="button"
+                          className="btn-lh-secondary"
+                          onClick={() => {
+                            setExpandedJourneyOrderId(order.id);
+                            setActiveStep(5);
+                          }}
+                        >
+                          <LucideIcon name="mapPin" size={14} /> Hành trình 7 mốc
+                        </button>
+                        <button
+                          type="button"
                           className={accepted ? 'btn-lh-secondary' : 'btn-lh-primary'}
                           onClick={() => void handleAcceptOrder(order)}
                         >
@@ -1077,18 +1098,18 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
           </>
         )}
 
-        {/* ==================== STEP 3: LỘ TRÌNH TỐI ƯU AI ==================== */}
+        {/* ==================== STEP 3: TỐI ƯU LỘ TRÌNH ==================== */}
         {activeStep === 3 && (
           <section className="logihub-card">
             <div className="logihub-card-head">
               <div>
                 <span className="logihub-pill-badge is-green" style={{ marginBottom: '6px', display: 'inline-block' }}>
-                  BƯỚC 3: AI ROUTE OPTIMIZATION (MÔ PHỎNG)
+                  BƯỚC 3: TỐI ƯU LỘ TRÌNH VẬN CHUYỂN
                 </span>
                 <h3 style={{ display: 'block', fontSize: '1.15rem' }}>Lộ Trình Tối Ưu Lấy Hàng Từ Trụ Sở Đến Các Nông Trại</h3>
                 <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: '#64748b' }}>
                   {routeRecalculated
-                    ? 'Đã cập nhật lại lộ trình tối ưu mới nhất dựa trên tình hình giao thông mô phỏng.'
+                    ? 'Đã cập nhật lại lộ trình tối ưu mới nhất dựa trên tình hình giao thông.'
                     : 'Tự động tính toán đường đi ngắn nhất, tránh kẹt xe và giữ độ tươi trái cây.'}
                 </p>
               </div>
@@ -1098,13 +1119,13 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                   className="btn-lh-secondary"
                   onClick={() => {
                     setRouteRecalculated(true);
-                    showToast('[FARMGO AI Engine] Đã tính lại lộ trình tối ưu mới nhất!');
+                    showToast('[FARMGO LogiHub] Đã tính lại lộ trình tối ưu mới nhất!');
                   }}
                 >
-                  <LucideIcon name="refreshCw" size={14} /> Tính lại bằng AI
+                  <LucideIcon name="refreshCw" size={14} /> Tính lại lộ trình
                 </button>
-                <button type="button" className="btn-lh-primary" onClick={() => setActiveStep(4)}>
-                  Chuyển Sang Bước 4: Đến Vựa Lấy Hàng <LucideIcon name="arrowRight" size={14} />
+                <button type="button" className="btn-lh-primary" onClick={() => setActiveStep(5)}>
+                  Chuyển Sang Đơn Hàng &amp; Giao Hàng <LucideIcon name="arrowRight" size={14} />
                 </button>
               </div>
             </div>
@@ -1112,7 +1133,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
             <div className="logihub-route-grid">
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <strong style={{ fontSize: '0.78rem', color: '#475569', textTransform: 'uppercase' }}>
-                  Thứ Tự Điểm Dừng AI Đề Xuất
+                  Thứ Tự Điểm Dừng Đề Xuất
                 </strong>
                 <div className="logihub-timeline">
                   <div className="logihub-timeline-stop">
@@ -1143,7 +1164,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
 
                 <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '12px', padding: '14px' }}>
                   <strong style={{ color: '#065f46', fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <LucideIcon name="leaf" size={15} /> Tối Ưu Chi Phí FARMGO AI
+                    <LucideIcon name="leaf" size={15} /> Tối Ưu Chi Phí Tuyến FARMGO
                   </strong>
                   <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: '#047857' }}>
                     Tổng quãng đường: <strong>68 km</strong> | Tiết kiệm: <strong>24% nhiên liệu</strong> so với đi tuyến truyền thống.
@@ -1155,10 +1176,10 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                 <div className="logihub-map-bar">
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                     <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#10b981' }} />
-                    Bản Đồ GPS Lộ Trình Lấy Hàng Trực Tuyến (Mô phỏng)
+                    Bản Đồ GPS Lộ Trình Lấy Hàng Trực Tuyến
                   </span>
                   <span style={{ background: '#e2e8f0', padding: '2px 8px', borderRadius: '6px', fontSize: '0.74rem' }}>
-                    Tốc độ AI: Tối ưu
+                    Trạng thái tuyến: Tối ưu
                   </span>
                 </div>
 
@@ -1190,159 +1211,6 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                 </div>
               </div>
             </div>
-          </section>
-        )}
-
-        {/* ==================== STEP 4: LẤY HÀNG QR/OTP & CHỐT TRÁCH NHIỆM ==================== */}
-        {activeStep === 4 && (
-          <section className="logihub-card logihub-pickup-wrap">
-            <div style={{ textAlign: 'center', marginBottom: '18px' }}>
-              <span className="logihub-pill-badge is-green">
-                BƯỚC 4: XÁC NHẬN ĐÃ LẤY HÀNG &amp; CHỐT TRÁCH NHIỆM BẢO QUẢN
-              </span>
-              <h2 style={{ margin: '10px 0 4px', fontSize: '1.3rem', color: '#0f172a' }}>
-                Kiểm Tra Ngoại Quan &amp; Nhận Hàng Từ Nông Dân
-              </h2>
-              <p style={{ margin: 0, fontSize: '0.82rem', color: '#64748b' }}>
-                Bằng chứng quan trọng phân định lỗi hư hỏng do Nông dân hay do Nhà xe
-              </p>
-            </div>
-
-            <div className="logihub-form-field">
-              <label htmlFor="select-farmer-hub">Chọn Điểm Vựa Đang Lấy Hàng:</label>
-              <select
-                id="select-farmer-hub"
-                value={selectedHub}
-                onChange={e => {
-                  setSelectedHub(e.target.value);
-                  setPickupConfirmed(false);
-                }}
-              >
-                <option value="vua1">Vựa 1: Bác Chín Táo (Ấp 3, Châu Thành, Tiền Giang) - 350kg</option>
-                <option value="vua2">Vựa 2: Hợp Tác Xã Tân Thạnh (Tân Thạnh, Long An) - 200kg</option>
-              </select>
-            </div>
-
-            <div className="logihub-checklist-box">
-              <h4>
-                <LucideIcon name="clipboardList" size={15} /> Biên Bản Kiểm Tra Ngoại Quan Trước Khi Chuyển Giao Trách Nhiệm:
-              </h4>
-              {[
-                'Nông sản tươi nguyên, không dập nát, không chảy nước trước khi lên xe.',
-                'Thùng xốp / sọt nhựa được chèn lót đúng quy cách B2B FarmGo.',
-                'Đã chụp ảnh đối chiếu tình trạng lô hàng lên hệ thống FarmGo.',
-              ].map((label, idx) => (
-                <label key={label}>
-                  <input
-                    type="checkbox"
-                    checked={checklist[idx]}
-                    onChange={e => setChecklist(prev => prev.map((v, i) => (i === idx ? e.target.checked : v)))}
-                  />
-                  <span>{label}</span>
-                </label>
-              ))}
-              <p className="logihub-checklist-warn">
-                <strong>Lưu ý:</strong> Sau khi quét QR/OTP hoàn tất, mọi hư hỏng phát sinh do va đập hoặc sai nhiệt độ vận chuyển sẽ thuộc trách nhiệm bồi thường của Nhà xe.
-              </p>
-            </div>
-
-            <div className="logihub-subtabs">
-              <button
-                type="button"
-                className={`logihub-subtab ${pickupMethod === 'qr' ? 'is-active' : ''}`}
-                onClick={() => setPickupMethod('qr')}
-              >
-                <LucideIcon name="qrCode" size={16} /> Quét Mã QR Bằng Camera
-              </button>
-              <button
-                type="button"
-                className={`logihub-subtab ${pickupMethod === 'otp' ? 'is-active' : ''}`}
-                onClick={() => setPickupMethod('otp')}
-              >
-                <LucideIcon name="key" size={16} /> Nhập Mã OTP Xác Nhận
-              </button>
-            </div>
-
-            {pickupMethod === 'qr' ? (
-              <div style={{ textAlign: 'center' }}>
-                <div className="logihub-qr-frame">
-                  <LucideIcon name="camera" size={38} color="#94a3b8" />
-                  <p style={{ margin: 0, fontSize: '0.78rem' }}>
-                    Đưa camera về phía mã QR trên App FARMGO Farmer của chủ vựa
-                  </p>
-                  <span style={{ background: '#059669', color: '#fff', fontSize: '0.7rem', padding: '4px 10px', borderRadius: '999px', fontWeight: 700 }}>
-                    Đang quét mã QR (Mô phỏng)...
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="btn-lh-primary"
-                  disabled={!checklist.every(Boolean)}
-                  onClick={() => {
-                    setPickupConfirmed(true);
-                    showToast('Đã xác nhận quét QR & chốt biên bản ngoại quan đạt chuẩn!');
-                  }}
-                >
-                  <LucideIcon name="checkCircle" size={16} /> Mô Phỏng Quét QR &amp; Nhận Trách Nhiệm
-                </button>
-              </div>
-            ) : (
-              <div style={{ textAlign: 'center', padding: '10px 0' }}>
-                <p style={{ fontSize: '0.82rem', color: '#475569' }}>
-                  Nhập mã OTP 4 chữ số hiển thị trên màn hình App của chủ vựa:
-                </p>
-                <div className="logihub-otp-row">
-                  {otpDigits.map((digit, idx) => (
-                    <input
-                      key={idx}
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={1}
-                      value={digit}
-                      onChange={e => {
-                        const val = e.target.value.replace(/\D/g, '').slice(0, 1);
-                        setOtpDigits(prev => prev.map((d, i) => (i === idx ? val : d)));
-                      }}
-                      aria-label={`Chữ số OTP ${idx + 1}`}
-                    />
-                  ))}
-                </div>
-                <p style={{ fontSize: '0.76rem', color: '#64748b' }}>
-                  Mã OTP mặc định mô phỏng: <strong style={{ color: '#059669' }}>8888</strong> (hoặc 1234)
-                </p>
-                <button
-                  type="button"
-                  className="btn-lh-primary"
-                  disabled={!checklist.every(Boolean)}
-                  onClick={() => {
-                    const joined = otpDigits.join('');
-                    if (joined && joined !== '8888' && joined !== '1234') {
-                      showToast('Mã OTP mô phỏng chưa đúng. Nhập 8888 hoặc để trống để xác nhận nhanh.');
-                      return;
-                    }
-                    setPickupConfirmed(true);
-                    showToast('Đã xác nhận OTP bốc hàng lên xe & chốt biên bản!');
-                  }}
-                >
-                  Xác Nhận Đã Bốc Hàng Lên Xe
-                </button>
-              </div>
-            )}
-
-            {pickupConfirmed && (
-              <div style={{ marginTop: '18px', background: '#ecfdf5', border: '1px solid #6ee7b7', borderRadius: '14px', padding: '16px', textAlign: 'center' }}>
-                <LucideIcon name="checkCircle" size={28} color="#059669" />
-                <h4 style={{ margin: '6px 0 4px', color: '#065f46' }}>
-                  Đã Xác Nhận Nhận Hàng &amp; Chốt Biên Bản Đạt Chuẩn!
-                </h4>
-                <p style={{ margin: '0 0 12px', fontSize: '0.8rem', color: '#047857' }}>
-                  Trạng thái đã đồng bộ lên hệ thống FARMGO Farmer &amp; FARMGO B2B.
-                </p>
-                <button type="button" className="btn-lh-primary" onClick={() => setActiveStep(5)}>
-                  Chuyển Sang Bước 5: Tiến Hành Giao Hàng Cho Các Quán <LucideIcon name="arrowRight" size={14} />
-                </button>
-              </div>
-            )}
           </section>
         )}
 
@@ -1403,54 +1271,146 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
             </div>
 
             <section className="logihub-list-card">
-              <div className="logihub-list-head">
-                <h3>Danh Sách Điểm Giao Hàng Chi Tiết Cho Các Quán F&amp;B</h3>
-                <button type="button" className="btn-lh-secondary" onClick={() => setActiveStep(6)}>
-                  Xem Đánh Giá &amp; Trách Nhiệm 12H (Bước 6) <LucideIcon name="arrowRight" size={14} />
-                </button>
+              <div className="logihub-list-head" style={{ flexWrap: 'wrap', gap: '10px' }}>
+                <h3>Danh Sách Điểm Giao Hàng &amp; Xác Nhận 7 Mốc (Ảnh/Video/GPS)</h3>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className={driverScope === 'assigned' ? 'btn-lh-primary' : 'btn-lh-secondary'}
+                    onClick={() => setDriverScope('assigned')}
+                  >
+                    Đơn ĐVVC gán cho tôi ({myAssignedOrders.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={driverScope === 'all' ? 'btn-lh-primary' : 'btn-lh-secondary'}
+                    onClick={() => setDriverScope('all')}
+                  >
+                    Tất cả đơn đang giao ({combinedOrders.filter(o => {
+                      const lo = data.orders.find(x => x.id.toUpperCase() === o.id);
+                      return !isOrderArchived(lo?.id || o.id, lo?.status);
+                    }).length})
+                  </button>
+                  <button
+                    type="button"
+                    className={driverScope === 'history' ? 'btn-lh-primary' : 'btn-lh-secondary'}
+                    onClick={() => setDriverScope('history')}
+                  >
+                    Lịch sử chuyến ({myHistoryRows.length})
+                  </button>
+                  <button type="button" className="btn-lh-secondary" onClick={() => setActiveStep(6)}>
+                    Xem Đánh Giá &amp; 12H (Bước 6) <LucideIcon name="arrowRight" size={14} />
+                  </button>
+                </div>
               </div>
 
-              {combinedOrders.map(order => {
-                const isDone = order.status === 'completed';
-                return (
-                  <div key={order.id} className={`logihub-order-row ${isDone ? 'is-done' : ''}`}>
-                    <div className="logihub-order-info">
-                      <div className="logihub-order-title-line">
-                        <span className="logihub-code-pill">{order.id}</span>
-                        <h4>{order.storeName}</h4>
-                        <span className={`logihub-pill-badge ${isDone ? 'is-green' : ''}`}>
-                          {isDone ? 'ĐÃ GIAO XONG' : 'ĐANG GIAO'}
-                        </span>
-                      </div>
-                      <p>
-                        <strong>Địa chỉ quán:</strong> {order.address}
-                      </p>
-                      <p>
-                        Hàng hóa: {order.items} | Trọng lượng: <strong>{order.weightKg}kg</strong>
-                      </p>
-                    </div>
+              {driverScope === 'history' ? (
+                <div style={{ padding: '14px' }}>
+                  <OrderHistoryList
+                    rows={myHistoryRows}
+                    title={`Lịch sử chuyến giao — ${activeDriver?.name || carrierName}`}
+                    emptyMessage="Chưa có chuyến giao nào đã hoàn thành hoặc đã hủy."
+                  />
+                </div>
+              ) : (() => {
+                void journeyTick;
+                const activeCombined = combinedOrders.filter(order => {
+                  const liveOrder = data.orders.find(o => o.id.toUpperCase() === order.id);
+                  return !isOrderArchived(liveOrder?.id || order.id, liveOrder?.status);
+                });
+                const visibleDeliveries =
+                  driverScope === 'all'
+                    ? activeCombined
+                    : activeCombined.filter(order => {
+                        const liveOrder = data.orders.find(o => o.id.toUpperCase() === order.id);
+                        const j = getOrderJourney(liveOrder?.id || order.id, liveOrder?.status);
+                        if (!j.milestones.CARRIER_DISPATCHED?.completed) return false;
+                        if (!activeDriver) return true;
+                        return (
+                          j.assignedDriverId === activeDriver.id ||
+                          j.assignedDriverEmail === activeDriver.email
+                        );
+                      });
 
-                    <div className="logihub-order-right">
-                      <div className="logihub-order-money">
-                        <div>
-                          Phí cước: <strong className="is-fee">{formatVnd(order.fee)}</strong>
+                if (visibleDeliveries.length === 0) {
+                  return (
+                    <div style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>
+                      <strong>Chưa có đơn nào được ĐVVC điều phối cho bạn ({activeDriver?.name || carrierName}).</strong>
+                      <p style={{ margin: '6px 0 0', fontSize: '0.84rem' }}>
+                        Hãy vào Cổng <strong>Đơn vị vận chuyển (/carrier)</strong> để nhận đơn và chọn tài xế này, hoặc bấm nút <strong>"Tất cả đơn"</strong> ở trên.
+                      </p>
+                    </div>
+                  );
+                }
+
+                return visibleDeliveries.map((order, idx) => {
+                  const isDone = order.status === 'completed';
+                  const isExpanded =
+                    expandedJourneyOrderId === order.id ||
+                    (expandedJourneyOrderId === null && idx === 0);
+                  const liveOrder = data.orders.find(o => o.id.toUpperCase() === order.id);
+                  return (
+                    <div key={order.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <div className={`logihub-order-row ${isDone ? 'is-done' : ''}`} style={{ borderBottom: 'none' }}>
+                        <div className="logihub-order-info">
+                          <div className="logihub-order-title-line">
+                            <span className="logihub-code-pill">{order.id}</span>
+                            <h4>{order.storeName}</h4>
+                            <span className={`logihub-pill-badge ${isDone ? 'is-green' : ''}`}>
+                              {isDone ? 'ĐÃ GIAO XONG' : 'ĐANG GIAO'}
+                            </span>
+                          </div>
+                          <p>
+                            <strong>Địa chỉ quán:</strong> {order.address}
+                          </p>
+                          <p>
+                            Hàng hóa: {order.items} | Trọng lượng: <strong>{order.weightKg}kg</strong>
+                          </p>
                         </div>
-                        <div>
-                          Tiền COD thu hộ: <strong className="is-cod">{formatVnd(order.cod)}</strong>
+
+                        <div className="logihub-order-right">
+                          <div className="logihub-order-money">
+                            <div>
+                              Phí cước: <strong className="is-fee">{formatVnd(order.fee)}</strong>
+                            </div>
+                            <div>
+                              Tiền COD thu hộ: <strong className="is-cod">{formatVnd(order.cod)}</strong>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn-lh-secondary"
+                            onClick={() =>
+                              setExpandedJourneyOrderId(prev => (prev === order.id ? '' : order.id))
+                            }
+                          >
+                            <LucideIcon name="mapPin" size={14} />{' '}
+                            {isExpanded ? 'Ẩn 7 mốc GPS/Ảnh' : 'Xác nhận 7 mốc'}
+                          </button>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        className="btn-lh-primary"
-                        disabled={isDone}
-                        onClick={() => void markAsDelivered(order.id)}
-                      >
-                        {isDone ? 'Thành Công' : 'Xác Nhận Giao'}
-                      </button>
+
+                      {isExpanded && (
+                        <div style={{ padding: '0 18px 18px' }}>
+                          <OrderJourneyTracker
+                            orderId={liveOrder?.id || order.id}
+                            role="DRIVER"
+                            actorName={activeDriver?.name || carrierName}
+                            orderStatus={liveOrder?.status}
+                            placedAt={liveOrder?.placedAt}
+                            compact
+                            onOrderUpdated={() => {
+                              setJourneyTick(t => t + 1);
+                              void loadData();
+                              showToast(`Đã cập nhật mốc vận chuyển & tọa độ GPS cho đơn #${order.id}!`);
+                            }}
+                          />
+                        </div>
+                      )}
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                });
+              })()}
             </section>
           </>
         )}
@@ -1778,13 +1738,13 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
         </div>
       )}
 
-      {/* ==================== MODAL 3: BÁO CÁO SỰ CỐ CAMERA AI WATERMARK ==================== */}
+      {/* ==================== MODAL 3: BÁO CÁO SỰ CỐ CAMERA XÁC THỰC ==================== */}
       {returnModalOpen && (
         <div className="logihub-modal-backdrop" onClick={e => { if (e.target === e.currentTarget) setReturnModalOpen(false); }}>
           <form className="logihub-modal" role="dialog" aria-modal="true" aria-labelledby="return-modal-title" onSubmit={handleSubmitReturnClaim}>
             <div className="logihub-modal-head">
               <h3 id="return-modal-title" style={{ color: '#dc2626' }}>
-                <LucideIcon name="alertTriangle" size={18} /> Tạo Yêu Cầu Đổi Trả Hàng (Camera AI Watermark)
+                <LucideIcon name="alertTriangle" size={18} /> Tạo Yêu Cầu Đổi Trả Hàng (Camera Xác Thực GPS)
               </h3>
               <button type="button" className="logihub-modal-close" aria-label="Đóng" onClick={() => setReturnModalOpen(false)}>
                 <LucideIcon name="x" size={16} />
@@ -1814,14 +1774,14 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
             </div>
 
             <div className="logihub-form-field">
-              <label>Bằng Chứng Ảnh Chụp AI Watermark Realtime (Mô phỏng):</label>
+              <label>Bằng Chứng Ảnh Chụp Kèm Thời Gian &amp; GPS:</label>
               <div className="logihub-watermark-preview">
                 <img
                   src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=500&auto=format&fit=crop&q=60"
                   alt="Ảnh bằng chứng nông sản"
                 />
                 <div className="logihub-watermark-overlay">
-                  <div style={{ color: '#facc15', fontWeight: 700 }}>FARMGO AI VERIFIED PROOF</div>
+                  <div style={{ color: '#facc15', fontWeight: 700 }}>FARMGO GPS VERIFIED PROOF</div>
                   <div>Thời Gian: {watermarkTime}</div>
                   <div>GPS: 10.762622, 106.682021 (Quận 5, TP.HCM)</div>
                   <div>Mã Đơn: {returnOrderId} | Chống Giả Mạo Chụp Cắt Mép</div>

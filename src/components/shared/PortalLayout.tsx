@@ -9,7 +9,7 @@ export function PortalLayout({ title, subtitle, links, children }: {
       <div className="portal-identity"><span className="portal-mark" aria-hidden="true">F</span><div><strong>{title}</strong><span>{subtitle}</span></div></div>
       <nav aria-label={title}>{links.map((link) => <NavLink key={link.to} to={link.to} end={link.end}
         className={({ isActive }) => `portal-link${isActive ? ' active' : ''}`}>{link.label}</NavLink>)}</nav>
-      <div className="portal-footnote">Demo mode<br />Dữ liệu giả lập</div>
+      <div className="portal-footnote">FARMGO B2B<br />Hệ thống vận hành</div>
     </aside>
     <div className="portal-content">{children}</div>
   </div>;

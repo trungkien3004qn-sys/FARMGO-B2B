@@ -5,6 +5,7 @@ import {
   getClaims, getAllOrders, getDeliveryAddresses, getDemoClock, getDemoSession, getShipmentByOrderId, buyerApproveQCAndSettleEscrow,
 } from '../../services/demoService';
 import { StatusBadge } from '../../components/shared/StatusBadge';
+import { OrderJourneyTracker } from '../../components/shared/OrderJourneyTracker';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
 import { FruitPhoto } from '../../components/shared/FruitPhoto';
 import { money, useCatalog } from '../../components/shared/useCatalog';
@@ -158,6 +159,14 @@ export function OrderDetailContent({ id }: { id: string }) {
         {order.deliveredAt ? <p>Giao thành công vào {dateTime(order.deliveredAt)}</p> :
           schedule && <p>Lịch giao: {schedule}</p>}
       </section>
+
+      <OrderJourneyTracker
+        orderId={order.id}
+        role="BUYER"
+        actorName={address?.label || 'Người mua F&B'}
+        orderStatus={order.status}
+        onOrderUpdated={() => void s.refresh()}
+      />
 
       <section className="buyer-detail-section">
         <h3>Thông tin vận chuyển</h3>

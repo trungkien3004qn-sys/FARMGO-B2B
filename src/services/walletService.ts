@@ -129,6 +129,16 @@ export function saveBuyerWallet(wallet: BuyerWallet): void {
   }
 }
 
+import { API_BASE_URL } from './apiClient';
+
+function syncWalletApi(path: string, body: unknown) {
+  void fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => {});
+}
+
 // Nạp tiền vào ví FarmGoPay
 export function topUpBuyerWallet(customerId: string, amountVnd: number, methodTitle: string = 'Chuyển khoản VietQR'): BuyerWallet {
   const wallet = getBuyerWallet(customerId);
@@ -142,6 +152,10 @@ export function topUpBuyerWallet(customerId: string, amountVnd: number, methodTi
     status: 'SUCCESS',
   });
   saveBuyerWallet(wallet);
+  syncWalletApi(`/wallets/${encodeURIComponent(customerId || 'customer-1')}/topup`, {
+    amountVnd,
+    description: `Nạp tiền vào ví qua ${methodTitle}`,
+  });
   return wallet;
 }
 
@@ -173,6 +187,14 @@ export function payWithBuyerWallet(customerId: string, orderId: string, amountVn
     orderId,
   });
   saveBuyerWallet(wallet);
+  syncWalletApi(`/wallets/${encodeURIComponent(customerId || 'customer-1')}/transaction`, {
+    type: 'PAYMENT',
+    amountVnd: -amountVnd,
+    deltaAvailableVnd: -amountVnd,
+    deltaPendingVnd: amountVnd,
+    description: `Thanh toán 1-chạm đơn hàng FARMGO #${orderId} (Đã giữ ký quỹ Escrow)`,
+    referenceId: orderId,
+  });
   return { success: true };
 }
 
@@ -190,6 +212,13 @@ export function refundBuyerWallet(customerId: string, orderId: string, amountVnd
     orderId,
   });
   saveBuyerWallet(wallet);
+  syncWalletApi(`/wallets/${encodeURIComponent(customerId || 'customer-1')}/transaction`, {
+    type: 'REFUND',
+    amountVnd,
+    deltaAvailableVnd: amountVnd,
+    description: `Hoàn tiền tức thì đơn hàng #${orderId} (${reason})`,
+    referenceId: orderId,
+  });
   return wallet;
 }
 

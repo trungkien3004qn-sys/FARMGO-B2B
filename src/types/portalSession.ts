@@ -1,4 +1,4 @@
-export type PortalName = 'admin' | 'transport';
+export type PortalName = 'admin' | 'transport' | 'carrier';
 
 export interface PortalSession {
   portal: PortalName;

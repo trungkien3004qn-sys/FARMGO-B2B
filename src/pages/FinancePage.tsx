@@ -8,7 +8,7 @@ import { LucideIcon } from '../components/shared/LucideIcon';
 import { getPlatformFund, type PlatformFund } from '../services/walletService';
 
 type RunAction = (action: () => Promise<unknown>) => Promise<boolean>;
-const withdrawalStatus = { PENDING: 'Chờ duyệt', APPROVED: 'Đã chuyển khoản demo', REJECTED: 'Đã từ chối' };
+const withdrawalStatus = { PENDING: 'Chờ duyệt', APPROVED: 'Đã chuyển khoản', REJECTED: 'Đã từ chối' };
 
 function WithdrawalActions({ withdrawal, busy, run }: { withdrawal: Withdrawal; busy: boolean; run: RunAction }) {
   const [note, setNote] = useState('');
@@ -80,7 +80,7 @@ export function FinancePage() {
         </div>
       </section>
       <section className="card finance-overview-card">
-        <span>Tiền đang giữ trong Escrow</span>
+        <span>Tiền đang tạm giữ ký quỹ</span>
         <strong>{money(heldTotal)}</strong>
         <small>Tiền hàng đang khóa chờ nghiệm thu QC</small>
       </section>
@@ -141,8 +141,8 @@ export function FinancePage() {
     {supplier && <div className="finance-overview finance-supplier-balances">{finance.balances.map(balance => <section className="card finance-overview-card" key={balance.supplierId}><span>Số dư khả dụng · {supplierName(balance.supplierId)}</span><strong>{money(balance.availableVnd)}</strong><small>Đang giữ chỗ {money(balance.reservedVnd)} · Đã rút {money(balance.paidVnd)}</small></section>)}</div>}
 
     <section className="card finance-section finance-settlement-section">
-      <header className="finance-section-heading"><div><h2>Sổ cái dòng tiền Escrow & yêu cầu giải ngân</h2><p>Phí 7% tính trên tiền hàng; cước xe và bảo hiểm phân bổ tự động vào Quỹ Hub sàn.</p></div><span>{finance.allocations.length} khoản</span></header>
-      {finance.allocations.length === 0 ? <p className="finance-empty">Chưa có thanh toán Escrow. Khi quán nghiệm thu đơn hàng, tiền sẽ rã tự động.</p> : <div className="table-responsive finance-table-scroll"><table className="data-table finance-table"><thead><tr><th>Mã yêu cầu</th><th>Nhà cung cấp</th><th>Tiền hàng</th><th>Phí sàn (7%)</th><th>NCC nhận (93%)</th><th>Thông tin nhận tiền</th><th>Xử lý lệnh</th></tr></thead><tbody>
+      <header className="finance-section-heading"><div><h2>Sổ cái dòng tiền ký quỹ & yêu cầu giải ngân</h2><p>Phí 7% tính trên tiền hàng; cước xe và bảo hiểm phân bổ tự động vào Quỹ Hub sàn.</p></div><span>{finance.allocations.length} khoản</span></header>
+      {finance.allocations.length === 0 ? <p className="finance-empty">Chưa có giao dịch ký quỹ. Khi quán nghiệm thu đơn hàng, tiền sẽ giải ngân tự động.</p> : <div className="table-responsive finance-table-scroll"><table className="data-table finance-table"><thead><tr><th>Mã yêu cầu</th><th>Nhà cung cấp</th><th>Tiền hàng</th><th>Phí sàn (7%)</th><th>NCC nhận (93%)</th><th>Thông tin nhận tiền</th><th>Xử lý lệnh</th></tr></thead><tbody>
         {finance.allocations.map(allocation => {
           const order = orders.find(entry => entry.id === allocation.orderId);
           const openClaim = claims.some(claim => claim.orderId === allocation.orderId && claim.supplierId === allocation.supplierId && api.openClaim(claim));
@@ -166,7 +166,7 @@ export function FinancePage() {
       </tbody></table></div>}
     </section>}
 
-    <section className="card finance-section finance-ledger-section"><header className="finance-section-heading"><div><h2>Lịch sử giao dịch</h2><p>Các khoản giữ tiền, hoàn tiền, đối soát và rút tiền demo.</p></div></header>
+    <section className="card finance-section finance-ledger-section"><header className="finance-section-heading"><div><h2>Lịch sử giao dịch</h2><p>Các khoản giữ tiền, hoàn tiền, đối soát và rút tiền trên hệ thống.</p></div></header>
       <div className="table-responsive finance-table-scroll"><table className="data-table finance-table"><thead><tr><th>Mã giao dịch</th><th>Nghiệp vụ</th><th>Tham chiếu</th><th>Số tiền</th><th>Thời gian</th></tr></thead><tbody>{finance.ledger.map(entry => <tr key={entry.id}><td>{entry.id}</td><td>{({ HOLD: 'Giữ tiền', REFUND: 'Hoàn tiền', SETTLEMENT: 'Đối soát', WITHDRAWAL: 'Rút tiền' })[entry.kind]}</td><td>{entry.orderId || entry.withdrawalId || '—'}{entry.claimId ? ` · ${entry.claimId}` : ''}</td><td><strong>{money(entry.amountVnd)}</strong>{entry.feeVnd !== undefined && <small className="finance-cell-note">Phí {money(entry.feeVnd)}</small>}</td><td>{new Date(entry.createdAt).toLocaleString('vi-VN')}</td></tr>)}</tbody></table></div>
     </section>
   </div>;

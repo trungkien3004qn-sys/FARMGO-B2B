@@ -33,7 +33,7 @@ export function CustomerStoreLayout({ children }: { children: ReactNode }) {
 
   async function logout() {
     await signOutAll();
-    navigate('/customer', { replace: true });
+    navigate('/login', { replace: true });
   }
 
   return <div className="customer-store">

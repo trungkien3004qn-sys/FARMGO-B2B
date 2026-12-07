@@ -28,7 +28,6 @@ export function UnifiedAuthPage({
   const [accountRevision, setAccountRevision] = useState(0);
   const [accountsLoading, setAccountsLoading] = useState(true);
   const [accountsError, setAccountsError] = useState('');
-  const [dataSource, setDataSource] = useState<'backend' | 'simulation'>('simulation');
   const [currentUser, setCurrentUser] = useState<BackendUser | null>(getStoredUser());
   const [selectedRole, setSelectedRole] = useState<AppRole>(initialRole ?? 'BUYER');
   const [authMode, setAuthMode] = useState<'quick' | 'login' | 'register'>(
@@ -67,7 +66,6 @@ export function UnifiedAuthPage({
       .then(res => {
         if (isMounted) {
           setAccounts(res.accounts);
-          setDataSource(res.source);
         }
       })
       .catch(err => {
@@ -87,9 +85,11 @@ export function UnifiedAuthPage({
       return;
     }
     if (user.role === 'SUPPLIER') {
-      navigate('/supplier/products', { replace: true });
+      navigate('/supplier/orders', { replace: true });
     } else if (user.role === 'BUYER') {
       navigate('/customer', { replace: true });
+    } else if (user.role === 'CARRIER') {
+      navigate('/carrier', { replace: true });
     } else if (user.role === 'DRIVER') {
       navigate('/transport/dashboard', { replace: true });
     } else if (user.role === 'ADMIN') {
@@ -213,9 +213,13 @@ export function UnifiedAuthPage({
       title: 'Nhà vườn & Hợp tác xã nông sản',
       desc: 'Đăng nhập tài khoản Nhà vườn hoặc hoàn tất đăng ký xác minh 4 lớp (Danh tính & vùng trồng, Sản xuất an toàn, Chờ Admin duyệt, Trần sản lượng).',
     },
+    CARRIER: {
+      title: 'Đơn vị vận chuyển (Điều phối & Gán tài xế)',
+      desc: 'Tiếp nhận đơn hàng mới trong thời gian chờ 30 phút, phân công tài xế chạy tuyến và chuyển đơn sang Nhà vườn đóng gói.',
+    },
     DRIVER: {
-      title: 'Đơn vị vận chuyển (Logistics B2B)',
-      desc: 'Nhận tuyến gom hàng từ nhà vườn, vận chuyển đến kho Hub và giao tận nơi cho các quán F&B.',
+      title: 'Tài xế giao nhận (Vận hành thực địa)',
+      desc: 'Thực hiện các chuyến đã được ĐVVC điều phối, xác nhận từng mốc kèm ảnh, video, GPS và đồng xác nhận OTP.',
     },
     ADMIN: {
       title: 'Ban điều hành hệ thống sàn FARMGO',
@@ -226,7 +230,8 @@ export function UnifiedAuthPage({
   const roles: { role: AppRole; icon: AppIconName; label: string; description: string }[] = [
     { role: 'BUYER', icon: 'building', label: 'Bên mua F&B', description: 'Đặt sỉ nông sản tươi' },
     { role: 'SUPPLIER', icon: 'leaf', label: 'Nhà vườn / HTX', description: 'Đăng bán & xác minh 4 lớp' },
-    { role: 'DRIVER', icon: 'truck', label: 'Vận chuyển', description: 'Giao nhận nông sản B2B' },
+    { role: 'CARRIER', icon: 'truck', label: 'Đơn vị vận chuyển', description: 'Nhận đơn & điều phối tài xế' },
+    { role: 'DRIVER', icon: 'truck', label: 'Tài xế', description: 'Chạy tuyến & xác nhận mốc' },
     { role: 'ADMIN', icon: 'shield', label: 'Quản trị sàn', description: 'Thẩm định & đối soát' },
   ];
 
@@ -319,11 +324,6 @@ export function UnifiedAuthPage({
           <div className="unified-panel-heading">
             <h2 id="auth-role-title">{roleInfo[selectedRole].title}</h2>
             <p>{roleInfo[selectedRole].desc}</p>
-            <small className="fg-auth-source-note">
-              {dataSource === 'backend'
-                ? 'Đang kết nối máy chủ API xác thực'
-                : 'Chế độ mô phỏng trong trình duyệt (offline/Vercel)'}
-            </small>
           </div>
 
           <div className="unified-auth-tabs" role="group" aria-label="Cách đăng nhập">
@@ -373,9 +373,9 @@ export function UnifiedAuthPage({
                   </button>
                 </div>
               ) : roleAccounts.length ? (
-                <div className="unified-account-grid">
+                <div className="unified-account-grid" key={selectedRole}>
                   {roleAccounts.map(acc => (
-                    <article className="unified-account" key={acc.id}>
+                    <article className="unified-account" key={`${acc.role}-${acc.id}-${acc.email}`}>
                       <h3>{acc.name}</h3>
                       {acc.companyName && <p>{acc.companyName}</p>}
                       <span>{acc.email}</span>

@@ -4,7 +4,7 @@ import { signInDemoPortal, signOutDemoPortal } from './portalSessionService';
 import { readState } from '../store/demoStore';
 import type { MapPin, SeasonalCropPlan, SurveyMethod } from '../types/governance';
 
-export type AppRole = 'BUYER' | 'SUPPLIER' | 'DRIVER' | 'ADMIN';
+export type AppRole = 'BUYER' | 'SUPPLIER' | 'CARRIER' | 'DRIVER' | 'ADMIN';
 
 interface StoredLocalAccount extends BackendUser {
   password: string;
@@ -59,21 +59,21 @@ const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
   },
   {
     id: 'supplier-2',
-    email: 'htxcaibe@farmgo.vn',
+    email: 'htxchuse@farmgo.vn',
     password: '123456',
     name: 'HTX Trái Cây Cao Nguyên Chư Sê',
     role: 'SUPPLIER',
-    companyName: 'Hợp Tác Xã Trái Cây Chư Sê',
+    companyName: 'Hợp Tác Xã Trái Cây Cao Nguyên Chư Sê',
     phone: '0903889922',
     address: 'Thị trấn Chư Sê, Huyện Chư Sê, Gia Lai',
   },
   {
     id: 'supplier-3',
-    email: 'htxdalat@farmgo.vn',
+    email: 'htxpleiku@farmgo.vn',
     password: '123456',
     name: 'HTX Rau Củ Sạch Pleiku',
     role: 'SUPPLIER',
-    companyName: 'Hợp Tác Xã Nông Sản Sạch Pleiku',
+    companyName: 'Hợp Tác Xã Rau Củ Sạch Pleiku',
     phone: '0937654321',
     address: 'Xã An Phú, TP. Pleiku, Gia Lai',
   },
@@ -81,11 +81,33 @@ const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
     id: 'supplier-pending-1',
     email: 'trangtraimangyang@farmgo.vn',
     password: '123456',
-    name: 'Vườn Chanh Dây Mang Yang (Chờ duyệt)',
+    name: 'Vườn Chanh Dây Mang Yang',
     role: 'SUPPLIER',
     companyName: 'Hộ kinh doanh Nguyễn Thanh Tùng',
     phone: '0945112233',
-    address: 'Xã Kon Thụp, Huyện Mang Yang, Gia Lai',
+    address: 'Thôn 2, Xã Kon Thụp, Huyện Mang Yang, Gia Lai',
+  },
+  {
+    id: 'carrier-1',
+    email: 'ghn.carrier@farmgo.vn',
+    password: '123456',
+    name: 'GHN Nông Sản Express',
+    role: 'CARRIER',
+    companyName: 'Công ty Vận Tải Nông Sản GHN Express',
+    taxCode: '0312984572',
+    phone: '1900636677',
+    address: '212 Trần Thị Kỷ, Phường 10, Quận 10, TP.HCM',
+  },
+  {
+    id: 'carrier-2',
+    email: 'gialai.carrier@farmgo.vn',
+    password: '123456',
+    name: 'Đội Xe Lạnh Cao Nguyên Gia Lai',
+    role: 'CARRIER',
+    companyName: 'HTX Vận Tải Lạnh Cao Nguyên Gia Lai',
+    taxCode: '5901122334',
+    phone: '02693888999',
+    address: 'QL14, TP. Pleiku, Gia Lai',
   },
   {
     id: 'usr-driver-01',
@@ -93,9 +115,29 @@ const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
     password: '123456',
     name: 'Tài xế Nguyễn Văn Minh (Đội xe 1)',
     role: 'DRIVER',
-    companyName: 'Đội xe tải lạnh FARMGO Express',
+    companyName: 'Xe tải lạnh 49C-128.92',
     phone: '0908246888',
     address: 'Kho trung chuyển Pleiku - TP.HCM',
+  },
+  {
+    id: 'usr-driver-02',
+    email: 'driver2@farmgo.vn',
+    password: '123456',
+    name: 'Tài xế Trần Quốc Bảo (Đội xe 2)',
+    role: 'DRIVER',
+    companyName: 'Xe tải lạnh 81C-204.55',
+    phone: '0914556677',
+    address: 'Tuyến Pleiku - TP.HCM',
+  },
+  {
+    id: 'usr-driver-03',
+    email: 'driver3@farmgo.vn',
+    password: '123456',
+    name: 'Tài xế Lê Hoàng Tuấn (Đội xe 3)',
+    role: 'DRIVER',
+    companyName: 'Xe tải 1.5T 51D-682.19',
+    phone: '0938778899',
+    address: 'Tuyến Nội thành TP.HCM',
   },
   {
     id: 'usr-admin-01',
@@ -119,14 +161,18 @@ function readLocalAccounts(): StoredLocalAccount[] {
     }
     const parsed = JSON.parse(raw) as StoredLocalAccount[];
     if (!Array.isArray(parsed) || parsed.length === 0) return [...DEFAULT_DEMO_ACCOUNTS];
-    // Merge missing default accounts without overwriting newly registered users
-    const byEmail = new Map(parsed.map(acc => [acc.email.toLowerCase(), acc]));
-    for (const def of DEFAULT_DEMO_ACCOUNTS) {
-      if (!byEmail.has(def.email.toLowerCase())) {
-        byEmail.set(def.email.toLowerCase(), def);
-      }
+    // Deduplicate strictly by ID first (always prefer latest DEFAULT_DEMO_ACCOUNTS for built-in IDs),
+    // then keep any custom newly registered user accounts.
+    const defaultById = new Map(DEFAULT_DEMO_ACCOUNTS.map(acc => [acc.id, acc]));
+    const defaultEmails = new Set(DEFAULT_DEMO_ACCOUNTS.map(acc => acc.email.toLowerCase()));
+    const result: StoredLocalAccount[] = [...DEFAULT_DEMO_ACCOUNTS];
+    for (const acc of parsed) {
+      if (!acc?.id || !acc?.email) continue;
+      if (defaultById.has(acc.id)) continue;
+      if (defaultEmails.has(acc.email.toLowerCase())) continue;
+      result.push(acc);
     }
-    return [...byEmail.values()];
+    return result;
   } catch {
     return [...DEFAULT_DEMO_ACCOUNTS];
   }
@@ -165,6 +211,8 @@ export async function syncRoleSession(user: BackendUser): Promise<void> {
     await setDemoSession({ role: 'SUPPLIER', activeSupplierId: user.id });
   } else if (user.role === 'DRIVER') {
     signInDemoPortal('transport', user.email, '123456');
+  } else if (user.role === 'CARRIER') {
+    signInDemoPortal('carrier', user.email, '123456');
   } else if (user.role === 'ADMIN') {
     signInDemoPortal('admin', user.email, '123456');
     await setDemoSession({ role: 'ADMIN' });
@@ -185,13 +233,19 @@ export async function getAvailableAccounts(role?: AppRole): Promise<{ accounts: 
   try {
     const remote = await api.getAccounts();
     if (Array.isArray(remote) && remote.length > 0) {
-      const merged = new Map<string, BackendUser>(remote.map(u => [u.email.toLowerCase(), u]));
+      const mergedById = new Map<string, BackendUser>();
+      const seenEmails = new Set<string>();
+      for (const u of remote) {
+        mergedById.set(u.id, u);
+        seenEmails.add(u.email.toLowerCase());
+      }
       for (const acc of accounts) {
-        if (!merged.has(acc.email.toLowerCase())) {
-          merged.set(acc.email.toLowerCase(), acc);
+        if (!mergedById.has(acc.id) && !seenEmails.has(acc.email.toLowerCase())) {
+          mergedById.set(acc.id, acc);
+          seenEmails.add(acc.email.toLowerCase());
         }
       }
-      accounts = [...merged.values()];
+      accounts = [...mergedById.values()];
       source = 'backend';
     }
   } catch {

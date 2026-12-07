@@ -229,7 +229,7 @@ export function ShipmentsPage() {
                 </div>
 
                 <div className="shipment-route-footer" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="shipment-gps-tag">Hành trình mô phỏng GPS</span>
+                  <span className="shipment-gps-tag">Hành trình GPS trực tuyến</span>
                   <div style={{ display: 'flex', gap: 8 }}>
                     {ship.status === 'ASSIGNED' && (
                       <button

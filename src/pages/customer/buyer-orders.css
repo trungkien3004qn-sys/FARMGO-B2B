@@ -1,5 +1,5 @@
 /* Buyer Orders & Details (Chuẩn Taste Skill: Palette Clay-Pine & Font Epilogue) */
-.buyer-orders { max-width: 940px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; font-family: 'Epilogue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+.buyer-orders { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; font-family: 'Epilogue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
 .buyer-order-controls { min-width: 0; background: #fff; border: 1px solid #ded7cb; border-radius: 14px; padding: 18px 18px 12px; box-shadow: 0 1px 3px rgba(34,38,31,0.03); }
 .buyer-order-controls > label { display: block; margin-bottom: 8px; color: #22261f; font-weight: 700; font-size: 0.95rem; }
 .buyer-order-search { display: flex; gap: 8px; }
@@ -122,12 +122,44 @@
 .buyer-detail-dialog-header button { min-height: 44px; min-width: 44px; border-radius: 8px; border: 0; background: #f5f2eb; color: #22261f; cursor: pointer; }
 .buyer-detail-dialog-header button:hover { background: #efe9e0; }
 .buyer-detail-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px; background: #fbf9f5; }
-.buyer-detail-page { max-width: 720px; margin: 0 auto; font-family: 'Epilogue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-.buyer-detail-page h1 { font-size: 1.6rem; color: #22261f; font-weight: 700; }
+.buyer-detail-page { max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; font-family: 'Epilogue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+.buyer-detail-page > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 14px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #ded7cb;
+  color: #2e5b44;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.buyer-detail-page > a:hover { background: #f5f2eb; border-color: #2e5b44; }
+.buyer-detail-page h1 { margin: 4px 0 14px; font-size: 1.55rem; color: #22261f; font-weight: 700; }
 .buyer-detail-content { display: grid; gap: 14px; overflow-wrap: anywhere; }
-.buyer-detail-status, .buyer-detail-section { padding: 18px; border-radius: 12px; }
-.buyer-detail-status { background: #2e5b44; color: #fff; }
-.buyer-detail-status p { margin: 8px 0 0; font-weight: 700; }
+.buyer-detail-status, .buyer-detail-section { padding: 18px 20px; border-radius: 12px; }
+.buyer-detail-status {
+  background: #2e5b44;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.buyer-detail-status .status-badge {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.buyer-detail-status p { margin: 0; font-weight: 600; font-size: 0.92rem; color: rgba(255, 255, 255, 0.92); }
 .buyer-detail-section { background: #fff; border: 1px solid #ded7cb; box-shadow: 0 1px 3px rgba(34,38,31,0.03); }
 .buyer-detail-section h3 { margin: 0 0 8px; font-size: 1.05rem; color: #22261f; font-weight: 650; }
 .buyer-detail-section h4 { margin: 12px 0 0; font-size: .95rem; color: #2e5b44; font-weight: 600; }
@@ -142,6 +174,21 @@
 .buyer-detail-reference, .buyer-detail-support { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .buyer-detail-reference { justify-content: space-between; }
 .buyer-detail-support { margin-top: 10px; }
+.buyer-detail-support a:not(.btn-primary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid #ded7cb;
+  background: #fbf9f5;
+  color: #2e5b44;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.buyer-detail-support a:not(.btn-primary):hover { background: #efe9e0; }
 @media (max-width: 520px) {
   .buyer-detail-dialog { width: calc(100% - 12px); }
   .buyer-detail-shell { max-height: calc(100dvh - 12px); }
@@ -154,7 +201,7 @@
    Buyer Purchase History Overview (Matching Reference Layout)
    ========================================================================== */
 .buyer-history-overview {
-  max-width: 1080px;
+  max-width: 1280px;
   gap: 18px;
 }
 

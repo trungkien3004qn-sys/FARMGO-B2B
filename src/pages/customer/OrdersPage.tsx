@@ -11,6 +11,9 @@ import {
 import { getPreorderMarket } from '../../services/preorderService';
 import { getActiveUserForRole } from '../../services/authService';
 import { StatusBadge } from '../../components/shared/StatusBadge';
+import { OrderJourneyTracker } from '../../components/shared/OrderJourneyTracker';
+import { OrderHistoryList, type HistoryOrderRow } from '../../components/shared/OrderHistoryList';
+import { getOrderJourney, isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
 import { LucideIcon } from '../../components/shared/LucideIcon';
 import { money } from '../../components/shared/useCatalog';
@@ -32,14 +35,14 @@ const preorderStatusLabels: Record<PreorderStatus, string> = {
   DEPOSITED: 'Đặt cọc thành công',
 };
 
-type FilterKey = 'all' | 'pending' | 'pickup' | 'shipping' | 'delivered' | 'refund';
+type FilterKey = 'all' | 'pending' | 'pickup' | 'shipping' | 'history' | 'refund';
 
 const orderFilters: { key: FilterKey; label: string; statuses: Order['status'][] | null }[] = [
-  { key: 'all', label: '1. Tất cả', statuses: null },
+  { key: 'all', label: '1. Đang xử lý', statuses: null },
   { key: 'pending', label: '2. Chờ xác nhận', statuses: ['PLACED', 'AGGREGATED'] },
   { key: 'pickup', label: '3. Chờ lấy hàng', statuses: ['SUPPLIER_CONFIRMED'] },
   { key: 'shipping', label: '4. Chờ giao hàng', statuses: ['AT_HUB', 'DISPATCHED'] },
-  { key: 'delivered', label: '5. Đã giao', statuses: ['DELIVERED'] },
+  { key: 'history', label: '5. Lịch sử', statuses: [] },
   { key: 'refund', label: '6. Trả hàng / Hoàn tiền', statuses: [] },
 ];
 
@@ -55,7 +58,14 @@ function normalizeSearch(value: string) {
 
 export function OrdersPage() {
   const [detailId, setDetailId] = useState<string>();
+  const [expandedJourneyId, setExpandedJourneyId] = useState<string | null>(null);
+  const [journeyRev, setJourneyRev] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    void syncAllJourneysFromBackend();
+    return subscribeOrderJourneys(() => setJourneyRev(r => r + 1));
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -89,7 +99,7 @@ export function OrdersPage() {
   const s = useDemoData(async () => {
     const session = await getDemoSession();
     const activeBuyer = getActiveUserForRole('BUYER');
-    const customerId = session.activeCustomerId || activeBuyer?.id || 'customer-1';
+    const customerId = activeBuyer?.id || session.activeCustomerId || 'customer-1';
     const [orders, now, claims, profiles, preorderMarket] = await Promise.all([
       getCustomerOrders(customerId),
       getDemoClock(),
@@ -113,10 +123,29 @@ export function OrdersPage() {
 
   const { data, error } = s;
 
+  void journeyRev;
   const claimedOrderIds = new Set((data?.claims ?? []).map(c => c.orderId));
   const keyword = normalizeSearch(query);
+  const activeOrders = (data?.orders ?? []).filter(order => !isOrderArchived(order.id, order.status));
+  const archivedOrders = (data?.orders ?? []).filter(order => isOrderArchived(order.id, order.status));
+
+  const historyRows: HistoryOrderRow[] = archivedOrders.map(order => {
+    const j = getOrderJourney(order.id, order.status, order.placedAt);
+    const isCancelled = j.cancelledByTimeout || String(order.status).toUpperCase() === 'CANCELLED';
+    const supNames = [...new Set(order.items.map(i => i.supplierName).filter(Boolean))];
+    return {
+      orderId: order.id,
+      status: isCancelled ? 'CANCELLED' : 'DELIVERED',
+      placedAt: order.placedAt,
+      completedAt: j.cancelledAt || j.milestones.DELIVERED?.completedAt || order.deliveredAt || order.placedAt,
+      partySummary: `Nhà vườn: ${supNames.join(', ') || 'Nhà vườn FARMGO'}${j.carrierName ? ` · ĐVVC: ${j.carrierName}` : ''}`,
+      itemsSummary: order.items.map(i => `${i.quantityKg}kg ${i.productName}`).join(', '),
+      totalVnd: order.totalVnd,
+    };
+  });
+
   const visibleOrders =
-    data?.orders.filter(order => {
+    activeOrders.filter(order => {
       if (filter.key === 'refund') {
         if (!claimedOrderIds.has(order.id)) return false;
       } else if (filter.statuses && !filter.statuses.includes(order.status)) {
@@ -130,9 +159,9 @@ export function OrdersPage() {
     }) ?? [];
 
   const businessName =
+    data?.activeBuyer?.name ||
     data?.profile?.businessName ||
     data?.activeBuyer?.companyName ||
-    data?.activeBuyer?.name ||
     'Khách hàng Doanh nghiệp F&B';
   const contactName = data?.profile?.contactName || data?.activeBuyer?.name || 'Quản lý thu mua';
   const phone = data?.profile?.phone || data?.activeBuyer?.phone || '028 7108 2828';
@@ -281,11 +310,19 @@ export function OrdersPage() {
                   onClick={() => setFilter(option)}
                 >
                   {option.label}
+                  {option.key === 'all' && ` (${activeOrders.length})`}
+                  {option.key === 'history' && ` (${archivedOrders.length})`}
                 </button>
               ))}
             </div>
 
-            {visibleOrders.length === 0 ? (
+            {filter.key === 'history' ? (
+              <OrderHistoryList
+                rows={historyRows}
+                title="Lịch sử đơn hàng của bạn"
+                emptyMessage="Chưa có đơn hàng nào đã hoàn thành hoặc đã hủy."
+              />
+            ) : visibleOrders.length === 0 ? (
               <div className="buyer-ov-empty">
                 <p>
                   {!data.orders.length && !keyword && filter.key === 'all'
@@ -353,6 +390,15 @@ export function OrdersPage() {
                             : 'Giao hàng B2B'}
                         </span>
                         <div className="ov-order-actions">
+                          <button
+                            type="button"
+                            className="btn-ov-outline is-sm"
+                            onClick={() =>
+                              setExpandedJourneyId(prev => (prev === order.id ? null : order.id))
+                            }
+                          >
+                            {expandedJourneyId === order.id ? 'Ẩn hành trình 6 mốc' : 'Theo dõi 6 mốc'}
+                          </button>
                           {data.isBuyer && canClaim(order, data.claims, data.now) && (
                             <Link
                               className="btn-ov-outline is-sm"
@@ -371,6 +417,16 @@ export function OrdersPage() {
                           </Link>
                         </div>
                       </div>
+                      {expandedJourneyId === order.id && (
+                        <OrderJourneyTracker
+                          orderId={order.id}
+                          role="BUYER"
+                          actorName="Người mua F&B"
+                          orderStatus={order.status}
+                          compact
+                          onOrderUpdated={() => void s.refresh()}
+                        />
+                      )}
                     </article>
                   );
                 })}

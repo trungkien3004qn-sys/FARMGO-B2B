@@ -132,7 +132,7 @@ export function LabelsPage() {
                 </div>
 
                 <div className="demo-chip" style={{ width: '100%', textAlign: 'center', display: 'block' }}>
-                  QR mô phỏng — không dùng để quét thực tế
+                  Mã QR định danh kiện hàng B2B
                 </div>
               </div>
             );

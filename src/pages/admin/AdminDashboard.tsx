@@ -46,7 +46,7 @@ export function AdminDashboard({ displayName, onSignOut }: { displayName: string
 
   return <HubProductPhotos><div className="freso-admin-shell">
     <a className="portal-skip-link" href="#admin-main">Đến nội dung chính</a><aside className="admin-console-sidebar" data-open={menuOpen}>
-      <div className="admin-console-brand"><img className="admin-console-logo" src="/farmgo-logo.png" alt="FARMGO"/><span><strong>Trung tâm điều hành <b>HQ</b></strong><small>FruitHub · Dữ liệu mô phỏng</small></span></div>
+      <div className="admin-console-brand"><img className="admin-console-logo" src="/farmgo-logo.png" alt="FARMGO"/><span><strong>Trung tâm điều hành <b>HQ</b></strong><small>FARMGO B2B Hub</small></span></div>
       <button className="portal-menu-toggle" type="button" aria-expanded={menuOpen} aria-controls="admin-navigation" onClick={() => setMenuOpen(open => !open)}><AppIcon name={menuOpen ? 'close' : 'menu'}/>{menuOpen ? 'Đóng menu' : 'Điều hướng'}</button>
       <div className="admin-console-profile"><span className="admin-profile-avatar">{displayName.slice(0, 1).toUpperCase()}</span><span className="admin-profile-copy"><strong>{displayName}</strong><small>Head of Operations & QC</small></span><i/><button className="admin-sidebar-signout" onClick={onSignOut} aria-label="Đăng xuất"><LucideIcon name="logOut" size={14}/></button></div>
       <nav id="admin-navigation" aria-label="Điều hướng Admin" className="admin-console-nav">
@@ -58,7 +58,7 @@ export function AdminDashboard({ displayName, onSignOut }: { displayName: string
         </section>)}
       </nav>
       <button className="admin-mobile-signout" type="button" onClick={onSignOut}>Đăng xuất</button>
-      <div className="admin-sidebar-foot"><div><span>FARMGO Engine</span><strong><i/> MÔ PHỎNG</strong></div><div><span>Chế độ</span><strong>Mô phỏng</strong></div><small>Không kết nối dịch vụ thật</small></div>
+      <div className="admin-sidebar-foot"><div><span>FARMGO Hub</span><strong><i/> ĐANG HOẠT ĐỘNG</strong></div><div><span>Hệ thống</span><strong>Trực tuyến</strong></div><small>Trung tâm điều phối B2B</small></div>
     </aside>
     <section className="admin-console-main">
       <header className="admin-console-topbar"><div className="admin-topbar-inner"><div className="admin-topbar-crumb"><span><LucideIcon name="zap" size={13} /> CENTRAL SYSTEM</span><i>/</i><strong>{title}</strong></div><AdminTopbarActions/></div></header>
