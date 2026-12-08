@@ -40,12 +40,17 @@ export function CheckoutPage() {
   const [voucherFeedback, setVoucherFeedback] = useState<{ tone: 'ok' | 'warn' | 'err'; text: string } | null>(null);
   const [buyerTaxCode, setBuyerTaxCode] = useState<string>(() => getActiveUserForRole('BUYER')?.taxCode || '');
   const [voucherPanelOpen, setVoucherPanelOpen] = useState<boolean>(true);
+  const [minDeliveryDate, setMinDeliveryDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().slice(0, 10);
+  });
   const [deliveryDate, setDeliveryDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
     return d.toISOString().slice(0, 10);
   });
-  const deliverySlot: DeliverySlot = 'MORNING';
+  const [deliverySlot, setDeliverySlot] = useState<DeliverySlot>('MORNING');
   const [buyerUser, setBuyerUser] = useState(() => getActiveUserForRole('BUYER'));
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
@@ -78,7 +83,10 @@ export function CheckoutPage() {
     let live = true;
     const load = async () => {
       const value = nextDeliveryDate(await getDemoClock());
-      if (live && value) setDeliveryDate(value);
+      if (live && value) {
+        setMinDeliveryDate(value);
+        setDeliveryDate(prev => (!prev || prev < value ? value : prev));
+      }
     };
     void load();
     const off = subscribeDemoData(() => {
@@ -727,10 +735,53 @@ export function CheckoutPage() {
                     />
                     <div className="option-body">
                       <strong><LucideIcon name="truck" size={16} /> Giao Thường / Ghép Chuyến (20.000đ)</strong>
-                      <p>Giao theo khung giờ cố định (05:00–07:00 hoặc 13:00–15:00), ghép chuyến tiết kiệm cước.</p>
+                      <p>Giao theo ngày và khung giờ bạn chọn (05:00-07:00 sáng hoặc 13:00-15:00 chiều), ghép chuyến tiết kiệm cước.</p>
                     </div>
                   </label>
                 </div>
+
+                {checkoutOptions.orderMode === 'GROUP' ? (
+                  <div className="checkout-schedule-picker" role="group" aria-label="Chọn ngày và ca giao hàng">
+                    <label htmlFor="checkout-delivery-date">
+                      <span>Ngày giao hàng</span>
+                      <input
+                        id="checkout-delivery-date"
+                        type="date"
+                        min={minDeliveryDate}
+                        value={deliveryDate}
+                        disabled={submitting}
+                        onChange={e => setDeliveryDate(e.target.value || minDeliveryDate)}
+                      />
+                    </label>
+                    <div className="checkout-slot-selector">
+                      <span>Khung giờ giao</span>
+                      <div className="checkout-slot-buttons">
+                        <button
+                          type="button"
+                          className={deliverySlot === 'MORNING' ? 'is-active' : ''}
+                          aria-pressed={deliverySlot === 'MORNING'}
+                          disabled={submitting}
+                          onClick={() => setDeliverySlot('MORNING')}
+                        >
+                          Ca sáng (05:00 - 07:00)
+                        </button>
+                        <button
+                          type="button"
+                          className={deliverySlot === 'AFTERNOON' ? 'is-active' : ''}
+                          aria-pressed={deliverySlot === 'AFTERNOON'}
+                          disabled={submitting}
+                          onClick={() => setDeliverySlot('AFTERNOON')}
+                        >
+                          Ca chiều (13:00 - 15:00)
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="checkout-express-schedule-note">
+                    Giao hỏa tốc: xe lạnh đi thẳng từ vườn trong 2-3 giờ kể từ khi nhà vườn xác nhận đơn (không phụ thuộc ca ghép chuyến).
+                  </p>
+                )}
               </section>
 
               {/* Payment Method Selector - Simple, no Escrow */}
@@ -822,13 +873,26 @@ export function CheckoutPage() {
 
             <div className="summary-delivery-meta">
               <div className="meta-row">
-                <span>Ngày nhận hàng:</span>
-                <strong>{deliveryDate ? deliveryDate.split('-').reverse().join('/') : '—'}</strong>
+                <span>Hình thức giao:</span>
+                <strong>{checkoutOptions.orderMode === 'SINGLE' ? 'Giao Hỏa Tốc' : 'Giao Thường / Ghép Chuyến'}</strong>
               </div>
-              <div className="meta-row">
-                <span>Khung giờ giao:</span>
-                <strong>05:00 – 07:00 sáng</strong>
-              </div>
+              {checkoutOptions.orderMode === 'SINGLE' ? (
+                <div className="meta-row">
+                  <span>Thời gian dự kiến:</span>
+                  <strong>Nhanh trong 2-3 giờ</strong>
+                </div>
+              ) : (
+                <>
+                  <div className="meta-row">
+                    <span>Ngày nhận hàng:</span>
+                    <strong>{deliveryDate ? deliveryDate.split('-').reverse().join('/') : 'Chưa chọn'}</strong>
+                  </div>
+                  <div className="meta-row">
+                    <span>Khung giờ giao:</span>
+                    <strong>{deliverySlot === 'AFTERNOON' ? '13:00 - 15:00 chiều' : '05:00 - 07:00 sáng'}</strong>
+                  </div>
+                </>
+              )}
               {buyerTaxCode.trim() && (
                 <div className="meta-row">
                   <span>Mã số thuế (MST):</span>

@@ -536,4 +536,62 @@ dialog.fg-dialog .wallet-modal-footer { flex-wrap:wrap; gap:12px; }
   .dossier-order-layout {
     grid-template-columns: 1fr !important;
   }
+
+  /* UI-20: Compact mobile role picker so login accounts & CTAs appear above the fold */
+  .unified-auth {
+    padding: 16px 14px 40px;
+  }
+  .unified-auth-heading {
+    margin-bottom: 14px;
+  }
+  .unified-auth-heading img {
+    width: 88px;
+    height: 48px;
+    margin-bottom: 10px;
+  }
+  .unified-auth-heading h1 {
+    font-size: 1.35rem;
+  }
+  .unified-auth-heading p {
+    margin-top: 4px;
+    font-size: 0.85rem;
+  }
+  .unified-role-grid {
+    display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding-bottom: 4px;
+  }
+  .unified-role {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .unified-role > span {
+    display: none;
+  }
+  .unified-role strong {
+    font-size: 0.86rem;
+  }
+  .unified-auth-panel {
+    padding: 18px 16px;
+  }
+  .unified-panel-heading h2 {
+    font-size: 1.15rem;
+  }
+  .unified-panel-heading p {
+    margin: 6px 0 14px;
+    font-size: 0.84rem;
+  }
+  .unified-auth-tabs {
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+  }
 }

@@ -49,28 +49,38 @@ export function CatalogPage() {
   const { products, loading, error, retry } = useCatalog();
   const cart = useBuyerCart();
   const [params, setParams] = useSearchParams();
-  const [sort, setSort] = useState('name');
   const [showFilters, setShowFilters] = useState(false);
 
+  const setFilters = (values: Record<string, string>) => {
+    const next = new URLSearchParams(params);
+    Object.entries(values).forEach(([key, value]) => {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    });
+    setParams(next);
+  };
+  const setFilter = (key: string, value: string) => setFilters({ [key]: value });
+
+  const sort = params.get('sort') || 'name';
+  const setSort = (value: string) => setFilter('sort', value === 'name' ? '' : value);
   const supplier = params.get('supplier') || '';
   const setSupplier = (value: string) => setFilter('supplier', value);
-  const [distance, setDistance] = useState('');
-  const [rating, setRating] = useState('');
-  const [ripeness, setRipeness] = useState('');
-  const [priceMin, setPriceMin] = useState('');
-  const [priceMax, setPriceMax] = useState('');
-  const [area, setArea] = useState('');
+  const distance = params.get('distance') || '';
+  const setDistance = (value: string) => setFilter('distance', value);
+  const rating = params.get('rating') || '';
+  const setRating = (value: string) => setFilter('rating', value);
+  const ripeness = params.get('ripeness') || '';
+  const setRipeness = (value: string) => setFilter('ripeness', value);
+  const priceMin = params.get('priceMin') || '';
+  const setPriceMin = (value: string) => setFilter('priceMin', value);
+  const priceMax = params.get('priceMax') || '';
+  const setPriceMax = (value: string) => setFilter('priceMax', value);
+  const area = params.get('area') || '';
+  const setArea = (value: string) => setFilter('area', value);
   const category = params.get('category') || '';
   const query = params.get('q') || '';
   const use = params.get('use') || '';
   const cert = params.get('cert') || '';
-
-  const setFilters = (values: Record<string, string>) => {
-    const next = new URLSearchParams(params);
-    Object.entries(values).forEach(([key,value]) => { if (value) next.set(key,value); else next.delete(key); });
-    setParams(next);
-  };
-  const setFilter = (key: string, value: string) => setFilters({[key]:value});
 
   const suppliers = useMemo(
     () => [...new Map(products.map(product => [product.supplier.id, product.supplier])).values()],
@@ -81,18 +91,27 @@ export function CatalogPage() {
     [products]
   );
 
+  const activeAdvancedCount = [area, rating, ripeness, distance, priceMin || priceMax ? 'price' : ''].filter(Boolean).length;
+  const activeChips: Array<{ key: string; label: string; onClear: () => void }> = [];
+  if (category) activeChips.push({ key: 'category', label: category === 'FRESH_FRUIT' ? 'Trái cây tươi' : 'Rau củ quả', onClear: () => setFilter('category', '') });
+  if (cert) activeChips.push({ key: 'cert', label: cert === 'vietgap' ? 'Chuẩn VietGAP' : cert === 'ocop' ? 'OCOP' : cert, onClear: () => setFilter('cert', '') });
+  if (supplier) {
+    const supName = suppliers.find(s => s.id === supplier)?.name || supplier;
+    activeChips.push({ key: 'supplier', label: `HTX: ${supName}`, onClear: () => setFilter('supplier', '') });
+  }
+  if (area) activeChips.push({ key: 'area', label: `Khu vực: ${area}`, onClear: () => setFilter('area', '') });
+  if (rating) activeChips.push({ key: 'rating', label: `Từ ${rating} sao`, onClear: () => setFilter('rating', '') });
+  if (ripeness) activeChips.push({ key: 'ripeness', label: `Độ chín: ${RIPENESS_OPTIONS.find(o => o.value === ripeness)?.label || ripeness}`, onClear: () => setFilter('ripeness', '') });
+  if (distance) activeChips.push({ key: 'distance', label: `Khoảng cách: ${DISTANCE_OPTIONS.find(o => o.value === distance)?.label || distance}`, onClear: () => setFilter('distance', '') });
+  if (priceMin || priceMax) activeChips.push({ key: 'price', label: `Giá: ${priceMin ? money(Number(priceMin)) : '0đ'} - ${priceMax ? money(Number(priceMax)) : 'không giới hạn'}`, onClear: () => setFilters({ priceMin: '', priceMax: '' }) });
+  if (query) activeChips.push({ key: 'q', label: `Tìm: "${query}"`, onClear: () => setFilter('q', '') });
+
   const hasActiveFilters = Boolean(
     category || supplier || rating || ripeness || priceMin || priceMax || area || distance || use || cert || query
   );
 
   const handleResetFilters = () => {
     setParams({});
-    setDistance('');
-    setRating('');
-    setRipeness('');
-    setPriceMin('');
-    setPriceMax('');
-    setArea('');
   };
 
   const sliderMaxVal = priceMax ? Math.min(PRICE_SLIDER_MAX, Number(priceMax) || PRICE_SLIDER_MAX) : PRICE_SLIDER_MAX;
@@ -261,17 +280,31 @@ export function CatalogPage() {
 
           <button 
             type="button" 
-            className={`taste-filter-toggle-btn ${showFilters ? 'is-active' : ''}`}
+            className={`taste-filter-toggle-btn ${showFilters || activeAdvancedCount > 0 ? 'is-active' : ''}`}
             onClick={() => setShowFilters(prev => !prev)}
             aria-expanded={showFilters}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-              <LucideIcon name="sliders" size={14} /> Bộ lọc nâng cao
+              <LucideIcon name="sliders" size={14} /> Bộ lọc{activeAdvancedCount > 0 ? ` (${activeAdvancedCount})` : ''}
             </span>
             <span className="toggle-indicator">{showFilters ? '▲' : '▼'}</span>
           </button>
         </div>
       </div>
+
+      {activeChips.length > 0 && (
+        <div className="catalog-active-chips" role="region" aria-label="Tiêu chí đang lọc">
+          {activeChips.map(chip => (
+            <button key={chip.key} type="button" className="catalog-filter-chip" onClick={chip.onClear}>
+              <span>{chip.label}</span>
+              <LucideIcon name="x" size={12} />
+            </button>
+          ))}
+          <button type="button" className="catalog-filter-chip is-reset" onClick={handleResetFilters}>
+            Xóa tất cả
+          </button>
+        </div>
+      )}
 
       {/* Collapsible Advanced Filters Row */}
       {showFilters && (

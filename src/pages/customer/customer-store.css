@@ -2093,16 +2093,36 @@
   border-radius: 8px;
   overflow: hidden;
   background: #ffffff;
+  border: 1px solid #e2e8f0;
   flex-shrink: 0;
 }
 
-.taste-cart-photo .supplier-photo-frame {
+.taste-cart-photo .supplier-fruit-photo {
+  margin: 0;
+  width: 100%;
   height: 100%;
+}
+
+.taste-cart-photo .supplier-photo-frame {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.taste-cart-photo .supplier-photo-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .taste-cart-photo img {
   width: 100%;
   height: 100%;
+  display: block;
   object-fit: cover;
 }
 
@@ -3144,4 +3164,197 @@
   accent-color: #166534;
   cursor: pointer;
   margin: 2px 0 0;
+}
+
+/* UI-11: Checkout delivery date & slot selector */
+.checkout-schedule-picker {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: grid;
+  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: end;
+}
+
+.checkout-schedule-picker label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.checkout-schedule-picker input[type='date'] {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.9rem;
+}
+
+.checkout-slot-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.checkout-slot-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.checkout-slot-buttons button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.checkout-slot-buttons button.is-active {
+  background: #14532d;
+  border-color: #14532d;
+  color: #ffffff;
+}
+
+.checkout-express-schedule-note {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  font-size: 0.84rem;
+}
+
+/* UI-15: Active catalog filter chips */
+.catalog-active-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
+.catalog-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.catalog-filter-chip.is-reset {
+  border-color: #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+}
+
+@media (max-width: 768px) {
+  .checkout-schedule-picker {
+    grid-template-columns: 1fr;
+  }
+
+  /* UI-08: Compact catalog controls on mobile so first product card appears above the fold */
+  .taste-catalog-container .taste-page-heading {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+  }
+
+  .taste-catalog-container .taste-page-heading h1 {
+    font-size: 1.2rem;
+    line-height: 1.25;
+    margin: 0;
+  }
+
+  .taste-catalog-container .heading-sub {
+    display: none;
+  }
+
+  .taste-catalog-container .taste-cart-cta-btn {
+    padding: 8px 12px;
+    min-height: 44px;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  .taste-pill-tabs-bar {
+    margin-bottom: 10px;
+  }
+
+  .taste-pill-tabs-scroll {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+
+  .taste-pill-tabs-scroll .pill-tab-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 40px;
+    padding: 6px 12px;
+    font-size: 0.82rem;
+  }
+
+  .taste-filter-toolbar {
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 10px;
+  }
+
+  .taste-filter-toolbar .toolbar-controls-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .taste-filter-toolbar .taste-filter-toggle-btn {
+    grid-column: 1 / -1;
+    min-height: 44px;
+    justify-content: space-between;
+  }
+
+  /* UI-09: Product detail mobile puts price & buy actions before photo and tip box */
+  .taste-showcase-grid {
+    display: flex !important;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .taste-info-col {
+    order: 1;
+  }
+
+  .taste-visual-col {
+    order: 2;
+  }
+
+  .taste-visual-frame .supplier-photo-frame {
+    height: 220px;
+  }
 }
