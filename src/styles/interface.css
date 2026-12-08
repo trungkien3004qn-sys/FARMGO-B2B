@@ -347,7 +347,7 @@ dialog.fg-dialog .wallet-modal-footer { flex-wrap:wrap; gap:12px; }
   .form-grid,.finance-overview,.seller-shell .bio-tab-layout,.seller-shell .social-inputs-grid { grid-template-columns:minmax(0,1fr); }
   .page-heading .heading-actions { width:100%; }
   .customer-store .taste-catalog-container,.customer-store .taste-product-detail-page,.customer-store .taste-checkout-page { padding-top:24px; }
-  .customer-store .market-grid.taste-market-grid { grid-template-columns:minmax(0,1fr); }
+  .customer-store .market-grid.taste-market-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
   .customer-store .taste-toolbar-row,.customer-store .toolbar-left,.customer-store .toolbar-right { display:grid; grid-template-columns:minmax(0,1fr); width:100%; min-width:0; }
   .customer-store .taste-advanced-filters-panel { grid-template-columns:minmax(0,1fr); padding:20px 16px; }
   .customer-store .taste-supplier-card { flex-direction:column; align-items:flex-start; }
