@@ -300,7 +300,7 @@ export function BuyerHomePage() {
               />
               <img
                 src={import.meta.env.BASE_URL + 'banners/' + banner.image}
-                alt={banner.label}
+                alt={banner.label.replace(/120\+\s*/g, activeSupplierCount > 0 ? `${activeSupplierCount} ` : '')}
                 width={1280}
                 height={720}
                 sizes="(max-width: 768px) 100vw, 960px"

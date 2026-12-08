@@ -473,24 +473,31 @@ html:has(.freso-admin-shell) { scrollbar-gutter: stable; }
 
 /* UI-16: Responsive stacked cards for Admin Approvals table on mobile */
 @media (max-width: 768px) {
-  .approval-table-scroll {
-    overflow-x: visible;
+  .freso-admin-shell .approval-table-scroll {
+    overflow-x: hidden;
+    padding: 10px 12px;
   }
 
-  .approval-table thead {
+  .freso-admin-shell .approval-table {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .freso-admin-shell .approval-table thead {
     display: none;
   }
 
-  .approval-table,
-  .approval-table tbody,
-  .approval-table tr,
-  .approval-table td {
+  .freso-admin-shell .approval-table,
+  .freso-admin-shell .approval-table tbody,
+  .freso-admin-shell .approval-table tr,
+  .freso-admin-shell .approval-table td {
     display: block;
     width: 100%;
+    min-width: 0;
     box-sizing: border-box;
   }
 
-  .approval-table .approval-table-row {
+  .freso-admin-shell .approval-table .approval-table-row {
     border: 1px solid #e2e8f0;
     border-radius: 12px;
     background: #ffffff;
@@ -498,7 +505,7 @@ html:has(.freso-admin-shell) { scrollbar-gutter: stable; }
     margin-bottom: 12px;
   }
 
-  .approval-table .approval-table-row td {
+  .freso-admin-shell .approval-table .approval-table-row td {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -508,12 +515,12 @@ html:has(.freso-admin-shell) { scrollbar-gutter: stable; }
     border-bottom: 1px solid #f1f5f9;
   }
 
-  .approval-table .approval-table-row td:last-child {
+  .freso-admin-shell .approval-table .approval-table-row td:last-child {
     border-bottom: none;
     padding-top: 10px;
   }
 
-  .approval-table .approval-table-row td::before {
+  .freso-admin-shell .approval-table .approval-table-row td::before {
     content: attr(data-label);
     font-size: 0.72rem;
     font-weight: 700;
@@ -522,11 +529,11 @@ html:has(.freso-admin-shell) { scrollbar-gutter: stable; }
     letter-spacing: 0.03em;
   }
 
-  .approval-table .approval-action-cell::before {
+  .freso-admin-shell .approval-table .approval-action-cell::before {
     display: none;
   }
 
-  .approval-table .approval-open-button {
+  .freso-admin-shell .approval-table .approval-open-button {
     width: 100%;
     min-height: 44px;
     justify-content: center;
