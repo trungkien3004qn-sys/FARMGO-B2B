@@ -84,7 +84,7 @@ function initDefaultBuyerWallet(customerId: string = 'KH-001'): BuyerWallet {
         timestamp: new Date().toISOString(),
         type: 'TOPUP',
         amountVnd: 15000000,
-        description: 'Nạp tiền vào ví FarmGoPay qua VietQR MBBank (Tài khoản The Coffee House Cao Thắng)',
+        description: 'Nạp tiền vào ví FarmGoPay qua VietQR MBBank (Bốn Mùa – Four Seasons Quy Nhơn)',
         status: 'SUCCESS',
       },
     ],

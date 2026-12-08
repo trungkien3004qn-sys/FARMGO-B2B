@@ -3,6 +3,7 @@ import { actor, check, entity, photo } from './governanceService';
 import { payWithBuyerWallet } from './walletService';
 import { api } from './apiClient';
 import { getActiveUserForRole } from './authService';
+import { sellerConfirmPacking, syncAllJourneysFromBackend } from './orderJourneyService';
 import type { HarvestLot, HarvestRequest, NewHarvestLot, Preorder } from '../types/preorder';
 import type { DemoState } from '../mocks/seed';
 
@@ -308,9 +309,10 @@ export async function sellerConfirmPreorder(id: string) {
   });
   try {
     const remote = await api.sellerConfirmPreorderOrder(id);
+    await syncAllJourneysFromBackend();
     if (remote) return remote;
   } catch {
-    /* ignore offline */
+    await sellerConfirmPacking(id, 'Nhà Vườn Chú Sáu', 'Nhà vườn đã chuẩn bị xong hàng cho lô đặt trước, sẵn sàng bàn giao ĐVVC.');
   }
   return updated;
 }

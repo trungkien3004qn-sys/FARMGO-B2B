@@ -1,8 +1,9 @@
 import { HarvestDates } from '../components/shared/HarvestDates';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import * as api from '../services/preorderService';
+import { OrderJourneyTracker } from '../components/shared/OrderJourneyTracker';
 import { useDemoData } from '../components/shared/useDemoData';
 import { ErrorMessage, LoadingSpinner } from '../components/shared/Feedback';
 import { FruitPhoto } from '../components/shared/FruitPhoto';
@@ -169,6 +170,35 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
       <p>{seller ? 'Quản lý sản lượng dự kiến, hao hụt và đơn đặt cọc theo từng lô.' : 'Chọn lô sắp thu hoạch và ký quỹ 10% sau khi xác nhận đơn.'}</p>
     </div><button type="button" onClick={() => show({ kind: seller ? 'new' : 'request' })}>{seller ? '+ Thêm lô mới' : '+ Yêu cầu riêng'}</button></header>
     <p className="harvest-caption">Hợp đồng bao tiêu nông sản &amp; Tiền ký quỹ bảo đảm</p>
+    {seller && (
+      <div
+        role="note"
+        style={{
+          marginBottom: '16px',
+          padding: '12px 16px',
+          borderRadius: '10px',
+          background: '#f0fdf4',
+          border: '1px solid #bbf7d0',
+          color: '#166534',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '10px',
+          fontSize: '0.9rem',
+        }}
+      >
+        <span>
+          Mục này chỉ quản lý <strong>các lô hàng đăng bán trước</strong>. Đơn đặt trước từ khách mua ({data.orders.length}) được xử lý tại <strong>Xử lý đơn hàng → Lô đặt trước</strong>.
+        </span>
+        <Link
+          to="/supplier/orders?tab=preorder"
+          style={{ fontWeight: 700, color: '#15803d', textDecoration: 'underline' }}
+        >
+          Mở tab Lô đặt trước →
+        </Link>
+      </div>
+    )}
     {error && <ErrorMessage message={error} />}
     {notice && <p role="status">{notice}</p>}
     <div className="harvest-section-head"><h2>{seller ? 'Lô của nhà vườn' : 'Lô đang mở đặt trước'}</h2>
@@ -200,9 +230,9 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
         </div>
       </article>)}
     </div>
-    <section>
+    {!seller && <section>
       <div className="harvest-section-head">
-        <h2>{seller ? `Đơn đặt trước từ khách mua (${data.orders.length})` : `Đơn đặt trước của tôi (${data.orders.length})`}</h2>
+        <h2>Đơn đặt trước của tôi ({data.orders.length})</h2>
         <div className="harvest-filters" role="group" aria-label="Lọc đơn đặt trước">{[['all', 'Tất cả'], ...Object.entries(statuses)].map(([key, label]) =>
           <button key={key} type="button" aria-pressed={orderFilter === key} onClick={() => setOrderFilter(key)}>{label}</button>)}</div>
       </div>
@@ -210,26 +240,24 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
       {shownOrders.map(row => {
         const matched = data.lots.find(value => value.id === row.lotId);
         return matched && <article className="harvest-order" data-color={matched.color} key={row.id}>
-          <OrderSummary order={row} lot={matched} seller={seller} />
+          <OrderSummary order={row} lot={matched} />
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-            {seller && row.status !== 'SELLER_CONFIRMED' && (
-              <button
-                type="button"
-                className="harvest-primary"
-                disabled={busy}
-                onClick={() => void run(
-                  () => api.sellerConfirmPreorder(row.id),
-                  () => { setNotice(`Nhà vườn đã xác nhận đơn đặt trước #${row.id}.`); void refresh(); }
-                )}
-              >
-                Nhà vườn xác nhận đơn
-              </button>
-            )}
-            <button type="button" onClick={() => show({ kind: 'order', id: row.id })}>Chi tiết đơn</button>
+            <button type="button" onClick={() => show({ kind: 'order', id: row.id })}>Chi tiết hợp đồng</button>
           </div>
+          {row.status === 'SELLER_CONFIRMED' && (
+            <div style={{ marginTop: '12px', width: '100%' }}>
+              <OrderJourneyTracker
+                orderId={row.id}
+                role="BUYER"
+                actorName="Bốn Mùa – Four Seasons Quy Nhơn"
+                compact
+                onOrderUpdated={() => void refresh()}
+              />
+            </div>
+          )}
         </article>;
       })}
-    </section>
+    </section>}
     {!!data.requests.length && <section className="harvest-requests"><h2>{seller ? 'Nhu cầu đặt trước từ bên mua' : 'Yêu cầu riêng của tôi'}</h2>
       {data.requests.map(row => <article className="harvest-order" key={row.id}>
         <strong>{row.productName} · {kg(row.quantityKg)}</strong>

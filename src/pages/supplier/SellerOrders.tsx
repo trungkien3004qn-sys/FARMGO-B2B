@@ -1,7 +1,8 @@
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { OrderStatus, ShipmentStatus } from '../../types';
 import * as api from '../../services/demoService';
+import * as preorderApi from '../../services/preorderService';
 import { isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
 import { useDemoData } from '../../components/shared/useDemoData';
 import { money } from '../../components/shared/useCatalog';
@@ -59,11 +60,29 @@ function orderStage(status: OrderStatus, shipment: ShipmentStatus | undefined, c
 }
 
 export function SellerOrders() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'preorder' ? 'preorder' : 'regular';
+  const [orderSourceTab, setOrderSourceTab] = useState<'regular' | 'preorder'>(initialTab);
   const [filter, setFilter] = useState<Stage | 'all'>('all');
   const [journeyRev, setJourneyRev] = useState(0);
+  const [preorderNotice, setPreorderNotice] = useState('');
   const [expandedJourneyIds, setExpandedJourneyIds] = useState<Record<string, boolean>>({});
   const toggleJourney = (orderId: string) =>
     setExpandedJourneyIds(prev => ({ ...prev, [orderId]: prev[orderId] === undefined ? false : !prev[orderId] }));
+
+  useEffect(() => {
+    const paramTab = searchParams.get('tab');
+    if (paramTab === 'preorder') setOrderSourceTab('preorder');
+    else if (paramTab === 'regular') setOrderSourceTab('regular');
+  }, [searchParams]);
+
+  const switchSourceTab = (next: 'regular' | 'preorder') => {
+    setOrderSourceTab(next);
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'preorder') nextParams.set('tab', 'preorder');
+    else nextParams.delete('tab');
+    setSearchParams(nextParams, { replace: true });
+  };
 
   useEffect(() => {
     void syncAllJourneysFromBackend();
@@ -71,9 +90,10 @@ export function SellerOrders() {
   }, []);
   const s = useDemoData(async () => {
     const session = await api.getDemoSession();
-    const [allOrders, customers, confirmations, shipments, demand, suppliers] = await Promise.all([
+    const [allOrders, customers, confirmations, shipments, demand, suppliers, preorderMarket] = await Promise.all([
       api.getAllOrders(), api.getCustomers(), api.getSupplierConfirmations(), api.getShipments(),
       api.getSupplierDemand(session.activeSupplierId!), api.getSuppliers(),
+      preorderApi.getPreorderMarket('seller'),
     ]);
     // Nhà vườn nhận tất cả đơn mới ngay lập tức để xác nhận Mốc 1 trước khi chuyển sang ĐVVC
     const orders = allOrders;
@@ -81,15 +101,16 @@ export function SellerOrders() {
     const addressLists = await Promise.all(customers.filter(customer => customerIds.has(customer.id))
       .map(customer => api.getDeliveryAddresses(customer.id)));
     const addresses = new Map(addressLists.flat().map(address => [address.id, address]));
-    return { session, allOrders, orders, customers, confirmations, shipments, demand, addresses, suppliers };
+    return { session, allOrders, orders, customers, confirmations, shipments, demand, addresses, suppliers, preorderMarket };
   });
   if (!s.data) return s.error ? <ErrorMessage message={s.error} /> : <LoadingSpinner />;
-  const { session, orders, customers, confirmations, shipments, addresses, suppliers } = s.data;
+  const { session, orders, customers, confirmations, shipments, addresses, suppliers, preorderMarket } = s.data;
   const id = session.activeSupplierId!;
   const confirmationByOrder = new Map(confirmations.filter(c => c.supplierId === id)
     .flatMap(confirmation => confirmation.orderIds.map(orderId => [orderId, confirmation] as const)));
   const shipmentByOrder = new Map(shipments.flatMap(shipment => shipment.orderIds.map(orderId => [orderId, shipment] as const)));
   const allAcceptedRows = orders
+    .filter(order => !order.id.startsWith('FG-PH-'))
     .map(order => {
       const shipment = shipmentByOrder.get(order.id);
       const confirmation = confirmationByOrder.get(order.id);
@@ -98,6 +119,9 @@ export function SellerOrders() {
   void journeyRev;
   const rows = allAcceptedRows.filter(row => !isOrderArchived(row.order.id, row.order.status));
   const visible = filter === 'all' ? rows : rows.filter(row => row.stage === filter);
+  const activePreorders = (preorderMarket?.orders ?? []).filter(po => !isOrderArchived(po.id));
+  const preorderLotsById = new Map((preorderMarket?.lots ?? []).map(l => [l.id, l]));
+  const sellerActorName = suppliers.find(sup => sup.id === id)?.name || 'Nhà Vườn Chú Sáu';
   return (
     <>
       <div className="page-heading">
@@ -131,7 +155,165 @@ export function SellerOrders() {
         </div>
       </div>
       {s.error && <ErrorMessage message={s.error} />}
+      {preorderNotice && (
+        <div className="seller-panel" role="status" style={{ marginBottom: '12px', background: '#f0fdf4', borderColor: '#86efac', color: '#166534', fontWeight: 600 }}>
+          {preorderNotice}
+        </div>
+      )}
 
+      {/* 2 tab phân tách: Lô đang bán & Lô đặt trước */}
+      <div
+        role="tablist"
+        aria-label="Loại đơn hàng"
+        style={{
+          display: 'flex',
+          gap: '10px',
+          flexWrap: 'wrap',
+          marginBottom: '16px',
+          paddingBottom: '12px',
+          borderBottom: '1px solid #e2e8f0',
+        }}
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={orderSourceTab === 'regular'}
+          onClick={() => switchSourceTab('regular')}
+          className={orderSourceTab === 'regular' ? 'btn-primary' : 'btn-secondary'}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+        >
+          <LucideIcon name="package" size={15} /> Lô đang bán ({rows.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={orderSourceTab === 'preorder'}
+          onClick={() => switchSourceTab('preorder')}
+          className={orderSourceTab === 'preorder' ? 'btn-primary' : 'btn-secondary'}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+        >
+          <LucideIcon name="sprout" size={15} /> Lô đặt trước ({activePreorders.length})
+        </button>
+      </div>
+
+      {orderSourceTab === 'preorder' ? (
+        <>
+          <p className="seller-order-count" role="status">
+            {activePreorders.length} đơn đặt trước từ khách mua · Xác nhận đã chuẩn bị hàng để chuyển sang ĐVVC chạy quy trình 7 bước
+          </p>
+          {activePreorders.length === 0 && (
+            <div className="seller-panel seller-empty">
+              Chưa có đơn đặt trước nào cần xử lý. Bạn có thể mở lô mới tại mục <Link to="/supplier/preorders">Đăng bán trước thu hoạch</Link>.
+            </div>
+          )}
+          {activePreorders.map(po => {
+            const lot = preorderLotsById.get(po.lotId);
+            const isPrepared = po.status === 'SELLER_CONFIRMED';
+            const linkedOrder = orders.find(o => o.id === po.id);
+            const customerName =
+              customers.find(c => c.id === po.customerId)?.businessName ||
+              po.customerName ||
+              'Bốn Mùa – Four Seasons Quy Nhơn';
+            return (
+              <article className="seller-order seller-order-card seller-panel" key={po.id} aria-label={`Đơn đặt trước ${po.id}`}>
+                <header className="seller-order-card-head">
+                  <div className="seller-order-card-id">
+                    <h2>{po.id}</h2>
+                    <span
+                      className="seller-order-status"
+                      data-stage={isPrepared ? 'preparing' : 'pending'}
+                    >
+                      {isPrepared ? 'Đã chuẩn bị hàng · Đã chuyển ĐVVC' : 'Bước 0: Đang chuẩn bị hàng'}
+                    </span>
+                  </div>
+                  {lot?.harvestDate && (
+                    <p>Dự kiến thu hoạch <time dateTime={lot.harvestDate}>{lot.harvestDate.split('-').reverse().join('/')}</time></p>
+                  )}
+                </header>
+
+                <div className="seller-order-card-grid">
+                  <section>
+                    <h3>Khách hàng đặt trước</h3>
+                    <p><b>{customerName}</b></p>
+                    <p>Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai</p>
+                  </section>
+                  <section>
+                    <h3>Lô nông sản đặt trước</h3>
+                    <ul>
+                      <li>
+                        <b>{lot?.productName || po.lotId} ({lot?.title || po.lotId})</b>
+                        <span>{quantity.format(po.quantityKg)} kg · {money(po.totalVnd)}</span>
+                      </li>
+                    </ul>
+                    <p style={{ marginTop: '6px', color: '#15803d', fontWeight: 600 }}>
+                      Tiền ký quỹ 10%: {money(po.depositVnd)} ({po.status === 'DEPOSITED' || isPrepared ? 'Đã ký quỹ' : 'Chờ ký quỹ'})
+                    </p>
+                  </section>
+                  <section>
+                    <h3>Tiến độ chuẩn bị &amp; giao vận</h3>
+                    {isPrepared ? (
+                      <p style={{ color: '#15803d', fontWeight: 600 }}>
+                        ✅ Nhà vườn đã chuẩn bị xong hàng và chuyển sang Cổng ĐVVC (/carrier) để điều phối tài xế (7 mốc giao nhận).
+                      </p>
+                    ) : (
+                      <p style={{ color: '#b45309', fontWeight: 600 }}>
+                        ⏳ Nhà vườn đang chuẩn bị hàng (thu hoạch &amp; sơ chế). Bấm xác nhận khi hàng sẵn sàng bàn giao cho ĐVVC.
+                      </p>
+                    )}
+                  </section>
+                </div>
+
+                <footer>
+                  <span>Mã đơn đặt trước: <b>{po.id}</b> · Mã lô: <b>{po.lotId}</b></span>
+                  <div className="seller-order-card-actions">
+                    {!isPrepared ? (
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        disabled={s.busy}
+                        onClick={() => {
+                          setPreorderNotice('');
+                          void s.run(async () => {
+                            await preorderApi.sellerConfirmPreorder(po.id);
+                            await syncAllJourneysFromBackend();
+                            await s.refresh();
+                            setPreorderNotice(`Đã xác nhận chuẩn bị hàng xong cho đơn đặt trước #${po.id} và chuyển sang Đơn vị vận chuyển!`);
+                          });
+                        }}
+                      >
+                        <LucideIcon name="check" size={14} /> Xác nhận đã chuẩn bị hàng &amp; chuyển ĐVVC
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => toggleJourney(po.id)}
+                      >
+                        <LucideIcon name="truck" size={14} />{' '}
+                        {expandedJourneyIds[po.id] === false ? 'Hiện hành trình 7 mốc' : 'Ẩn hành trình 7 mốc'}
+                      </button>
+                    )}
+                    <Link className="btn-secondary" to="/supplier/preorders">Xem lô đăng bán trước</Link>
+                  </div>
+                </footer>
+
+                {isPrepared && expandedJourneyIds[po.id] !== false && (
+                  <OrderJourneyTracker
+                    orderId={po.id}
+                    role="SELLER"
+                    supplierId={lot?.supplierId || id}
+                    actorName={sellerActorName}
+                    orderStatus={linkedOrder?.status || 'SUPPLIER_CONFIRMED'}
+                    compact
+                    onOrderUpdated={() => void s.refresh()}
+                  />
+                )}
+              </article>
+            );
+          })}
+        </>
+      ) : (
+      <>
       <div className="seller-order-filters" role="group" aria-label="Lọc đơn hàng theo tiến độ">
         {[{ key: 'all', label: 'Đang xử lý' } as const, ...stages].map(({ key, label }) => (
           <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
@@ -166,8 +348,8 @@ export function SellerOrders() {
             <div className="seller-order-card-grid">
               <section>
                 <h3>Khách hàng</h3>
-                <p><b>{customers.find(customer => customer.id === order.customerId)?.businessName || 'The Coffee House (Flagship Cao Thắng)'}</b></p>
-                <p>{address?.address || '86-88 Cao Thắng, Phường 4, Quận 3, TP.HCM'}</p>
+                <p><b>{customers.find(customer => customer.id === order.customerId)?.businessName || 'Bốn Mùa – Four Seasons Quy Nhơn'}</b></p>
+                <p>{address?.address || 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai'}</p>
               </section>
               <section>
                 <h3>Sản phẩm và số lượng</h3>
@@ -241,6 +423,8 @@ export function SellerOrders() {
           </article>
         );
       })}
+      </>
+      )}
     </>
   );
 }

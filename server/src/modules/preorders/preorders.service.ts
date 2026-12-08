@@ -8,6 +8,20 @@ export class PreordersService implements OnModuleInit {
 
   async onModuleInit() {
     await this.ensureTablesExist();
+    // Sync buyer1 display name to Bốn Mùa – Four Seasons Quy Nhơn on existing DBs (e.g. Render)
+    try {
+      await this.prisma.user.updateMany({
+        where: { email: 'buyer1@farmgo.vn' },
+        data: {
+          name: 'Bốn Mùa – Four Seasons Quy Nhơn',
+          companyName: 'Bốn Mùa – Four Seasons Quy Nhơn Restaurant & Coffee',
+          phone: '02563822888',
+          address: 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
+        },
+      });
+    } catch {
+      /* ignore if user table not yet seeded */
+    }
   }
 
   private async ensureTablesExist() {
@@ -213,14 +227,122 @@ export class PreordersService implements OnModuleInit {
 
   async sellerConfirmPreorder(id: string) {
     await this.ensureTablesExist();
-    const existing = await this.prisma.preorder.findUnique({ where: { id } });
+    const existing = await this.prisma.preorder.findUnique({
+      where: { id },
+      include: { lot: true },
+    });
     if (!existing) throw new NotFoundException('Không tìm thấy đơn đặt trước.');
-    return this.prisma.preorder.update({
+
+    const updated = await this.prisma.preorder.update({
       where: { id },
       data: {
         status: 'SELLER_CONFIRMED',
       },
     });
+
+    // Bridge preorder into a real Order + 7-step OrderJourney (with Mốc 1 SELLER_PACKING completed)
+    // so Carrier (/carrier), Driver (/transport), Seller & Buyer all run the full 7-step flow!
+    try {
+      const lot = existing.lot;
+      const buyer =
+        (await this.prisma.user.findUnique({ where: { id: existing.customerId } })) ||
+        (await this.prisma.user.findFirst({ where: { role: 'BUYER' } }));
+      if (buyer && lot) {
+        // Ensure referenced Product exists for OrderItem FK (inactive if custom so it won't pollute regular catalog)
+        const prod = await this.prisma.product.findUnique({ where: { id: lot.productId } });
+        if (!prod) {
+          await this.prisma.product.create({
+            data: {
+              id: lot.productId,
+              supplierId: lot.supplierId || 'supplier-1',
+              name: lot.productName,
+              category: 'TRAI_CAY',
+              unit: 'kg',
+              priceVnd: lot.pricePerKg,
+              stockKg: lot.expectedKg,
+              origin: lot.region || 'Gia Lai',
+              imageUrl: lot.imageUrl || '/banners/farmgo-fruit.webp',
+              isActive: false,
+            },
+          });
+        }
+
+        let order = await this.prisma.order.findUnique({ where: { orderCode: existing.id } });
+        if (!order) {
+          const parsedDate = new Date(lot.harvestDate);
+          const deliveryDate = Number.isFinite(parsedDate.getTime())
+            ? parsedDate
+            : new Date(Date.now() + 86_400_000);
+          order = await this.prisma.order.create({
+            data: {
+              orderCode: existing.id,
+              buyerId: buyer.id,
+              requestKey: `preorder-${existing.id}`,
+              deliveryDate,
+              deliverySlot: 'MORNING',
+              orderMode: 'GROUP',
+              carrier: 'TRUCK',
+              shippingFeeVnd: 20000,
+              discountVnd: 0,
+              totalVnd: existing.totalVnd + 20000,
+              status: 'CONFIRMED',
+              items: {
+                create: [
+                  {
+                    productId: lot.productId,
+                    supplierId: lot.supplierId || 'supplier-1',
+                    quantityKg: existing.quantityKg,
+                    unitPriceVnd: existing.pricePerKg,
+                    subtotalVnd: existing.totalVnd,
+                  },
+                ],
+              },
+            },
+          });
+        }
+
+        const now = new Date();
+        const expireAt = new Date(now.getTime() + 30 * 60 * 1000);
+        const existingJourney = await this.prisma.orderJourney.findUnique({
+          where: { orderCode: order.orderCode },
+        });
+        if (!existingJourney) {
+          const keys = [
+            'SELLER_PACKING',
+            'CARRIER_DISPATCHED',
+            'DRIVER_ACCEPTED',
+            'PICKED_UP',
+            'IN_TRANSIT',
+            'DELIVERED',
+            'COMPLETED',
+          ];
+          await this.prisma.orderJourney.create({
+            data: {
+              orderCode: order.orderCode,
+              placedAt: now,
+              carrierWaitExpiresAt: expireAt,
+              milestones: {
+                create: keys.map((key, idx) => ({
+                  milestoneKey: key,
+                  stepNumber: idx + 1,
+                  completed: key === 'SELLER_PACKING',
+                  completedAt: key === 'SELLER_PACKING' ? now : null,
+                  completedBy: key === 'SELLER_PACKING' ? 'Nhà vườn (Lô đặt trước)' : null,
+                  note:
+                    key === 'SELLER_PACKING'
+                      ? `Nhà vườn đã chuẩn bị xong ${existing.quantityKg}kg ${lot.productName} (lô ${lot.id}), sẵn sàng chuyển ĐVVC.`
+                      : null,
+                })),
+              },
+            },
+          });
+        }
+      }
+    } catch (err) {
+      console.error('sellerConfirmPreorder bridge to Order/Journey error:', err);
+    }
+
+    return updated;
   }
 
   async createRequest(body: any) {
