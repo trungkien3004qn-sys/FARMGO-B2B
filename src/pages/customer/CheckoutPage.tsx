@@ -876,50 +876,84 @@ export function CheckoutPage() {
             </div>
 
             <div className="summary-breakdown">
-              {quote ? (
-                <>
-                  <div className="breakdown-row">
-                    <span>Tổng tiền hàng ({cart.items.length} món)</span>
-                    <strong className="num-val">{money(quote.subtotalVnd)}</strong>
-                  </div>
-                  <div className="breakdown-row">
-                    <span>Cước vận chuyển</span>
-                    <strong className="num-val">{money(quote.shippingFeeVnd)}</strong>
-                  </div>
-                  {(quote.shippingDiscountVnd ?? 0) > 0 && (
-                    <div className="breakdown-row is-discount">
-                      <span>Voucher vận chuyển</span>
-                      <strong className="num-val">-{money(quote.shippingDiscountVnd!)}</strong>
+              {quote ? (() => {
+                const originalSubtotalVnd = cart.items.reduce((sum, item) => {
+                  const prod = products.find(p => p.id === item.productId);
+                  const baseUnit = prod?.publicPricePerKg ?? quote.items.find(q => q.productId === item.productId)?.unitPriceVnd ?? 0;
+                  return sum + baseUnit * item.quantityKg;
+                }, 0);
+                const wholesaleSavedVnd = Math.max(0, originalSubtotalVnd - quote.subtotalVnd);
+                const shipSavedVnd = quote.shippingDiscountVnd ?? 0;
+                const orderSavedVnd = quote.orderDiscountVnd ?? 0;
+                const totalAllSavedVnd = wholesaleSavedVnd + shipSavedVnd + orderSavedVnd;
+                return (
+                  <>
+                    <div className="breakdown-row">
+                      <span>Tổng tiền hàng giá gốc ({cart.items.length} món)</span>
+                      <strong className="num-val">{money(originalSubtotalVnd)}</strong>
                     </div>
-                  )}
-                  {(quote.orderDiscountVnd ?? 0) > 0 && (
-                    <div className="breakdown-row is-discount">
-                      <span>Voucher giảm giá</span>
-                      <strong className="num-val">-{money(quote.orderDiscountVnd!)}</strong>
+                    {wholesaleSavedVnd > 0 && (
+                      <div className="breakdown-row is-discount">
+                        <span>Giảm giá mua sỉ (số lượng lớn)</span>
+                        <strong className="num-val">-{money(wholesaleSavedVnd)}</strong>
+                      </div>
+                    )}
+                    <div className="breakdown-row">
+                      <span>Cước vận chuyển</span>
+                      <strong className="num-val">{money(quote.shippingFeeVnd)}</strong>
                     </div>
-                  )}
-                </>
-              ) : (
+                    {shipSavedVnd > 0 && (
+                      <div className="breakdown-row is-discount">
+                        <span>Voucher vận chuyển</span>
+                        <strong className="num-val">-{money(shipSavedVnd)}</strong>
+                      </div>
+                    )}
+                    {orderSavedVnd > 0 && (
+                      <div className="breakdown-row is-discount">
+                        <span>Voucher giảm giá đơn hàng</span>
+                        <strong className="num-val">-{money(orderSavedVnd)}</strong>
+                      </div>
+                    )}
+                    {totalAllSavedVnd > 0 && (
+                      <div className="breakdown-row is-discount" style={{ borderTop: '1px dashed #cbd5e1', paddingTop: '8px', marginTop: '4px' }}>
+                        <span><strong>Tổng tiền được giảm</strong></span>
+                        <strong className="num-val">-{money(totalAllSavedVnd)}</strong>
+                      </div>
+                    )}
+                  </>
+                );
+              })() : (
                 !requestError && <LoadingSpinner text="Đang tính cước & ưu đãi..." />
               )}
             </div>
 
             {/* Total Row */}
-            {quote && (
-              <div className="summary-total-row">
-                <span className="total-label">Tổng thanh toán</span>
-                <div className="total-price-wrap">
-                  <span className="total-num">{money(quote.totalVnd)}</span>
-                  {((quote.shippingDiscountVnd ?? 0) + (quote.orderDiscountVnd ?? 0)) > 0 ? (
-                    <small className="vat-hint is-saving">
-                      Đã tiết kiệm {money((quote.shippingDiscountVnd ?? 0) + (quote.orderDiscountVnd ?? 0))} bằng Voucher
-                    </small>
-                  ) : (
-                    <small className="vat-hint">(Đã gồm thuế &amp; phí)</small>
-                  )}
+            {quote && (() => {
+              const originalSubtotalVnd = cart.items.reduce((sum, item) => {
+                const prod = products.find(p => p.id === item.productId);
+                const baseUnit = prod?.publicPricePerKg ?? quote.items.find(q => q.productId === item.productId)?.unitPriceVnd ?? 0;
+                return sum + baseUnit * item.quantityKg;
+              }, 0);
+              const totalAllSavedVnd =
+                Math.max(0, originalSubtotalVnd - quote.subtotalVnd) +
+                (quote.shippingDiscountVnd ?? 0) +
+                (quote.orderDiscountVnd ?? 0);
+              return (
+                <div className="summary-total-row">
+                  <span className="total-label">Tổng thanh toán</span>
+                  <div className="total-price-wrap">
+                    <span className="total-num">{money(quote.totalVnd)}</span>
+                    {totalAllSavedVnd > 0 ? (
+                      <small className="vat-hint is-saving">
+                        Tổng tiết kiệm {money(totalAllSavedVnd)} (Giảm sỉ &amp; Voucher)
+                      </small>
+                    ) : (
+                      <small className="vat-hint">(Đã gồm thuế &amp; phí)</small>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Action Buttons */}
             <div className="summary-cta-group">

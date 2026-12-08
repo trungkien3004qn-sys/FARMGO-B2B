@@ -142,9 +142,25 @@ export function getActiveUserForRole(role: AppRole): BackendUser | null {
   return current;
 }
 
+const REMOVED_LEGACY_IDS = new Set([
+  'customer-2',
+  'customer-3',
+  'supplier-2',
+  'supplier-3',
+  'supplier-pending-1',
+  'carrier-1',
+  'usr-driver-02',
+  'usr-driver-03',
+  'usr-fertilizer-01',
+  'sup-dalat-clean',
+  'sup-mekong-fruit',
+]);
+
 export async function getAvailableAccounts(role?: AppRole): Promise<{ accounts: BackendUser[]; source: 'backend' | 'simulation' }> {
   const local = readLocalAccounts();
-  let accounts: BackendUser[] = local.map(({ password: _password, ...rest }) => rest);
+  let accounts: BackendUser[] = local
+    .filter(a => !REMOVED_LEGACY_IDS.has(a.id))
+    .map(({ password: _password, ...rest }) => rest);
   let source: 'backend' | 'simulation' = 'simulation';
 
   try {
@@ -153,10 +169,12 @@ export async function getAvailableAccounts(role?: AppRole): Promise<{ accounts: 
       const mergedById = new Map<string, BackendUser>();
       const seenEmails = new Set<string>();
       for (const u of remote) {
+        if (REMOVED_LEGACY_IDS.has(u.id)) continue;
         mergedById.set(u.id, u);
         seenEmails.add(u.email.toLowerCase());
       }
       for (const acc of accounts) {
+        if (REMOVED_LEGACY_IDS.has(acc.id)) continue;
         if (!mergedById.has(acc.id) && !seenEmails.has(acc.email.toLowerCase())) {
           mergedById.set(acc.id, acc);
           seenEmails.add(acc.email.toLowerCase());
@@ -169,11 +187,15 @@ export async function getAvailableAccounts(role?: AppRole): Promise<{ accounts: 
     /* Offline / Vercel fallback uses local simulated accounts */
   }
 
-  // Also ensure any suppliers registered in DemoState profiles appear seamlessly
+  // Only include brand-new custom suppliers registered in DemoState (never re-add removed legacy accounts)
   try {
     const state = readState();
     for (const p of state.profiles) {
-      if (p.role === 'SUPPLIER' && !accounts.some(a => a.id === p.id)) {
+      if (
+        p.role === 'SUPPLIER' &&
+        !REMOVED_LEGACY_IDS.has(p.id) &&
+        !accounts.some(a => a.id === p.id)
+      ) {
         accounts.push({
           id: p.id,
           email: `${p.id}@farmgo.vn`,

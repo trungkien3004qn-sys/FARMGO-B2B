@@ -142,9 +142,14 @@ export function StoreProductCard({ product, compareCount }: StoreProductCardProp
               const effectivePrice = calculateWholesaleUnitPrice(product.publicPricePerKg, quantity);
               return (
                 <>
-                  <div className="market-price">
+                  <div className="market-price" style={{ display: 'flex', alignItems: 'baseline', gap: '6px', flexWrap: 'wrap' }}>
                     <span className="price-num">{money(effectivePrice)}</span>
                     <small className="price-unit">/kg</small>
+                    {discountPct > 0 && effectivePrice < product.publicPricePerKg && (
+                      <del style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: 500 }}>
+                        {money(product.publicPricePerKg)}
+                      </del>
+                    )}
                   </div>
                   {discountPct > 0 ? (
                     <span style={{ display: 'inline-block', marginTop: '2px', fontSize: '0.72rem', fontWeight: 700, color: '#15803d', background: '#dcfce7', padding: '1px 6px', borderRadius: '5px' }}>
