@@ -36,6 +36,10 @@ export class PreordersService implements OnModuleInit {
           },
         });
       }
+      await this.prisma.product.updateMany({
+        where: { supplierId: { in: ['supplier-2', 'supplier-3'] } },
+        data: { supplierId: 'supplier-1' },
+      });
     } catch {
       /* ignore if user table not yet seeded */
     }

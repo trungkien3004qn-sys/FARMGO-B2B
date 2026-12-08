@@ -1053,7 +1053,7 @@ export function CheckoutPage() {
                         Tổng tiết kiệm {money(totalAllSavedVnd)} (Giảm sỉ &amp; Voucher)
                       </small>
                     ) : (
-                      <small className="vat-hint">(Chưa gồm VAT, đơn demo mô phỏng)</small>
+                      <small className="vat-hint">(Giá sỉ trực tiếp từ nhà vườn)</small>
                     )}
                   </div>
                 </div>
@@ -1096,12 +1096,14 @@ export function CheckoutPage() {
               )}
             </div>
 
-            <p className="summary-disclaimer">
-              <strong>Giao dịch mô phỏng (Demo):</strong> không phát sinh thanh toán thật, không xuất hóa đơn VAT.
-            </p>
           </div>
         </aside>
       </div>
+      <EscrowModal
+        isOpen={escrowModalOpen}
+        onClose={() => setEscrowModalOpen(false)}
+        onProceedTopUp={() => navigate('/customer/wallet')}
+      />
     </div>
   );
 }

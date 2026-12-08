@@ -480,15 +480,17 @@ export async function getCustomerCatalog(): Promise<T.CustomerProduct[]> {
           name: bp.name,
           category: bp.category === 'RAU_CU' ? 'VEGETABLES' : 'FRESH_FRUIT',
         };
-        const supplier = state.suppliers.find(s => s.id === bp.supplierId) || {
-          id: bp.supplierId,
+        const normalizedSupplierId =
+          bp.supplierId === 'supplier-2' || bp.supplierId === 'supplier-3' ? 'supplier-1' : bp.supplierId;
+        const supplier = state.suppliers.find(s => s.id === normalizedSupplierId) || {
+          id: normalizedSupplierId,
           name: bp.origin || 'Nhà vườn đối tác',
           regionLabel: bp.origin,
         };
         localMap.set(bp.id, {
           id: bp.id,
           commodityId: commodity.id,
-          supplierId: bp.supplierId,
+          supplierId: normalizedSupplierId,
           name: bp.name,
           unit: 'kg',
           availableKg: bp.stockKg,

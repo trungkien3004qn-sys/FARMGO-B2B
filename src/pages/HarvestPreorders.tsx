@@ -72,7 +72,7 @@ function OrderSummary({ order, lot, seller }: { order: Order; lot: Lot; seller?:
 }
 
 export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
-  const { data, error, refresh } = useDemoData(() => api.getPreorderMarket(seller ? 'seller' : 'buyer'));
+  const { data, error, refresh } = useDemoData(() => api.getPreorderMarket(seller ? 'seller' : 'buyer'), 8000);
   useEffect(() => {
     const onFocus = () => { void refresh(); };
     window.addEventListener('focus', onFocus);
