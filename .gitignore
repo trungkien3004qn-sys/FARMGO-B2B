@@ -29,6 +29,7 @@ dist-ssr
 .codex/
 .gemini/
 .taste-skill/
+graphify-out/
 shots/
 *.docx
 generate_skills_doc.py
