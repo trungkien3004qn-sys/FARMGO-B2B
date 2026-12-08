@@ -8,7 +8,7 @@ export class PreordersService implements OnModuleInit {
 
   async onModuleInit() {
     await this.ensureTablesExist();
-    // Sync buyer1 display name to Bốn Mùa – Four Seasons Quy Nhơn on existing DBs (e.g. Render)
+    // Sync buyer1 display name & ensure gialai.carrier@farmgo.vn exists on existing DBs (e.g. Render)
     try {
       await this.prisma.user.updateMany({
         where: { email: 'buyer1@farmgo.vn' },
@@ -19,6 +19,23 @@ export class PreordersService implements OnModuleInit {
           address: 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
         },
       });
+      const existingCarrier = await this.prisma.user.findUnique({
+        where: { email: 'gialai.carrier@farmgo.vn' },
+      });
+      if (!existingCarrier) {
+        await this.prisma.user.create({
+          data: {
+            id: 'carrier-2',
+            email: 'gialai.carrier@farmgo.vn',
+            passwordHash: '$2a$10$8K1p/a0dL1LXMIgoEDFrwOfMQbM5q4k/4bP0aV0h0H1w0Q0w0Q0wO',
+            name: 'Đội Xe Lạnh Cao Nguyên Gia Lai',
+            role: 'CARRIER',
+            companyName: 'HTX Vận Tải Lạnh Cao Nguyên Gia Lai',
+            phone: '02693888999',
+            address: '456 Phạm Văn Đồng, P. Thống Nhất, TP. Pleiku, Gia Lai',
+          },
+        });
+      }
     } catch {
       /* ignore if user table not yet seeded */
     }

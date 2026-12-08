@@ -96,10 +96,15 @@ export function CarrierDashboard({
     const unsubDemo = subscribeDemoData(() => void loadData());
     const unsubJourney = subscribeOrderJourneys(() => setJourneyTick(t => t + 1));
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    const pollTimer = window.setInterval(() => {
+      void loadData();
+      void syncAllJourneysFromBackend();
+    }, 4000);
     return () => {
       unsubDemo();
       unsubJourney();
       window.clearInterval(timer);
+      window.clearInterval(pollTimer);
     };
   }, []);
 

@@ -176,7 +176,7 @@ export interface OrderJourneyState {
   milestones: Record<MilestoneKey, MilestoneRecord>;
 }
 
-const STORAGE_KEY = 'farmgo_order_journeys_v2';
+const STORAGE_KEY = 'farmgo_order_journeys_v3';
 const UPDATE_EVENT = 'farmgo-order-journey-updated';
 
 function normalizeOrderId(orderId: string): string {

@@ -333,9 +333,14 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
       if (event.type === 'DATA_CHANGED' || event.type === 'RESET') void loadData();
     });
     const unsubJourney = subscribeOrderJourneys(() => setJourneyTick(t => t + 1));
+    const pollTimer = window.setInterval(() => {
+      void loadData();
+      void syncAllJourneysFromBackend();
+    }, 4000);
     return () => {
       unsubDemo();
       unsubJourney();
+      window.clearInterval(pollTimer);
     };
   }, []);
 
