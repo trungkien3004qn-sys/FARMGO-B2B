@@ -470,3 +470,65 @@ html:has(.freso-admin-shell) { scrollbar-gutter: stable; }
   .approval-table-footer { align-items: flex-start; flex-direction: column; }
   .sqs-criteria-card { padding: 13px; }
 }
+
+/* UI-16: Responsive stacked cards for Admin Approvals table on mobile */
+@media (max-width: 768px) {
+  .approval-table-scroll {
+    overflow-x: visible;
+  }
+
+  .approval-table thead {
+    display: none;
+  }
+
+  .approval-table,
+  .approval-table tbody,
+  .approval-table tr,
+  .approval-table td {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .approval-table .approval-table-row {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+
+  .approval-table .approval-table-row td {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 6px 0;
+    border: none;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .approval-table .approval-table-row td:last-child {
+    border-bottom: none;
+    padding-top: 10px;
+  }
+
+  .approval-table .approval-table-row td::before {
+    content: attr(data-label);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .approval-table .approval-action-cell::before {
+    display: none;
+  }
+
+  .approval-table .approval-open-button {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+}

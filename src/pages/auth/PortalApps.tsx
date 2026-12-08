@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { setDemoRole } from '../../services/demoService';
 import { getPortalSession, signOutDemoPortal } from '../../services/portalSessionService';
@@ -12,15 +12,22 @@ import {
 } from '../../services/authService';
 import type { BackendUser } from '../../services/apiClient';
 import type { PortalName, PortalSession } from '../../types/portalSession';
-import { AdminDashboard } from '../admin/AdminDashboard';
-import { TransportDashboard } from '../transport/TransportDashboard';
-import { CarrierDashboard } from '../carrier/CarrierDashboard';
 import { UnifiedAuthPage } from './UnifiedAuthPage';
 import {
   CarrierPartnerRegisterForm,
   type CarrierPartnerRegisterPayload,
 } from './CarrierPartnerRegisterForm';
 import './portal-auth.css';
+
+const AdminDashboard = lazy(() =>
+  import('../admin/AdminDashboard').then(m => ({ default: m.AdminDashboard }))
+);
+const TransportDashboard = lazy(() =>
+  import('../transport/TransportDashboard').then(m => ({ default: m.TransportDashboard }))
+);
+const CarrierDashboard = lazy(() =>
+  import('../carrier/CarrierDashboard').then(m => ({ default: m.CarrierDashboard }))
+);
 
 function resolvePortalSession(portal: PortalName): PortalSession | null {
   const requiredRole = portal === 'admin' ? 'ADMIN' : portal === 'carrier' ? 'CARRIER' : 'DRIVER';
@@ -82,7 +89,9 @@ export function AdminPortalApp() {
 
   return (
     <div className="isolated-portal isolated-admin">
-      <AdminDashboard displayName={session.displayName} onSignOut={() => void signOut()} />
+      <Suspense fallback={<PortalLoading />}>
+        <AdminDashboard displayName={session.displayName} onSignOut={() => void signOut()} />
+      </Suspense>
     </div>
   );
 }
@@ -128,7 +137,9 @@ export function CarrierPortalApp() {
 
   return (
     <div className="isolated-portal isolated-carrier">
-      <CarrierDashboard session={session} onSignOut={() => void signOut()} />
+      <Suspense fallback={<PortalLoading />}>
+        <CarrierDashboard session={session} onSignOut={() => void signOut()} />
+      </Suspense>
     </div>
   );
 }
@@ -201,7 +212,9 @@ export function TransportPortalApp() {
 
   return (
     <div className="isolated-portal isolated-transport">
-      <TransportDashboard session={session} onSignOut={() => void signOut()} />
+      <Suspense fallback={<PortalLoading />}>
+        <TransportDashboard session={session} onSignOut={() => void signOut()} />
+      </Suspense>
     </div>
   );
 }

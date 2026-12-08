@@ -53,25 +53,25 @@ function ApprovalRow({
   return (
     <>
       <tr className={expanded ? 'approval-table-row is-expanded' : 'approval-table-row'}>
-        <td>
+        <td data-label="Tên nhà vườn / Quán F&B">
           <strong className="approval-business-name">{profile.businessName}</strong>
           <small className="approval-business-meta">{profile.phone}</small>
         </td>
-        <td>
+        <td data-label="CCCD / MST">
           {profile.cccd ? `CCCD: ${profile.cccd}` : profile.taxCode || <span className="supplier-missing-value">Chưa khai</span>}
         </td>
-        <td>
+        <td data-label="Loại hình & Đại diện">
           <strong>{isSupplier ? 'Nhà vườn / HTX' : 'Bên mua F&B'}</strong>
           <small className="approval-business-meta">{profile.contactName || 'Chưa có người đại diện'}</small>
         </td>
-        <td>
+        <td data-label="Hồ sơ đính kèm">
           {docs.length ? (
             <span className="approval-doc-summary">{docs.join(' · ')}</span>
           ) : (
             <span className="supplier-missing-value">Chưa có tệp</span>
           )}
         </td>
-        <td>
+        <td data-label="Trạng thái">
           <span className={`approval-table-status approval-status-${profile.status.toLowerCase()}`}>{status}</span>
           {isSupplier && (
             <small className="approval-business-meta">
@@ -79,7 +79,7 @@ function ApprovalRow({
             </small>
           )}
         </td>
-        <td>
+        <td data-label="Thao tác" className="approval-action-cell">
           <button
             className={profile.status === 'PENDING' ? 'btn-primary approval-open-button' : 'btn-secondary approval-open-button'}
             type="button"

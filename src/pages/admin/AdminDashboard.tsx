@@ -21,7 +21,7 @@ import { RoleOrderHistoryPage } from '../RoleOrderHistoryPage';
 
 const navigation = [
   { title: 'Quản trị hệ thống', items: [
-    { to: '/admin/approvals', label: 'Duyệt Doanh Nghiệp F&B', mark: 'building' },
+    { to: '/admin/approvals', label: 'Duyệt hồ sơ doanh nghiệp', mark: 'building' },
     { to: '/admin/products', label: 'Duyệt giá & Lô hàng', mark: 'tag' },
     { to: '/admin/suppliers', label: 'Nhà cung cấp', mark: 'sprout' },
     { to: '/admin/quality', label: 'Kiểm duyệt nhà cung cấp', mark: 'shieldCheck' },
@@ -33,7 +33,7 @@ const navigation = [
 ];
 
 const pageTitles: Record<string, string> = {
-  '/admin': 'Tổng quan vận hành', '/admin/approvals': 'Duyệt doanh nghiệp',
+  '/admin': 'Tổng quan vận hành', '/admin/approvals': 'Duyệt hồ sơ doanh nghiệp',
   '/admin/suppliers': 'Nhà cung cấp', '/admin/quality': 'Kiểm duyệt nhà cung cấp',
   '/admin/claims': 'Khiếu nại', '/admin/orders': 'Đơn hàng',
   '/admin/history': 'Lịch sử đơn hàng',
@@ -92,8 +92,14 @@ function AdminTopbarActions() {
 
   return <div className="admin-topbar-actions">
     <div className="admin-escrow-chip"><i/>Quỹ tạm giữ (demo): <strong>{state.data ? money(escrowVnd) : 'Đang tải…'}</strong></div>
-    <button className="admin-batch-button" onClick={() => void runBatch()} disabled={state.busy} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-      <LucideIcon name="zap" size={14}/> Chạy Batch 21h00
+    <button
+      className="admin-batch-button"
+      onClick={() => void runBatch()}
+      disabled={state.busy}
+      title="Thao tác gom nhu cầu thủ công theo mốc 22h00 (chế độ demo)"
+      style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+    >
+      <LucideIcon name="zap" size={14}/> Gom đơn 22h00 (Demo)
     </button>
     {(state.error || batchMessage) && <span className={state.error ? 'admin-topbar-feedback is-error' : 'admin-topbar-feedback'} role="status">{state.error || batchMessage}</span>}
   </div>;

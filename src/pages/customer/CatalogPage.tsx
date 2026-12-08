@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { motion, type Variants } from 'motion/react';
+import { motion, useReducedMotion, type Variants } from 'motion/react';
 import { useCatalog, categoryLabels, money } from '../../components/shared/useCatalog';
 import { useBuyerCart } from '../../components/shared/useBuyerCart';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
@@ -48,6 +48,7 @@ const catalogItemVariants: Variants = {
 export function CatalogPage() {
   const { products, loading, error, retry } = useCatalog();
   const cart = useBuyerCart();
+  const prefersReducedMotion = useReducedMotion();
   const [params, setParams] = useSearchParams();
   const [showFilters, setShowFilters] = useState(false);
 
@@ -515,8 +516,8 @@ export function CatalogPage() {
           <motion.div
             key={`catalog-grid-${category}-${query}-${supplier}-${sort}-${area}`}
             className="market-grid taste-market-grid"
-            variants={catalogContainerVariants}
-            initial="hidden"
+            variants={prefersReducedMotion ? undefined : catalogContainerVariants}
+            initial={prefersReducedMotion ? false : 'hidden'}
             animate="show"
           >
             {visible.map((product) => {
@@ -524,7 +525,7 @@ export function CatalogPage() {
               return (
                 <motion.div
                   key={product.id}
-                  variants={catalogItemVariants}
+                  variants={prefersReducedMotion ? undefined : catalogItemVariants}
                   className="catalog-stagger-item"
                 >
                   <StoreProductCard 

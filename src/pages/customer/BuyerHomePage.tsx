@@ -292,7 +292,22 @@ export function BuyerHomePage() {
           }}
         >
           <Link className="store-banner-image" to={banner.href}>
-            <img src={import.meta.env.BASE_URL + 'banners/' + banner.image} alt={banner.label} width={1672} height={941} fetchPriority="high" decoding="async" />
+            <picture>
+              <source
+                media="(max-width: 768px)"
+                srcSet={`${import.meta.env.BASE_URL}banners/${banner.image.replace(/\.jpg$/, '-mobile.webp')}`}
+                type="image/webp"
+              />
+              <img
+                src={import.meta.env.BASE_URL + 'banners/' + banner.image}
+                alt={banner.label}
+                width={1280}
+                height={720}
+                sizes="(max-width: 768px) 100vw, 960px"
+                fetchPriority="high"
+                decoding="async"
+              />
+            </picture>
           </Link>
           <div className="store-banner-controls" aria-label="Điều khiển banner">
             <button type="button" className="store-banner-arrow" aria-label="Banner trước" onClick={() => setActiveBanner(current => (current + banners.length - 1) % banners.length)}><StoreIcon name="chevronLeft" /></button>

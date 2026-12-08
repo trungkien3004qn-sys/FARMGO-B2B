@@ -269,10 +269,9 @@ export function CarrierDashboard({
           <section className="carrier-section">
             <div className="carrier-section-head">
               <div>
-                <h2>Đơn hàng mới đang chờ Đơn vị vận chuyển tiếp nhận</h2>
+                <h2>Đơn hàng đã đóng gói đang chờ điều phối tài xế</h2>
                 <p>
-                  Chọn tài xế phù hợp và bấm <strong>Nhận đơn &amp; Điều phối</strong>. Ngay sau đó,
-                  đơn hàng sẽ được gửi sang <strong>Cổng Nhà vườn</strong> để bắt đầu đóng gói.
+                  Các đơn dưới đây đã được <strong>Nhà vườn xác nhận và đóng gói</strong>. Chọn tài xế phù hợp và bấm <strong>Nhận đơn &amp; Điều phối</strong> để giao chuyến cho tài xế đến lấy hàng.
                 </p>
               </div>
             </div>
@@ -282,7 +281,7 @@ export function CarrierDashboard({
                 <LucideIcon name="checkCircle" size={32} color="#2e5b44" />
                 <h3>Hiện không có đơn nào đang chờ tiếp nhận</h3>
                 <p>
-                  Khi Người mua F&amp;B đặt đơn mới, đơn sẽ xuất hiện ngay tại đây kèm đồng hồ đếm ngược 30 phút.
+                  Khi Nhà vườn xác nhận đóng gói đơn mới, đơn sẽ xuất hiện tại đây kèm đồng hồ đếm ngược 30 phút để điều phối tài xế.
                 </p>
               </div>
             ) : (

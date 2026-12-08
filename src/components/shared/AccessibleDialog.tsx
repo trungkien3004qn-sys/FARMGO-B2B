@@ -1,8 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 
 export function AccessibleDialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const prefersReducedMotion = useReducedMotion();
   
   useEffect(() => {
     const dialog = ref.current;
@@ -34,16 +35,20 @@ export function AccessibleDialog({ title, close, children }: { title: string; cl
       }}
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 8 }}
+        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.95, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 6 }}
-        transition={{
-          type: 'spring',
-          damping: 26,
-          stiffness: 350,
-          mass: 0.6,
-        }}
-        style={{ willChange: 'transform, opacity' }}
+        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 6 }}
+        transition={
+          prefersReducedMotion
+            ? { duration: 0.01 }
+            : {
+                type: 'spring',
+                damping: 26,
+                stiffness: 350,
+                mass: 0.6,
+              }
+        }
+        style={prefersReducedMotion ? undefined : { willChange: 'transform, opacity' }}
       >
         {children}
       </motion.div>
