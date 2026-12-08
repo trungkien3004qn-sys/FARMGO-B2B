@@ -752,9 +752,11 @@ export function OrderJourneyTracker({
     });
   }, [orderId, orderStatus, placedAt]);
 
-  // Live 1-second countdown while waiting for Carrier acceptance
+  // Live 1-second countdown while waiting for Carrier acceptance (after Seller confirmed Mốc 1)
   const waitingForCarrier =
-    !journey.milestones.CARRIER_DISPATCHED?.completed && !journey.cancelledByTimeout;
+    Boolean(journey.milestones.SELLER_PACKING?.completed) &&
+    !journey.milestones.CARRIER_DISPATCHED?.completed &&
+    !journey.cancelledByTimeout;
 
   useEffect(() => {
     if (!waitingForCarrier) return;
@@ -945,17 +947,18 @@ export function OrderJourneyTracker({
           const isCurrent = !allDone && !journey.cancelledByTimeout && idx === currentIdx;
           const prevDone = idx === 0 || journey.milestones[ORDER_MILESTONES[idx - 1].key]?.completed;
 
-          const showCarrierDispatchAction =
-            role === 'CARRIER' &&
-            def.key === 'CARRIER_DISPATCHED' &&
-            !isDone &&
-            !journey.cancelledByTimeout;
-
           const showSellerPackAction =
             role === 'SELLER' &&
             def.key === 'SELLER_PACKING' &&
             !isDone &&
-            journey.milestones.CARRIER_DISPATCHED?.completed;
+            !journey.cancelledByTimeout;
+
+          const showCarrierDispatchAction =
+            role === 'CARRIER' &&
+            def.key === 'CARRIER_DISPATCHED' &&
+            !isDone &&
+            Boolean(journey.milestones.SELLER_PACKING?.completed) &&
+            !journey.cancelledByTimeout;
 
           const showSellerPickupCoConfirm =
             role === 'SELLER' &&
@@ -1138,7 +1141,7 @@ export function OrderJourneyTracker({
                         onClick={handleCarrierAccept}
                       >
                         <LucideIcon name="check" size={15} />
-                        Nhận đơn &amp; Gửi sang Nhà vườn
+                        Nhận đơn &amp; Điều phối tài xế (Mốc 2)
                       </button>
                     </div>
                   </div>
@@ -1154,7 +1157,7 @@ export function OrderJourneyTracker({
                       onClick={() => void handleSellerPack()}
                     >
                       <LucideIcon name="check" size={15} />
-                      {busy ? 'Đang xác nhận...' : 'Xác nhận đơn & Đóng gói xong (Mốc 2)'}
+                      {busy ? 'Đang xác nhận...' : 'Xác nhận đơn & Đóng gói xong (Mốc 1)'}
                     </button>
                   </div>
                 )}

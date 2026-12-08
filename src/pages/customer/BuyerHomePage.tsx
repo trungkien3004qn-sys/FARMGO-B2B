@@ -104,7 +104,7 @@ function FlashSaleCard({ product, original }: { product: CustomerProduct; origin
         <div className="sale-photo">
           <FruitPhoto id={product.commodityId} name={product.name} imageUrl={product.imageUrl} />
           {original > product.publicPricePerKg && (
-            <b>-{Math.round((1 - product.publicPricePerKg / original) * 100)}%</b>
+            <b>-{money(original - product.publicPricePerKg)}</b>
           )}
         </div>
         <strong>{product.name}</strong>
@@ -116,7 +116,7 @@ function FlashSaleCard({ product, original }: { product: CustomerProduct; origin
       </div>
       {discountPct > 0 && (
         <span className="sale-wholesale-pill">
-          Giảm sỉ -{discountPct}% ({quantity}kg)
+          Giảm sỉ -{money((product.publicPricePerKg - effectivePrice) * quantity)} ({quantity}kg)
         </span>
       )}
 

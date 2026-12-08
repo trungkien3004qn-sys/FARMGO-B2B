@@ -113,15 +113,14 @@ export const BUYER_CHECKOUT_VOUCHERS: BuyerCheckoutVoucher[] = [
     badge: 'GIẢM 50K',
   },
   {
-    id: 'FNB_5PCT',
-    code: 'FNB5PCT',
+    id: 'FNB_30K',
+    code: 'FARMGO30K',
     type: 'ORDER',
-    title: 'Giảm 5% tối đa 100.000đ',
-    description: 'Đơn tối thiểu 500.000đ',
+    title: 'Giảm 30.000đ cho đơn từ 500.000đ',
+    description: 'Áp dụng cho mọi đơn nông sản sỉ từ 500.000đ',
     minSubtotalVnd: 500000,
-    discountPercent: 5,
-    maxDiscountVnd: 100000,
-    badge: 'GIẢM 5%',
+    discountVnd: 30000,
+    badge: 'GIẢM 30K',
   },
 ];
 
@@ -199,7 +198,8 @@ function quote(state: DemoState, input: T.NewOrderInput): T.CheckoutQuote {
   const options = input.checkoutOptions;
   if (options !== undefined) {
     requireValue(options !== null && ['SINGLE', 'GROUP'].includes(options.orderMode) && ['GHN', 'GHTK', 'TRUCK'].includes(options.carrier) && ['BANK', 'COD', 'MOMO', 'ZALOPAY', 'FARMGOPAY'].includes(options.paymentMethod) && typeof options.insurance === 'boolean', 'Lựa chọn thanh toán demo không hợp lệ.');
-    shippingFeeVnd = options.orderMode === 'GROUP' ? 20000 : { GHN: 35000, GHTK: 30000, TRUCK: 25000 }[options.carrier];
+    // Giao thường / Ghép chuyến: 20.000đ | Giao hỏa tốc (SINGLE): cao hơn 25.000đ (= 45.000đ) và giao nhanh 2–3 giờ
+    shippingFeeVnd = options.orderMode === 'GROUP' ? 20000 : 45000;
   }
   const insuranceFeeVnd = options?.insurance ? Math.round(subtotalVnd * 0.005) : 0;
   let shippingDiscountVnd = 0;

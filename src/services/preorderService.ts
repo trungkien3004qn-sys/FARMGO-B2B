@@ -69,8 +69,13 @@ export async function getPreorderMarket(view: 'buyer' | 'seller') {
 
 export async function publishHarvestLot(input: NewHarvestLot) {
   return mutate('DATA_CHANGED', state => {
-    const product = entity(state.products, input.productId);
-    actor(state, 'SUPPLIER', product.supplierId);
+    const rawProduct = (input.productId || '').trim();
+    check(rawProduct.length > 0, 'Vui lòng nhập tên sản phẩm cho lô hàng.');
+    const matchedProduct = state.products.find(
+      p => p.id === rawProduct || p.name.toLowerCase() === rawProduct.toLowerCase()
+    );
+    const supplierId = matchedProduct?.supplierId || state.session.activeSupplierId || 'supplier-1';
+    actor(state, 'SUPPLIER', supplierId);
     validDate(input.harvestDate, state.demoNow);
     check(input.title.trim() && input.region.trim(), 'Nhập tên lô và vùng trồng.');
     check(Number.isSafeInteger(input.pricePerKg) && input.pricePerKg > 0 && Number.isSafeInteger(input.expectedKg) &&
@@ -79,8 +84,19 @@ export async function publishHarvestLot(input: NewHarvestLot) {
       saleableKg(input.expectedKg, input.lossPercent) > 0, 'Tỷ lệ hao hụt phải để lại ít nhất 1 kg bán được.');
     check(['Loại 1', 'Loại 2'].includes(input.grade) && ['gold', 'green', 'red'].includes(input.color), 'Chọn phân loại và màu lô hợp lệ.');
     if (input.imageUrl) photo(input.imageUrl);
-    const lot = { ...input, title: input.title.trim(), region: input.region.trim(), imageUrl: input.imageUrl || product.imageUrl,
-      id: `LOT-${state.nextId++}`, productName: product.name, supplierId: product.supplierId, postedAt: state.demoNow };
+    const productName = matchedProduct?.name || rawProduct;
+    const resolvedProductId = matchedProduct?.id || `custom-${Date.now()}`;
+    const lot = {
+      ...input,
+      productId: resolvedProductId,
+      title: input.title.trim(),
+      region: input.region.trim(),
+      imageUrl: input.imageUrl || matchedProduct?.imageUrl || '/banners/farmgo-fruit.webp',
+      id: `LOT-${state.nextId++}`,
+      productName,
+      supplierId,
+      postedAt: state.demoNow,
+    };
     (state.harvestLots ??= lotsFor(state)).push(lot);
     return lot;
   });

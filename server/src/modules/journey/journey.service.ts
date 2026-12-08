@@ -4,8 +4,8 @@ import * as path from 'path';
 import { PrismaService } from '../../prisma/prisma.service';
 
 const MILESTONE_KEYS = [
-  'CARRIER_DISPATCHED',
   'SELLER_PACKING',
+  'CARRIER_DISPATCHED',
   'DRIVER_ACCEPTED',
   'PICKED_UP',
   'IN_TRANSIT',
@@ -395,6 +395,10 @@ export class JourneyService {
     if (j.cancelledByTimeout) {
       throw new BadRequestException('Đơn hàng đã bị hủy do quá thời gian chờ ĐVVC.');
     }
+    const sellerStep = j.milestones.find(m => m.milestoneKey === 'SELLER_PACKING');
+    if (!sellerStep?.completed) {
+      throw new BadRequestException('Cần Nhà vườn xác nhận & đóng gói trước khi ĐVVC tiếp nhận đơn.');
+    }
     const alreadyAccepted = j.milestones.find(m => m.milestoneKey === 'CARRIER_DISPATCHED');
     if (alreadyAccepted?.completed) {
       throw new BadRequestException(
@@ -406,8 +410,8 @@ export class JourneyService {
     await this.prisma.orderJourney.update({
       where: { id: j.id },
       data: {
-        carrierId: body.carrierId || 'carrier-1',
-        carrierName: body.carrierName || 'GHN Nông Sản Express',
+        carrierId: body.carrierId || 'carrier-2',
+        carrierName: body.carrierName || 'Đội Xe Lạnh Cao Nguyên Gia Lai',
         assignedDriverId: body.driverId,
         assignedDriverEmail: body.driverEmail,
         assignedDriverName: body.driverName,
@@ -471,10 +475,13 @@ export class JourneyService {
   async sellerPack(rawOrderCode: string, body: { sellerName: string; note?: string }) {
     const j = await this.ensureJourney(rawOrderCode);
     if (!j) throw new BadRequestException('Không tìm thấy đơn hàng trên hệ thống.');
-    const carrierStep = j.milestones.find(m => m.milestoneKey === 'CARRIER_DISPATCHED');
-    if (!carrierStep?.completed) {
-      throw new BadRequestException('Đơn chưa được Đơn vị vận chuyển tiếp nhận.');
-    }
+
+    await this.prisma.orderJourney.update({
+      where: { id: j.id },
+      data: {
+        carrierWaitExpiresAt: new Date(Date.now() + CARRIER_WAIT_MS),
+      },
+    });
 
     await this.prisma.orderMilestone.update({
       where: {
@@ -486,8 +493,8 @@ export class JourneyService {
       data: {
         completed: true,
         completedAt: new Date(),
-        completedBy: body.sellerName || 'Nhà vườn',
-        note: body.note?.trim() || 'Đã xác nhận đơn, phân loại và đóng gói sọt tiêu chuẩn.',
+        completedBy: body.sellerName || 'Nhà Vườn Chú Sáu',
+        note: body.note?.trim() || 'Đã xác nhận đơn, phân loại và đóng gói sọt tiêu chuẩn. Đã gửi sang ĐVVC.',
       },
     });
 

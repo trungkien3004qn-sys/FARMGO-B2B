@@ -40,26 +40,10 @@ export const DISPATCHABLE_DRIVERS: DispatchableDriver[] = [
   {
     id: 'usr-driver-01',
     email: 'driver@farmgo.vn',
-    name: 'Tài xế Nguyễn Văn Minh (Đội xe 1)',
+    name: 'Tài xế Nguyễn Văn Minh',
     phone: '0908 246 888',
-    vehiclePlate: '49C-128.92 (Xe tải lạnh nông sản)',
-    routeArea: 'Tuyến Gia Lai – TP.HCM',
-  },
-  {
-    id: 'usr-driver-02',
-    email: 'driver2@farmgo.vn',
-    name: 'Tài xế Trần Quốc Bảo (Đội xe 2)',
-    phone: '0914 556 677',
-    vehiclePlate: '81C-204.55 (Xe tải lạnh 2.5 tấn)',
-    routeArea: 'Tuyến Pleiku – TP.HCM',
-  },
-  {
-    id: 'usr-driver-03',
-    email: 'driver3@farmgo.vn',
-    name: 'Tài xế Lê Hoàng Tuấn (Đội xe 3)',
-    phone: '0938 778 899',
-    vehiclePlate: '51D-682.19 (Xe tải 1.5 tấn)',
-    routeArea: 'Tuyến Nội thành TP.HCM',
+    vehiclePlate: 'Xe tải lạnh 81C-128.92',
+    routeArea: 'Nội tỉnh & Liên huyện Gia Lai (Pleiku – Đak Đoa – Chư Sê)',
   },
 ];
 
@@ -68,23 +52,23 @@ const CARRIER_WAIT_MS = CARRIER_WAIT_MINUTES * 60 * 1000;
 
 export const ORDER_MILESTONES: MilestoneDefinition[] = [
   {
-    key: 'CARRIER_DISPATCHED',
+    key: 'SELLER_PACKING',
     stepNumber: 1,
-    title: 'ĐVVC nhận đơn & điều phối tài xế',
-    shortTitle: 'ĐVVC nhận',
+    title: 'Nhà vườn xác nhận & đóng gói',
+    shortTitle: 'Nhà vườn duyệt',
     description:
-      'Đơn hàng đang trong thời gian chờ 30 phút để Đơn vị vận chuyển tiếp nhận và phân công tài xế trước khi gửi sang Nhà vườn.',
-    actorRole: 'CARRIER',
+      'Nhà vườn tiếp nhận đơn hàng mới từ quán F&B, xác nhận tồn kho, phân loại nông sản và đóng sọt theo quy cách B2B.',
+    actorRole: 'SELLER',
     requiresDriverEvidence: false,
   },
   {
-    key: 'SELLER_PACKING',
+    key: 'CARRIER_DISPATCHED',
     stepNumber: 2,
-    title: 'Nhà vườn xác nhận & đóng gói',
-    shortTitle: 'Đóng gói',
+    title: 'ĐVVC nhận đơn & điều phối tài xế',
+    shortTitle: 'ĐVVC nhận',
     description:
-      'Sau khi ĐVVC nhận đơn, Nhà vườn tiếp nhận thông tin, phân loại nông sản và đóng sọt theo quy cách B2B.',
-    actorRole: 'SELLER',
+      'Sau khi Nhà vườn xác nhận, Đơn vị vận chuyển tiếp nhận đơn trong thời gian chờ 30 phút và phân công tài xế lấy hàng.',
+    actorRole: 'CARRIER',
     requiresDriverEvidence: false,
   },
   {
@@ -324,6 +308,11 @@ export function getOrderJourney(
   return createEmptyJourney(key, orderStatus, placedAtIso);
 }
 
+export function isSellerConfirmed(orderId: string, orderStatus?: OrderStatus): boolean {
+  const journey = getOrderJourney(orderId, orderStatus);
+  return Boolean(journey.milestones.SELLER_PACKING?.completed && !journey.cancelledByTimeout);
+}
+
 export function isCarrierAccepted(orderId: string, orderStatus?: OrderStatus): boolean {
   const journey = getOrderJourney(orderId, orderStatus);
   return Boolean(journey.milestones.CARRIER_DISPATCHED?.completed && !journey.cancelledByTimeout);
@@ -345,12 +334,14 @@ export function isOrderArchived(orderId: string, orderStatus?: string): boolean 
 }
 
 export function isCarrierWaitExpired(journey: OrderJourneyState, nowMs = Date.now()): boolean {
+  if (!journey.milestones.SELLER_PACKING?.completed) return false;
   if (journey.milestones.CARRIER_DISPATCHED?.completed) return false;
   if (journey.cancelledByTimeout) return true;
   return nowMs >= Date.parse(journey.carrierWaitExpiresAt);
 }
 
 export function getRemainingCarrierWaitMs(journey: OrderJourneyState, nowMs = Date.now()): number {
+  if (!journey.milestones.SELLER_PACKING?.completed) return CARRIER_WAIT_MS;
   if (journey.milestones.CARRIER_DISPATCHED?.completed || journey.cancelledByTimeout) return 0;
   return Math.max(0, Date.parse(journey.carrierWaitExpiresAt) - nowMs);
 }
@@ -545,7 +536,7 @@ export async function syncAllJourneysFromBackend(): Promise<void> {
 }
 
 /**
- * Mốc 1: Đơn vị vận chuyển nhận đơn trong thời gian chờ & phân công tài xế -> chính thức gửi đơn sang Nhà vườn
+ * Mốc 2: Đơn vị vận chuyển nhận đơn sau khi Nhà vườn đã xác nhận & phân công tài xế
  */
 export function carrierAcceptAndAssignDriver(
   rawOrderId: string,
@@ -560,6 +551,9 @@ export function carrierAcceptAndAssignDriver(
   if (journey.cancelledByTimeout) {
     throw new Error('Đơn hàng đã bị hủy do quá thời gian chờ ĐVVC.');
   }
+  if (!journey.milestones.SELLER_PACKING?.completed) {
+    throw new Error('Cần Nhà vườn xác nhận & đóng gói (Mốc 1) trước khi Đơn vị vận chuyển nhận đơn.');
+  }
   if (journey.milestones.CARRIER_DISPATCHED?.completed) {
     throw new Error(
       `Đơn hàng này đã được ${journey.carrierName || 'Đơn vị vận chuyển khác'} tiếp nhận trước đó!`
@@ -569,8 +563,8 @@ export function carrierAcceptAndAssignDriver(
     DISPATCHABLE_DRIVERS.find(d => d.id === payload.driverId) || DISPATCHABLE_DRIVERS[0];
   const now = new Date().toISOString();
 
-  journey.carrierId = payload.carrierId || 'carrier-1';
-  journey.carrierName = payload.carrierName || 'GHN Nông Sản Express';
+  journey.carrierId = payload.carrierId || 'carrier-2';
+  journey.carrierName = payload.carrierName || 'Đội Xe Lạnh Cao Nguyên Gia Lai';
   journey.assignedDriverId = driver.id;
   journey.assignedDriverEmail = driver.email;
   journey.assignedDriverName = driver.name;
@@ -583,7 +577,7 @@ export function carrierAcceptAndAssignDriver(
     completedBy: `${journey.carrierName} → Điều phối: ${driver.name}`,
     note:
       payload.note?.trim() ||
-      `Đã tiếp nhận đơn & điều phối ${driver.name} (${driver.vehiclePlate}). Đơn đã được gửi sang Nhà vườn để đóng gói.`,
+      `Đã tiếp nhận đơn & điều phối ${driver.name} (${driver.vehiclePlate}) tới lấy hàng tại Nhà vườn.`,
   };
 
   const saved = saveJourney(journey);
@@ -638,7 +632,7 @@ export function buyerExtendCarrierWait(
 }
 
 /**
- * Mốc 2: Nhà vườn xác nhận & đóng gói đơn hàng (chỉ thực hiện được sau khi ĐVVC đã nhận đơn)
+ * Mốc 1: Nhà vườn xác nhận & đóng gói đơn hàng -> chính thức gửi sang Đơn vị vận chuyển (bắt đầu 30 phút chờ ĐVVC)
  */
 export async function sellerConfirmPacking(
   rawOrderId: string,
@@ -647,16 +641,14 @@ export async function sellerConfirmPacking(
   note?: string
 ): Promise<OrderJourneyState> {
   const journey = getOrderJourney(rawOrderId);
-  if (!journey.milestones.CARRIER_DISPATCHED?.completed) {
-    throw new Error('Đơn hàng chưa được Đơn vị vận chuyển tiếp nhận nên chưa thể đóng gói.');
-  }
   const now = new Date().toISOString();
+  journey.carrierWaitExpiresAt = new Date(Date.now() + CARRIER_WAIT_MS).toISOString();
   journey.milestones.SELLER_PACKING = {
     ...journey.milestones.SELLER_PACKING,
     completed: true,
     completedAt: now,
-    completedBy: sellerName || 'Nhà vườn',
-    note: note?.trim() || 'Đã xác nhận đơn, phân loại và đóng gói sọt tiêu chuẩn.',
+    completedBy: sellerName || 'Nhà Vườn Chú Sáu',
+    note: note?.trim() || 'Đã xác nhận đơn, phân loại và đóng gói sọt tiêu chuẩn. Đã gửi yêu cầu sang Đơn vị vận chuyển.',
   };
   saveJourney(journey);
   const remote = await postJourneyApi<OrderJourneyState>(

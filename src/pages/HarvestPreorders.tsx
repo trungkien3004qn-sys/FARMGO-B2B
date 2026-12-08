@@ -221,7 +221,7 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
       {panel.kind === 'new' && <form onSubmit={submitLot}>
         <fieldset disabled={busy} className="harvest-form">
           <label>Tên lô<input name="title" required /></label>
-          <label>Sản phẩm<select name="product" required><option value="">Chọn sản phẩm</option>{data.products.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+          <label>Tên sản phẩm<input name="product" type="text" placeholder="Nhập tên trái cây / rau củ (VD: Bơ sáp 034, Chanh dây...)" required /></label>
           <label>Vùng trồng<input name="region" required /></label>
           <label>Ngày dự kiến thu hoạch<input name="date" type="date" min={data.today} required /></label>
           <label>Sản lượng dự kiến (kg)<input name="kg" type="number" min="1" required /></label>

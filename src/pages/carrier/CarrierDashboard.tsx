@@ -134,7 +134,10 @@ export function CarrierDashboard({
   }, [orders, customers, addresses, suppliers, journeyTick, nowMs]);
 
   const pendingOrders = enrichedOrders.filter(
-    item => !item.isDispatched && !isOrderArchived(item.order.id, item.order.status)
+    item =>
+      Boolean(item.journey.milestones.SELLER_PACKING?.completed) &&
+      !item.isDispatched &&
+      !isOrderArchived(item.order.id, item.order.status)
   );
   // Mỗi ĐVVC chỉ thấy các đơn ĐANG VẬN HÀNH do CHÍNH MÌNH tiếp nhận (đơn hoàn thành/hủy tự chuyển sang Lịch sử)
   const dispatchedOrders = enrichedOrders.filter(

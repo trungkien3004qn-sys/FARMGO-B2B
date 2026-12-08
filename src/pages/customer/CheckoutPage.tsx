@@ -195,7 +195,7 @@ export function CheckoutPage() {
     if (e) e.preventDefault();
     const raw = voucherCodeInput.trim().toUpperCase();
     if (!raw) {
-      setVoucherFeedback({ tone: 'warn', text: 'Vui lòng nhập mã voucher (VD: FREESHIP35, FARMGO50K, FNB5PCT).' });
+      setVoucherFeedback({ tone: 'warn', text: 'Vui lòng nhập mã voucher (VD: FREESHIP35, SHIP20K, FARMGO30K, FARMGO50K).' });
       return;
     }
     const found = BUYER_CHECKOUT_VOUCHERS.find(
@@ -413,7 +413,7 @@ export function CheckoutPage() {
                           Đơn giá: {price ? `${money(price.unitPriceVnd)}/kg` : product ? `${money(product.publicPricePerKg)}/kg` : '—'}
                           {item.quantityKg >= 10 && (
                             <span style={{ marginLeft: '6px', padding: '1px 6px', borderRadius: '5px', background: '#dcfce7', color: '#15803d', fontSize: '0.74rem', fontWeight: 700 }}>
-                              Giảm sỉ -{Math.min(15, 1 + Math.floor((item.quantityKg - 10) / 5))}%
+                              Giảm sỉ -{money(Math.max(0, Math.round(((product?.publicPricePerKg ?? price?.unitPriceVnd ?? 0) - (price?.unitPriceVnd ?? product?.publicPricePerKg ?? 0)) * item.quantityKg)))}
                             </span>
                           )}
                         </span>
@@ -627,7 +627,7 @@ export function CheckoutPage() {
                   setVoucherCodeInput(e.target.value);
                   if (voucherFeedback) setVoucherFeedback(null);
                 }}
-                placeholder="Nhập mã voucher (VD: FREESHIP35, SHIP20K, FARMGO50K, FNB5PCT)..."
+                placeholder="Nhập mã voucher (VD: FREESHIP35, SHIP20K, FARMGO30K, FARMGO50K)..."
                 aria-label="Nhập mã voucher FARMGO"
               />
               <button type="submit" className="voucher-apply-btn" disabled={submitting}>
@@ -710,8 +710,8 @@ export function CheckoutPage() {
                       onChange={() => setCheckoutOptions({ ...checkoutOptions, orderMode: 'SINGLE' })}
                     />
                     <div className="option-body">
-                      <strong><LucideIcon name="package" size={16} /> Đơn hàng riêng lẻ (Giao ngay)</strong>
-                      <p>Giao trực tiếp từ vùng trồng đến quán từ 05:00 - 07:00 sáng mai.</p>
+                      <strong><LucideIcon name="zap" size={16} /> Giao Hỏa Tốc (Nhanh trong 2–3 giờ · 45.000đ)</strong>
+                      <p>Xe tải lạnh ưu tiên đi thẳng từ vườn Gia Lai đến quán trong 2–3 giờ (cao hơn giao thường 25.000đ).</p>
                     </div>
                   </label>
 
@@ -726,8 +726,8 @@ export function CheckoutPage() {
                       onChange={() => setCheckoutOptions({ ...checkoutOptions, orderMode: 'GROUP' })}
                     />
                     <div className="option-body">
-                      <strong><LucideIcon name="truck" size={16} /> Gom đơn nhóm khu vực (Tiết kiệm cước)</strong>
-                      <p>Ghép chuyến cùng các quán lân cận trong bán kính 2km (Cước cố định 20.000đ).</p>
+                      <strong><LucideIcon name="truck" size={16} /> Giao Thường / Ghép Chuyến (20.000đ)</strong>
+                      <p>Giao theo khung giờ cố định (05:00–07:00 hoặc 13:00–15:00), ghép chuyến tiết kiệm cước.</p>
                     </div>
                   </label>
                 </div>

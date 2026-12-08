@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { OrderStatus, ShipmentStatus } from '../../types';
 import * as api from '../../services/demoService';
-import { getOrderJourney, isCarrierAccepted, isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
+import { getOrderJourney, isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
 import { OrderHistoryList, type HistoryOrderRow } from '../../components/shared/OrderHistoryList';
 import { useDemoData } from '../../components/shared/useDemoData';
 import { money } from '../../components/shared/useCatalog';
@@ -61,7 +61,6 @@ function orderStage(status: OrderStatus, shipment: ShipmentStatus | undefined, c
 
 export function SellerOrders() {
   const [filter, setFilter] = useState<Stage | 'all' | 'history'>('all');
-  const [selectedSupplier, setSelectedSupplier] = useState<string>('all');
   const [journeyRev, setJourneyRev] = useState(0);
   const [expandedJourneyIds, setExpandedJourneyIds] = useState<Record<string, boolean>>({});
   const toggleJourney = (orderId: string) =>
@@ -77,11 +76,8 @@ export function SellerOrders() {
       api.getAllOrders(), api.getCustomers(), api.getSupplierConfirmations(), api.getShipments(),
       api.getSupplierDemand(session.activeSupplierId!), api.getSuppliers(),
     ]);
-    // Chỉ hiển thị cho Nhà vườn những đơn ĐÃ được Đơn vị vận chuyển tiếp nhận & điều phối tài xế
-    const acceptedByCarrier = allOrders.filter(order => isCarrierAccepted(order.id, order.status));
-    const orders = selectedSupplier === 'all'
-      ? acceptedByCarrier
-      : acceptedByCarrier.filter(order => order.items.some(item => item.supplierId === selectedSupplier));
+    // Nhà vườn nhận tất cả đơn mới ngay lập tức để xác nhận Mốc 1 trước khi chuyển sang ĐVVC
+    const orders = allOrders;
     const customerIds = new Set(orders.map(order => order.customerId));
     const addressLists = await Promise.all(customers.filter(customer => customerIds.has(customer.id))
       .map(customer => api.getDeliveryAddresses(customer.id)));
@@ -89,13 +85,12 @@ export function SellerOrders() {
     return { session, allOrders, orders, customers, confirmations, shipments, demand, addresses, suppliers };
   });
   if (!s.data) return s.error ? <ErrorMessage message={s.error} /> : <LoadingSpinner />;
-  const { session, allOrders, orders, customers, confirmations, shipments, addresses, suppliers } = s.data;
+  const { session, orders, customers, confirmations, shipments, addresses, suppliers } = s.data;
   const id = session.activeSupplierId!;
   const confirmationByOrder = new Map(confirmations.filter(c => c.supplierId === id)
     .flatMap(confirmation => confirmation.orderIds.map(orderId => [orderId, confirmation] as const)));
   const shipmentByOrder = new Map(shipments.flatMap(shipment => shipment.orderIds.map(orderId => [orderId, shipment] as const)));
   const allAcceptedRows = orders
-    .filter(order => isCarrierAccepted(order.id, order.status))
     .map(order => {
       const shipment = shipmentByOrder.get(order.id);
       const confirmation = confirmationByOrder.get(order.id);
@@ -156,56 +151,6 @@ export function SellerOrders() {
       </div>
       {s.error && <ErrorMessage message={s.error} />}
 
-      {/* Supplier selection filter */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '0.88rem', fontWeight: 600, color: '#475569', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-          <LucideIcon name="building" size={14} /> Bộ lọc nhà vườn:
-        </span>
-        <button
-          type="button"
-          onClick={() => setSelectedSupplier('all')}
-          style={{
-            cursor: 'pointer',
-            padding: '6px 14px',
-            borderRadius: '20px',
-            border: selectedSupplier === 'all' ? '2px solid #16a34a' : '1px solid #cbd5e1',
-            background: selectedSupplier === 'all' ? '#16a34a' : '#fff',
-            color: selectedSupplier === 'all' ? '#fff' : '#334155',
-            fontWeight: 600,
-            fontSize: '0.85rem',
-            transition: 'all 0.15s ease',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-          }}
-        >
-          <LucideIcon name="globe" size={14} /> Tất cả nhà vườn ({allOrders.length} đơn)
-        </button>
-        {suppliers.map(sup => (
-          <button
-            key={sup.id}
-            type="button"
-            onClick={() => setSelectedSupplier(sup.id)}
-            style={{
-              cursor: 'pointer',
-              padding: '6px 14px',
-              borderRadius: '20px',
-              border: selectedSupplier === sup.id ? '2px solid #16a34a' : '1px solid #cbd5e1',
-              background: selectedSupplier === sup.id ? '#16a34a' : '#fff',
-              color: selectedSupplier === sup.id ? '#fff' : '#334155',
-              fontWeight: 600,
-              fontSize: '0.85rem',
-              transition: 'all 0.15s ease',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
-          >
-            <LucideIcon name="leaf" size={14} /> {sup.name}
-          </button>
-        ))}
-      </div>
-
       <div className="seller-order-filters" role="group" aria-label="Lọc đơn hàng theo tiến độ">
         {[{ key: 'all', label: 'Đang xử lý' } as const, ...stages].map(({ key, label }) => (
           <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
@@ -229,7 +174,7 @@ export function SellerOrders() {
         </>
       )}
       {visible.map(({ order, shipment, confirmation, stage }) => {
-        const items = selectedSupplier === 'all' ? order.items : order.items.filter(item => item.supplierId === selectedSupplier);
+        const items = order.items;
         const address = addresses.get(order.deliveryAddressId);
         const slot = order.deliverySlot === 'MORNING' ? '05:00–07:00' : order.deliverySlot === 'AFTERNOON' ? '13:00–15:00' : '';
         const canShowHandover = stage === 'preparing' || stage === 'transport';
