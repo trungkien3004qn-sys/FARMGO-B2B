@@ -28,11 +28,12 @@ export function SellerLayout({ children }: { children: ReactNode }) {
     (!profile.layer1Status || profile.layer1Status === 'APPROVED') &&
     (!profile.layer2Status || profile.layer2Status === 'APPROVED');
   const links = [
-    ['/supplier', 'clock', 'Tổng quan & tài chính'],
+    ['/supplier/orders', 'clipboardList', 'Xử lý đơn hàng'],
+    ['/supplier/history', 'clock', 'Lịch sử đơn hàng'],
+    ['/supplier/overview', 'barChart', 'Tổng quan & tài chính'],
     ['/supplier/wallet', 'creditCard', 'Ví FarmGoPay'],
     ['/supplier/products', 'package', 'Sản phẩm & báo giá'],
     ['/supplier/preorders', 'sprout', 'Đăng bán trước thu hoạch'],
-    ['/supplier/orders', 'clipboardList', 'Xử lý đơn hàng'],
     ['/supplier/quality', 'shieldCheck', 'Chất lượng & QC'],
     ['/supplier/claims', 'alertTriangle', 'Khiếu nại & bồi thường'],
     ['/supplier/reviews', 'star', 'Đánh giá & phản hồi'],
@@ -61,9 +62,6 @@ export function SellerLayout({ children }: { children: ReactNode }) {
           </NavLink>
         ))}
       </nav>
-      <div className="seller-side-extra">
-        <Link to="/customer">Xem cửa hàng</Link>
-      </div>
       <footer>Hệ thống FARMGO B2B<small>Nền tảng cung ứng nông sản</small></footer>
     </aside>
     <div className="seller-workspace">
@@ -116,10 +114,7 @@ export function SellerLayout({ children }: { children: ReactNode }) {
       <div className="seller-content" id="seller-main" tabIndex={-1}>{children}</div>
       <footer className="seller-footer">
         <div><strong>FARMGO Seller</strong><span>Cổng quản lý nhà cung cấp</span></div>
-        <Link to="/customer" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-          Mở cửa hàng FARMGO <LucideIcon name="arrowUpRight" size={14}/>
-        </Link>
-        <small>© {new Date().getFullYear()} FARMGO · Giao diện demo</small>
+        <small>© {new Date().getFullYear()} FARMGO B2B Gia Lai</small>
       </footer>
     </div>
   </div>;

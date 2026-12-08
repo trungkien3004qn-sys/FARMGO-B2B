@@ -3,7 +3,14 @@ import { addMarketShowcase } from '../mocks/marketShowcase';
 import { createSeed, addAdminOperationsShowcase, addAdminShowcaseProducts, addAdminShowcaseProfiles, addGovernance, commodities, type DemoState } from '../mocks/seed';
 import type { DemoDataEvent, ProductListing } from '../types/index';
 
-const KEY = 'b2b-clean-v4-gialai';
+const KEY = 'b2b-clean-v5-gialai-pure-produce';
+const REMOVED_PRODUCT_IDS = new Set([
+  'bap-ngo-gia-lai',
+  'dau-phung-lac-gia-lai',
+  'dau-co-ve-dau-do-gia-lai',
+  'hanh-toi-gia-lai',
+  'ot-gia-lai',
+]);
 let state: DemoState | undefined;
 const listeners = new Set<(event: DemoDataEvent) => void>();
 function storage(): Storage | undefined { return typeof localStorage === 'undefined' ? undefined : localStorage; }
@@ -61,6 +68,8 @@ function current(): DemoState {
   // Reconcile each fixture by stable ID so partially seeded sessions are repaired without resetting user data.
   const before = JSON.stringify(state);
   const reconciled = structuredClone(state);
+  reconciled.products = reconciled.products.filter(p => !REMOVED_PRODUCT_IDS.has(p.id));
+  reconciled.commodities = reconciled.commodities.filter(c => !REMOVED_PRODUCT_IDS.has(c.id));
   addAdminShowcaseProducts(reconciled);
   addAdminShowcaseProfiles(reconciled);
   addAdminOperationsShowcase(reconciled);

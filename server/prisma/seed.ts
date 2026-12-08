@@ -163,34 +163,6 @@ async function main() {
       isActive: true,
     },
     {
-      id: 'ot-gia-lai',
-      supplierId: supplier1.id,
-      name: 'Ớt',
-      category: 'RAU_CU',
-      unit: 'kg',
-      priceVnd: 42000,
-      stockKg: 200,
-      origin: 'Chư Sê, Chư Prông, Đak Pơ; Phù Cát, Tây Sơn, Phù Mỹ',
-      storageTemp: '8-12°C',
-      shelfLifeDays: 10,
-      imageUrl: '',
-      isActive: true,
-    },
-    {
-      id: 'hanh-toi-gia-lai',
-      supplierId: supplier1.id,
-      name: 'Hành, tỏi',
-      category: 'RAU_CU',
-      unit: 'kg',
-      priceVnd: 38000,
-      stockKg: 300,
-      origin: 'An Nhơn, Phù Cát, Phù Mỹ; một số vùng sản xuất rau màu ở Tuy Phước',
-      storageTemp: '18-25°C',
-      shelfLifeDays: 30,
-      imageUrl: '',
-      isActive: true,
-    },
-    {
       id: 'khoai-lang-gia-lai',
       supplierId: supplier1.id,
       name: 'Khoai lang',
@@ -232,21 +204,6 @@ async function main() {
       imageUrl: '/product-photos/pumpkin.webp',
       isActive: true,
     },
-    {
-      id: 'dau-co-ve-dau-do-gia-lai',
-      supplierId: supplier1.id,
-      name: 'Đậu cô ve, đậu đỗ',
-      category: 'RAU_CU',
-      unit: 'kg',
-      priceVnd: 28000,
-      stockKg: 320,
-      origin: 'Pleiku, Đak Đoa, Mang Yang; Hoài Ân, An Lão, Vĩnh Thạnh',
-      storageTemp: '5-8°C',
-      shelfLifeDays: 6,
-      imageUrl: '',
-      isActive: true,
-    },
-
     // === 2. Danh mục vùng trồng trái cây tại Gia Lai (20 sản phẩm) ===
     {
       id: 'chuoi-gia-lai',
@@ -287,7 +244,7 @@ async function main() {
       origin: 'Chư Sê, Đak Đoa, Mang Yang, Chư Păh, Đức Cơ, Hoài Ân, Vân Canh',
       storageTemp: '15-18°C',
       shelfLifeDays: 5,
-      imageUrl: '',
+      imageUrl: '/product-photos/durian.jpg',
       isActive: true,
     },
     {
@@ -329,7 +286,7 @@ async function main() {
       origin: 'Chư Sê, Đak Đoa, Mang Yang, Kông Chro, Hoài Ân, Tây Sơn',
       storageTemp: '12-16°C',
       shelfLifeDays: 6,
-      imageUrl: '',
+      imageUrl: '/product-photos/jackfruit.jpg',
       isActive: true,
     },
     {
@@ -385,7 +342,7 @@ async function main() {
       origin: 'Hoài Nhơn, Phù Mỹ, Hoài Ân, Phù Cát',
       storageTemp: '8-12°C',
       shelfLifeDays: 14,
-      imageUrl: '',
+      imageUrl: '/product-photos/green-coconut.jpg',
       isActive: true,
     },
     {
@@ -399,7 +356,7 @@ async function main() {
       origin: 'Ia Grai, Kbang và một số vùng vườn cây ăn quả',
       storageTemp: '10-12°C',
       shelfLifeDays: 4,
-      imageUrl: '',
+      imageUrl: '/product-photos/rambutan.jpg',
       isActive: true,
     },
     {
@@ -413,7 +370,7 @@ async function main() {
       origin: 'Kông Chro, Kbang, Ia Grai',
       storageTemp: '8-12°C',
       shelfLifeDays: 5,
-      imageUrl: '',
+      imageUrl: '/product-photos/longan.jpg',
       isActive: true,
     },
     {
@@ -441,7 +398,7 @@ async function main() {
       origin: 'Kông Chro, Kbang, Chư Sê, Phù Mỹ',
       storageTemp: '10-14°C',
       shelfLifeDays: 4,
-      imageUrl: '',
+      imageUrl: '/product-photos/sugar-apple.jpg',
       isActive: true,
     },
     {
@@ -511,7 +468,7 @@ async function main() {
       origin: 'Hoài Ân, An Lão, Chư Pưh',
       storageTemp: '2-5°C',
       shelfLifeDays: 3,
-      imageUrl: '',
+      imageUrl: '/product-photos/mulberry.jpg',
       isActive: true,
     },
     {
@@ -525,7 +482,7 @@ async function main() {
       origin: 'Kông Chro',
       storageTemp: '4-8°C',
       shelfLifeDays: 5,
-      imageUrl: '',
+      imageUrl: '/product-photos/lychee.jpg',
       isActive: true,
     },
   ];

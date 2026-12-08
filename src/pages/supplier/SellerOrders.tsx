@@ -2,8 +2,7 @@ import { Link } from 'react-router-dom';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { OrderStatus, ShipmentStatus } from '../../types';
 import * as api from '../../services/demoService';
-import { getOrderJourney, isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
-import { OrderHistoryList, type HistoryOrderRow } from '../../components/shared/OrderHistoryList';
+import { isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
 import { useDemoData } from '../../components/shared/useDemoData';
 import { money } from '../../components/shared/useCatalog';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
@@ -60,7 +59,7 @@ function orderStage(status: OrderStatus, shipment: ShipmentStatus | undefined, c
 }
 
 export function SellerOrders() {
-  const [filter, setFilter] = useState<Stage | 'all' | 'history'>('all');
+  const [filter, setFilter] = useState<Stage | 'all'>('all');
   const [journeyRev, setJourneyRev] = useState(0);
   const [expandedJourneyIds, setExpandedJourneyIds] = useState<Record<string, boolean>>({});
   const toggleJourney = (orderId: string) =>
@@ -98,22 +97,7 @@ export function SellerOrders() {
     });
   void journeyRev;
   const rows = allAcceptedRows.filter(row => !isOrderArchived(row.order.id, row.order.status));
-  const archivedRows = allAcceptedRows.filter(row => isOrderArchived(row.order.id, row.order.status));
-  const historyListRows: HistoryOrderRow[] = archivedRows.map(({ order }) => {
-    const j = getOrderJourney(order.id, order.status, order.placedAt);
-    const buyer = customers.find(c => c.id === order.customerId)?.businessName || 'Khách hàng F&B';
-    const isCancelled = j.cancelledByTimeout || String(order.status).toUpperCase() === 'CANCELLED';
-    return {
-      orderId: order.id,
-      status: isCancelled ? 'CANCELLED' : 'DELIVERED',
-      placedAt: order.placedAt,
-      completedAt: j.cancelledAt || j.milestones.DELIVERED?.completedAt || order.deliveredAt || order.placedAt,
-      partySummary: `Người mua: ${buyer}${j.assignedDriverName ? ` · Tài xế: ${j.assignedDriverName}` : ''}`,
-      itemsSummary: order.items.map(i => `${i.quantityKg}kg ${i.productName}`).join(', '),
-      totalVnd: order.totalVnd,
-    };
-  });
-  const visible = filter === 'all' ? rows : filter === 'history' ? [] : rows.filter(row => row.stage === filter);
+  const visible = filter === 'all' ? rows : rows.filter(row => row.stage === filter);
   return (
     <>
       <div className="page-heading">
@@ -122,9 +106,6 @@ export function SellerOrders() {
           <p>Tiếp nhận đơn từ các quán F&B và chuẩn bị đóng gói giao hàng.</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <Link to="/order-history" className="btn-secondary">
-            <LucideIcon name="clipboardList" size={14} /> Lịch sử Hồ sơ
-          </Link>
           <button
             type="button"
             onClick={() => void s.refresh()}
@@ -157,22 +138,9 @@ export function SellerOrders() {
             {label} <span>{key === 'all' ? rows.length : rows.filter(row => row.stage === key).length}</span>
           </button>
         ))}
-        <button key="history" type="button" aria-pressed={filter === 'history'} onClick={() => setFilter('history')}>
-          Lịch sử đơn hàng <span>{archivedRows.length}</span>
-        </button>
       </div>
-      {filter === 'history' ? (
-        <OrderHistoryList
-          rows={historyListRows}
-          title="Lịch sử đơn hàng Nhà vườn"
-          emptyMessage="Chưa có đơn hàng nào đã hoàn thành hoặc đã hủy."
-        />
-      ) : (
-        <>
-          <p className="seller-order-count" role="status">{visible.length} đơn hàng đang xử lý</p>
-          {!visible.length && <div className="seller-panel seller-empty">Chưa có đơn hàng nào đang xử lý trong mục này.</div>}
-        </>
-      )}
+      <p className="seller-order-count" role="status">{visible.length} đơn hàng đang xử lý</p>
+      {!visible.length && <div className="seller-panel seller-empty">Chưa có đơn hàng nào đang xử lý trong mục này.</div>}
       {visible.map(({ order, shipment, confirmation, stage }) => {
         const items = order.items;
         const address = addresses.get(order.deliveryAddressId);

@@ -3,13 +3,11 @@ import { Link } from 'react-router-dom';
 import type { Order, OrderStatus, Shipment } from '../../types';
 import {
   getAllOrders,
-  getCustomers,
   getShipments,
   advanceOrderStatus,
   subscribeDemoData,
 } from '../../services/demoService';
-import { getOrderJourney, isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
-import { OrderHistoryList, type HistoryOrderRow } from '../../components/shared/OrderHistoryList';
+import { isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
 import { StatusBadge } from '../../components/shared/StatusBadge';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
 import { EmptyState } from '../../components/shared/EmptyState';
@@ -18,9 +16,7 @@ import { LucideIcon } from '../../components/shared/LucideIcon';
 
 export function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
-  const [customers, setCustomers] = useState<{ id: string; businessName: string }[]>([]);
   const [shipments, setShipments] = useState<Shipment[]>([]);
-  const [adminTab, setAdminTab] = useState<'active' | 'history'>('active');
   const [journeyRev, setJourneyRev] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -30,14 +26,12 @@ export function AdminOrdersPage() {
     try {
       setLoading(true);
       setError(null);
-      const [ordList, shipList, custList] = await Promise.all([
+      const [ordList, shipList] = await Promise.all([
         getAllOrders(),
         getShipments(),
-        getCustomers(),
       ]);
       setOrders(ordList);
       setShipments(shipList);
-      setCustomers(custList);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Lỗi tải danh sách đơn hàng.';
       setError(msg);
@@ -76,46 +70,15 @@ export function AdminOrdersPage() {
 
   void journeyRev;
   const activeOrders = orders.filter(o => !isOrderArchived(o.id, o.status));
-  const archivedOrders = orders.filter(o => isOrderArchived(o.id, o.status));
-  const historyRows: HistoryOrderRow[] = archivedOrders.map(order => {
-    const j = getOrderJourney(order.id, order.status, order.placedAt);
-    const buyerName = customers.find(c => c.id === order.customerId)?.businessName || order.customerId;
-    const isCancelled = j.cancelledByTimeout || String(order.status).toUpperCase() === 'CANCELLED';
-    return {
-      orderId: order.id,
-      status: isCancelled ? 'CANCELLED' : 'DELIVERED',
-      placedAt: order.placedAt,
-      completedAt: j.cancelledAt || j.milestones.DELIVERED?.completedAt || order.deliveredAt || order.placedAt,
-      partySummary: `Người mua: ${buyerName}${j.carrierName ? ` · ĐVVC: ${j.carrierName}` : ''}${j.assignedDriverName ? ` · Tài xế: ${j.assignedDriverName}` : ''}`,
-      itemsSummary: order.items.map(i => `${i.quantityKg}kg ${i.productName}`).join(', '),
-      totalVnd: order.totalVnd,
-    };
-  });
 
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h1 style={{ margin: '0 0 4px 0', fontSize: '1.25rem' }}>Quản Lý Đơn Hàng Toàn Hệ Thống</h1>
+          <h1 style={{ margin: '0 0 4px 0', fontSize: '1.25rem' }}>Quản Lý Đơn Hàng Đang Xử Lý</h1>
           <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
-            Đang xử lý: <strong>{activeOrders.length} đơn</strong> · Lịch sử hoàn tất/hủy: <strong>{archivedOrders.length} đơn</strong>
+            Đang xử lý: <strong>{activeOrders.length} đơn</strong> (Đơn hoàn thành/đã hủy xem tại mục Lịch sử đơn hàng)
           </span>
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className={adminTab === 'active' ? 'btn-primary' : 'btn-secondary'}
-            onClick={() => setAdminTab('active')}
-          >
-            Đơn đang xử lý ({activeOrders.length})
-          </button>
-          <button
-            type="button"
-            className={adminTab === 'history' ? 'btn-primary' : 'btn-secondary'}
-            onClick={() => setAdminTab('history')}
-          >
-            <LucideIcon name="clipboardList" size={14} /> Lịch sử đơn hàng ({archivedOrders.length})
-          </button>
         </div>
       </div>
 
@@ -127,15 +90,7 @@ export function AdminOrdersPage() {
         </div>
       )}
 
-      {!loading && !error && adminTab === 'history' && (
-        <OrderHistoryList
-          rows={historyRows}
-          title="Lịch sử đơn hàng toàn hệ thống"
-          emptyMessage="Chưa có đơn hàng nào đã hoàn thành hoặc đã hủy."
-        />
-      )}
-
-      {!loading && !error && adminTab === 'active' && activeOrders.length === 0 && (
+      {!loading && !error && activeOrders.length === 0 && (
         <EmptyState
           icon="package"
           title="Không có đơn hàng nào đang xử lý"
@@ -143,7 +98,7 @@ export function AdminOrdersPage() {
         />
       )}
 
-      {!loading && !error && adminTab === 'active' && activeOrders.length > 0 && (
+      {!loading && !error && activeOrders.length > 0 && (
         <div className="card">
           <div className="table-responsive">
             <table className="data-table">

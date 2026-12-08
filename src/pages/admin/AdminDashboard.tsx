@@ -17,6 +17,7 @@ import { money } from '../../components/shared/useCatalog';
 import './admin-dashboard.css';
 import { AppIcon, type AppIconName } from '../../components/shared/AppIcon';
 import { LucideIcon } from '../../components/shared/LucideIcon';
+import { RoleOrderHistoryPage } from '../RoleOrderHistoryPage';
 
 const navigation = [
   { title: 'Quản trị hệ thống', items: [
@@ -26,7 +27,8 @@ const navigation = [
     { to: '/admin/quality', label: 'Kiểm duyệt nhà cung cấp', mark: 'shieldCheck' },
     { to: '/admin/claims', label: 'Khiếu nại SLA 2h', mark: 'alertTriangle' },
     { to: '/admin/shipments', label: 'Đơn hàng & Milk-Run', mark: 'truck' },
-    { to: '/admin/finance', label: 'Đối soát & Ví Escrow', mark: 'wallet' },
+    { to: '/admin/history', label: 'Lịch sử đơn hàng', mark: 'clock' },
+    { to: '/admin/finance', label: 'Đối soát & Quỹ Sàn', mark: 'wallet' },
   ] },
 ];
 
@@ -34,6 +36,7 @@ const pageTitles: Record<string, string> = {
   '/admin': 'Tổng quan vận hành', '/admin/approvals': 'Duyệt doanh nghiệp',
   '/admin/suppliers': 'Nhà cung cấp', '/admin/quality': 'Kiểm duyệt nhà cung cấp',
   '/admin/claims': 'Khiếu nại', '/admin/orders': 'Đơn hàng',
+  '/admin/history': 'Lịch sử đơn hàng',
   '/admin/aggregate': 'Gom nhu cầu', '/admin/shipments': 'Đơn hàng & Milk-Run',
   '/admin/products': 'Danh mục & giá', '/admin/labels': 'Tem sọt',
   '/admin/finance': 'Tiền & đối soát',
@@ -66,7 +69,7 @@ export function AdminDashboard({ displayName, onSignOut }: { displayName: string
         <Route path="finance" element={<FinancePage/>}/><Route path="claims" element={<ClaimsPage/>}/>
         <Route path="quality" element={<QualityPage/>}/><Route path="approvals" element={<ApprovalsPage/>}/>
         <Route index element={<Navigate to="/admin/approvals" replace/>}/><Route path="products" element={<PricingPage/>}/>
-        <Route path="suppliers" element={<AdminSuppliersPage/>}/><Route path="orders" element={<AdminOrdersPage/>}/>
+        <Route path="suppliers" element={<AdminSuppliersPage/>}/><Route path="orders" element={<AdminOrdersPage/>}/><Route path="history" element={<RoleOrderHistoryPage role="ADMIN"/>}/>
         <Route path="aggregate" element={<AggregatePage/>}/><Route path="labels" element={<LabelsPage/>}/>
         <Route path="shipments" element={<ShipmentsPage/>}/><Route path="*" element={<Navigate to="/admin" replace/>}/>
       </Routes></div></main>

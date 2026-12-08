@@ -49,17 +49,14 @@ export const shippingFees: Readonly<Record<string, number>> = {
 };
 
 export const commodities: Commodity[] = [
-  // 1. Rau, củ Gia Lai (10)
+  // 1. Rau, củ Gia Lai (7)
   { id: 'xa-lach-gia-lai', name: 'Xà lách', category: 'VEGETABLES' },
   { id: 'rau-cai-cac-loai-gia-lai', name: 'Rau cải các loại', category: 'VEGETABLES' },
   { id: 'ca-chua-gia-lai', name: 'Cà chua', category: 'VEGETABLES' },
   { id: 'dua-leo-gia-lai', name: 'Dưa leo', category: 'VEGETABLES' },
-  { id: 'ot-gia-lai', name: 'Ớt', category: 'VEGETABLES' },
-  { id: 'hanh-toi-gia-lai', name: 'Hành, tỏi', category: 'VEGETABLES' },
   { id: 'khoai-lang-gia-lai', name: 'Khoai lang', category: 'VEGETABLES' },
   { id: 'khoai-tay-gia-lai', name: 'Khoai tây', category: 'VEGETABLES' },
   { id: 'bi-do-bi-xanh-gia-lai', name: 'Bí đỏ, bí xanh', category: 'VEGETABLES' },
-  { id: 'dau-co-ve-dau-do-gia-lai', name: 'Đậu cô ve, đậu đỗ', category: 'VEGETABLES' },
   // 2. Trái cây Gia Lai (20)
   { id: 'chuoi-gia-lai', name: 'Chuối', category: 'FRESH_FRUIT' },
   { id: 'chanh-day-gia-lai', name: 'Chanh dây', category: 'FRESH_FRUIT' },
@@ -265,34 +262,6 @@ export function createSeed(): DemoState {
         active: true,
       },
       {
-        id: 'ot-gia-lai',
-        commodityId: 'ot-gia-lai',
-        supplierId: 'supplier-1',
-        name: 'Ớt',
-        unit: 'kg',
-        availableKg: 200,
-        publicPricePerKg: 42000,
-        uses: ['KITCHEN'],
-        originLabel: 'Chư Sê, Chư Prông, Đak Pơ; Phù Cát, Tây Sơn, Phù Mỹ',
-        packagingLabel: 'Thùng carton 10 kg',
-        imageUrl: '',
-        active: true,
-      },
-      {
-        id: 'hanh-toi-gia-lai',
-        commodityId: 'hanh-toi-gia-lai',
-        supplierId: 'supplier-1',
-        name: 'Hành, tỏi',
-        unit: 'kg',
-        availableKg: 300,
-        publicPricePerKg: 38000,
-        uses: ['KITCHEN'],
-        originLabel: 'An Nhơn, Phù Cát, Phù Mỹ; một số vùng sản xuất rau màu ở Tuy Phước',
-        packagingLabel: 'Bao lưới thoáng 20 kg',
-        imageUrl: '',
-        active: true,
-      },
-      {
         id: 'khoai-lang-gia-lai',
         commodityId: 'khoai-lang-gia-lai',
         supplierId: 'supplier-1',
@@ -334,21 +303,6 @@ export function createSeed(): DemoState {
         imageUrl: '/product-photos/pumpkin.webp',
         active: true,
       },
-      {
-        id: 'dau-co-ve-dau-do-gia-lai',
-        commodityId: 'dau-co-ve-dau-do-gia-lai',
-        supplierId: 'supplier-1',
-        name: 'Đậu cô ve, đậu đỗ',
-        unit: 'kg',
-        availableKg: 320,
-        publicPricePerKg: 28000,
-        uses: ['KITCHEN'],
-        originLabel: 'Pleiku, Đak Đoa, Mang Yang; Hoài Ân, An Lão, Vĩnh Thạnh',
-        packagingLabel: 'Thùng carton 10 kg',
-        imageUrl: '',
-        active: true,
-      },
-
       // === 2. Danh mục vùng trồng trái cây tại Gia Lai (20 sản phẩm) ===
       {
         id: 'chuoi-gia-lai',
@@ -389,7 +343,7 @@ export function createSeed(): DemoState {
         uses: ['SMOOTHIE', 'FRESH'],
         originLabel: 'Chư Sê, Đak Đoa, Mang Yang, Chư Păh, Đức Cơ, Hoài Ân, Vân Canh',
         packagingLabel: 'Sọt gỗ / Thùng 20 kg',
-        imageUrl: '',
+        imageUrl: '/product-photos/durian.jpg',
         active: true,
       },
       {
@@ -431,7 +385,7 @@ export function createSeed(): DemoState {
         uses: ['SMOOTHIE', 'FRESH'],
         originLabel: 'Chư Sê, Đak Đoa, Mang Yang, Kông Chro, Hoài Ân, Tây Sơn',
         packagingLabel: 'Bao tải lưới / Sọt 30 kg',
-        imageUrl: '',
+        imageUrl: '/product-photos/jackfruit.jpg',
         active: true,
       },
       {
@@ -487,7 +441,7 @@ export function createSeed(): DemoState {
         uses: ['JUICE', 'FRESH'],
         originLabel: 'Hoài Nhơn, Phù Mỹ, Hoài Ân, Phù Cát',
         packagingLabel: 'Bao lưới 30 kg',
-        imageUrl: '',
+        imageUrl: '/product-photos/green-coconut.jpg',
         active: true,
       },
       {
@@ -501,7 +455,7 @@ export function createSeed(): DemoState {
         uses: ['FRESH'],
         originLabel: 'Ia Grai, Kbang và một số vùng vườn cây ăn quả',
         packagingLabel: 'Sọt thoáng khí 15 kg',
-        imageUrl: '',
+        imageUrl: '/product-photos/rambutan.jpg',
         active: true,
       },
       {
@@ -515,7 +469,7 @@ export function createSeed(): DemoState {
         uses: ['FRESH', 'JUICE'],
         originLabel: 'Kông Chro, Kbang, Ia Grai',
         packagingLabel: 'Thùng xốp 15 kg',
-        imageUrl: '',
+        imageUrl: '/product-photos/longan.jpg',
         active: true,
       },
       {
@@ -543,7 +497,7 @@ export function createSeed(): DemoState {
         uses: ['SMOOTHIE', 'FRESH'],
         originLabel: 'Kông Chro, Kbang, Chư Sê, Phù Mỹ',
         packagingLabel: 'Thùng carton lót mút 10 kg',
-        imageUrl: '',
+        imageUrl: '/product-photos/sugar-apple.jpg',
         active: true,
       },
       {
@@ -613,7 +567,7 @@ export function createSeed(): DemoState {
         uses: ['JUICE', 'SMOOTHIE'],
         originLabel: 'Hoài Ân, An Lão, Chư Pưh',
         packagingLabel: 'Hộp nhựa 500g / Thùng 5 kg',
-        imageUrl: '',
+        imageUrl: '/product-photos/mulberry.jpg',
         active: true,
       },
       {
@@ -627,7 +581,7 @@ export function createSeed(): DemoState {
         uses: ['FRESH', 'JUICE'],
         originLabel: 'Kông Chro',
         packagingLabel: 'Thùng xốp giữ lạnh 12 kg',
-        imageUrl: '',
+        imageUrl: '/product-photos/lychee.jpg',
         active: true,
       },
       // === Các lô hàng mẫu minh họa luồng Set giá & Duyệt giá FARMGO ===

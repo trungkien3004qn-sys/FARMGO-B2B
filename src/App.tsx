@@ -99,7 +99,7 @@ export default function App() {
 
   return (
     <div className={`app-container ${isCustomerApp ? 'customer-app' : isSellerApp ? 'seller-app' : ''}`}>
-      {!location.pathname.startsWith('/supplier') && <RealUserHeader />}
+      {!location.pathname.startsWith('/supplier') && !location.pathname.startsWith('/customer') && <RealUserHeader />}
 
       <main className="app-main">
         <Routes>

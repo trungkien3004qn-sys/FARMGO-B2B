@@ -12,8 +12,7 @@ import { getPreorderMarket } from '../../services/preorderService';
 import { getActiveUserForRole } from '../../services/authService';
 import { StatusBadge } from '../../components/shared/StatusBadge';
 import { OrderJourneyTracker } from '../../components/shared/OrderJourneyTracker';
-import { OrderHistoryList, type HistoryOrderRow } from '../../components/shared/OrderHistoryList';
-import { getOrderJourney, isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
+import { isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
 import { LucideIcon } from '../../components/shared/LucideIcon';
 import { money } from '../../components/shared/useCatalog';
@@ -35,15 +34,14 @@ const preorderStatusLabels: Record<PreorderStatus, string> = {
   DEPOSITED: 'Đặt cọc thành công',
 };
 
-type FilterKey = 'all' | 'pending' | 'pickup' | 'shipping' | 'history' | 'refund';
+type FilterKey = 'all' | 'pending' | 'pickup' | 'shipping' | 'refund';
 
 const orderFilters: { key: FilterKey; label: string; statuses: Order['status'][] | null }[] = [
   { key: 'all', label: '1. Đang xử lý', statuses: null },
   { key: 'pending', label: '2. Chờ xác nhận', statuses: ['PLACED', 'AGGREGATED'] },
   { key: 'pickup', label: '3. Chờ lấy hàng', statuses: ['SUPPLIER_CONFIRMED'] },
   { key: 'shipping', label: '4. Chờ giao hàng', statuses: ['AT_HUB', 'DISPATCHED'] },
-  { key: 'history', label: '5. Lịch sử', statuses: [] },
-  { key: 'refund', label: '6. Trả hàng / Hoàn tiền', statuses: [] },
+  { key: 'refund', label: '5. Trả hàng / Hoàn tiền', statuses: [] },
 ];
 
 function normalizeSearch(value: string) {
@@ -127,22 +125,6 @@ export function OrdersPage() {
   const claimedOrderIds = new Set((data?.claims ?? []).map(c => c.orderId));
   const keyword = normalizeSearch(query);
   const activeOrders = (data?.orders ?? []).filter(order => !isOrderArchived(order.id, order.status));
-  const archivedOrders = (data?.orders ?? []).filter(order => isOrderArchived(order.id, order.status));
-
-  const historyRows: HistoryOrderRow[] = archivedOrders.map(order => {
-    const j = getOrderJourney(order.id, order.status, order.placedAt);
-    const isCancelled = j.cancelledByTimeout || String(order.status).toUpperCase() === 'CANCELLED';
-    const supNames = [...new Set(order.items.map(i => i.supplierName).filter(Boolean))];
-    return {
-      orderId: order.id,
-      status: isCancelled ? 'CANCELLED' : 'DELIVERED',
-      placedAt: order.placedAt,
-      completedAt: j.cancelledAt || j.milestones.DELIVERED?.completedAt || order.deliveredAt || order.placedAt,
-      partySummary: `Nhà vườn: ${supNames.join(', ') || 'Nhà vườn FARMGO'}${j.carrierName ? ` · ĐVVC: ${j.carrierName}` : ''}`,
-      itemsSummary: order.items.map(i => `${i.quantityKg}kg ${i.productName}`).join(', '),
-      totalVnd: order.totalVnd,
-    };
-  });
 
   const visibleOrders =
     activeOrders.filter(order => {
@@ -311,18 +293,11 @@ export function OrdersPage() {
                 >
                   {option.label}
                   {option.key === 'all' && ` (${activeOrders.length})`}
-                  {option.key === 'history' && ` (${archivedOrders.length})`}
                 </button>
               ))}
             </div>
 
-            {filter.key === 'history' ? (
-              <OrderHistoryList
-                rows={historyRows}
-                title="Lịch sử đơn hàng của bạn"
-                emptyMessage="Chưa có đơn hàng nào đã hoàn thành hoặc đã hủy."
-              />
-            ) : visibleOrders.length === 0 ? (
+            {visibleOrders.length === 0 ? (
               <div className="buyer-ov-empty">
                 <p>
                   {!data.orders.length && !keyword && filter.key === 'all'

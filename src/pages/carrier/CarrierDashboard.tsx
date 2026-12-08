@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { Customer, DeliveryAddress, Order, Supplier } from '../../types';
 import type { PortalSession } from '../../types/portalSession';
 import {
@@ -24,6 +23,7 @@ import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 import { LucideIcon } from '../../components/shared/LucideIcon';
 import { OrderJourneyTracker } from '../../components/shared/OrderJourneyTracker';
 import { OrderHistoryList, type HistoryOrderRow } from '../../components/shared/OrderHistoryList';
+import { UnifiedPortalShell } from '../../components/shared/UnifiedPortalShell';
 import './carrier-dashboard.css';
 
 type CarrierTab = 'pending' | 'dispatched' | 'history' | 'drivers';
@@ -192,42 +192,49 @@ export function CarrierDashboard({
 
   if (loading) return <LoadingSpinner />;
 
+  const tabTitles: Record<CarrierTab, { title: string; subtitle: string }> = {
+    pending: {
+      title: 'Đơn chờ tiếp nhận',
+      subtitle: 'Các đơn đã được Nhà vườn xác nhận & đóng gói, chờ ĐVVC điều phối tài xế trong 30 phút.',
+    },
+    dispatched: {
+      title: 'Đơn đã điều phối & Theo dõi 7 mốc',
+      subtitle: 'Theo dõi trực tiếp tiến độ lấy hàng, vận chuyển và bàn giao của đội xe.',
+    },
+    history: {
+      title: 'Lịch sử đơn hàng',
+      subtitle: 'Danh sách đơn hàng đã hoàn thành hoặc đã hủy. Bấm Xem hồ sơ để tra cứu biên bản 4 bên.',
+    },
+    drivers: {
+      title: 'Đội ngũ Tài xế',
+      subtitle: 'Danh sách tài xế và phương tiện trực thuộc Đơn vị vận chuyển tại Gia Lai.',
+    },
+  };
+
   return (
-    <div className="carrier-shell">
-      <header className="carrier-topbar">
-        <div className="carrier-topbar-inner">
-          <div className="carrier-brand">
-            <span className="carrier-brand-icon">
-              <LucideIcon name="truck" size={20} color="#ffffff" />
-            </span>
-            <div>
-              <h1>{carrierName}</h1>
-              <p>Cổng Đơn Vị Vận Chuyển (Điều phối đơn &amp; Phân công tài xế) · {carrierAddress}</p>
-            </div>
-          </div>
-
-          <div className="carrier-topbar-actions">
-            <Link to="/order-history" className="btn-secondary">
-              <LucideIcon name="clipboardList" size={14} /> Lịch sử Hồ sơ
-            </Link>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => void loadData()}
-            >
-              <LucideIcon name="refreshCw" size={14} /> Làm mới
-            </button>
-            <Link to="/login" className="btn-secondary">
-              Đổi vai trò
-            </Link>
-            <button type="button" className="btn-primary" onClick={onSignOut}>
-              Đăng xuất
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="carrier-main">
+    <UnifiedPortalShell
+      portalTitle="FARMGO Carrier"
+      portalSubtitle="Đơn vị vận chuyển Gia Lai"
+      userName={carrierName}
+      userSubtext={carrierAddress}
+      navItems={[
+        { id: 'pending', label: 'Đơn chờ tiếp nhận', icon: 'clock', badge: pendingOrders.length },
+        { id: 'dispatched', label: 'Đơn đã điều phối', icon: 'truck', badge: dispatchedOrders.length },
+        { id: 'history', label: 'Lịch sử đơn hàng', icon: 'clipboardList', badge: historyOrders.length },
+        { id: 'drivers', label: 'Đội ngũ Tài xế', icon: 'user', badge: DISPATCHABLE_DRIVERS.length },
+      ]}
+      activeNavId={activeTab}
+      onSelectNav={id => setActiveTab(id as CarrierTab)}
+      topbarTitle={tabTitles[activeTab].title}
+      topbarSubtitle={tabTitles[activeTab].subtitle}
+      topbarActions={
+        <button type="button" className="btn-secondary" onClick={() => void loadData()}>
+          <LucideIcon name="refreshCw" size={14} /> Làm mới
+        </button>
+      }
+      onSignOut={onSignOut}
+    >
+      <div className="carrier-main" style={{ padding: 0, maxWidth: 'none' }}>
         {error && <ErrorMessage message={error} />}
         {notice && (
           <div className="carrier-toast" role="status">
@@ -237,55 +244,25 @@ export function CarrierDashboard({
         )}
 
         {/* KPI Cards */}
-        <section className="carrier-kpi-grid">
-          <article className="carrier-kpi-card is-amber">
-            <span>Đơn chờ tiếp nhận (30 phút)</span>
-            <strong>{pendingOrders.length}</strong>
-            <small>Chỉ gửi sang Nhà vườn sau khi ĐVVC nhận</small>
-          </article>
-          <article className="carrier-kpi-card is-green">
-            <span>Đơn đã điều phối tài xế</span>
-            <strong>{dispatchedOrders.length}</strong>
-            <small>Đang đồng bộ 7 mốc với Nhà vườn &amp; Tài xế</small>
-          </article>
-          <article className="carrier-kpi-card is-blue">
-            <span>Đội ngũ tài xế sẵn sàng</span>
-            <strong>{DISPATCHABLE_DRIVERS.length}</strong>
-            <small>Xe tải lạnh &amp; xe tải nội thành</small>
-          </article>
-        </section>
-
-        {/* Tabs */}
-        <nav className="carrier-tabs" aria-label="Điều hướng cổng đơn vị vận chuyển">
-          <button
-            type="button"
-            className={`carrier-tab ${activeTab === 'pending' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('pending')}
-          >
-            <LucideIcon name="clock" size={15} /> Đơn chờ tiếp nhận ({pendingOrders.length})
-          </button>
-          <button
-            type="button"
-            className={`carrier-tab ${activeTab === 'dispatched' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('dispatched')}
-          >
-            <LucideIcon name="truck" size={15} /> Đơn đã điều phối &amp; Theo dõi 7 mốc ({dispatchedOrders.length})
-          </button>
-          <button
-            type="button"
-            className={`carrier-tab ${activeTab === 'history' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('history')}
-          >
-            <LucideIcon name="clipboardList" size={15} /> Lịch sử đơn hàng ({historyOrders.length})
-          </button>
-          <button
-            type="button"
-            className={`carrier-tab ${activeTab === 'drivers' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('drivers')}
-          >
-            <LucideIcon name="user" size={15} /> Đội ngũ Tài xế ({DISPATCHABLE_DRIVERS.length})
-          </button>
-        </nav>
+        {activeTab !== 'history' && (
+          <section className="carrier-kpi-grid">
+            <article className="carrier-kpi-card is-amber">
+              <span>Đơn chờ tiếp nhận (30 phút)</span>
+              <strong>{pendingOrders.length}</strong>
+              <small>Đã được Nhà vườn xác nhận đóng gói</small>
+            </article>
+            <article className="carrier-kpi-card is-green">
+              <span>Đơn đã điều phối tài xế</span>
+              <strong>{dispatchedOrders.length}</strong>
+              <small>Đang đồng bộ 7 mốc với Nhà vườn &amp; Tài xế</small>
+            </article>
+            <article className="carrier-kpi-card is-blue">
+              <span>Đội ngũ tài xế sẵn sàng</span>
+              <strong>{DISPATCHABLE_DRIVERS.length}</strong>
+              <small>Xe tải lạnh nông sản khu vực Gia Lai</small>
+            </article>
+          </section>
+        )}
 
         {/* TAB 1: PENDING ORDERS WAITING FOR CARRIER */}
         {activeTab === 'pending' && (
@@ -517,7 +494,7 @@ export function CarrierDashboard({
             </div>
           </section>
         )}
-      </main>
-    </div>
+      </div>
+    </UnifiedPortalShell>
   );
 }

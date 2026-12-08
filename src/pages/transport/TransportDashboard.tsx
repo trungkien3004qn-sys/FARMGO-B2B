@@ -18,6 +18,7 @@ import { LucideIcon } from '../../components/shared/LucideIcon';
 import { OrderJourneyTracker } from '../../components/shared/OrderJourneyTracker';
 import { getOrderJourney, isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
 import { OrderHistoryList, type HistoryOrderRow } from '../../components/shared/OrderHistoryList';
+import { UnifiedPortalShell } from '../../components/shared/UnifiedPortalShell';
 import type { PortalSession } from '../../types/portalSession';
 import './transport-dashboard.css';
 
@@ -30,7 +31,7 @@ type TransportData = {
   confirmations: SupplierConfirmation[];
 };
 
-type LogiStep = 'overview' | 2 | 3 | 5 | 6;
+type LogiStep = 'overview' | 'history' | 2 | 3 | 5 | 6;
 type OrderCategory = 'grouped' | 'single' | 'bulk';
 type Step6Tab = 'reviews' | 'returns';
 
@@ -261,7 +262,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
   // Step 5: Barcode & 7-Milestone Journey Tracker
   const [barcodeInput, setBarcodeInput] = useState('');
   const [expandedJourneyOrderId, setExpandedJourneyOrderId] = useState<string | null>(null);
-  const [driverScope, setDriverScope] = useState<'assigned' | 'all' | 'history'>('assigned');
+  const [driverScope, setDriverScope] = useState<'assigned' | 'all'>('assigned');
   const [journeyTick, setJourneyTick] = useState(0);
 
   // Step 6: Reviews & Liability Disputes
@@ -583,103 +584,53 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
 
   const activeAppealDispute = disputes.find(d => d.id === appealDisputeId);
 
+  const driverTabTitle: Record<string, { title: string; subtitle: string }> = {
+    '5': { title: 'Đơn Đang Giao', subtitle: 'Cập nhật hành trình 7 mốc, chụp ảnh/video, GPS & xác nhận OTP 2 bên.' },
+    history: { title: 'Lịch Sử Chuyến Giao', subtitle: 'Các chuyến đã giao hoàn tất hoặc đã hủy. Bấm Xem hồ sơ để tra cứu biên bản.' },
+    overview: { title: 'Tổng Quan & Ví Tài Xế', subtitle: 'Theo dõi số dư cước vận chuyển và lịch sử biến động ví.' },
+    '6': { title: 'Đánh Giá & Hậu Mãi 12H', subtitle: 'Xem phản hồi từ quán F&B và theo dõi trách nhiệm bảo quản 12 giờ.' },
+  };
+  const currentTabInfo = driverTabTitle[String(activeStep)] || driverTabTitle['5'];
+
   return (
-    <div className="logihub-portal">
-      {/* TOP NAVBAR */}
-      <header className="logihub-header">
-        <div className="logihub-header-inner">
-          <button type="button" className="logihub-brand" onClick={() => setActiveStep('overview')}>
-            <div className="logihub-brand-icon" aria-hidden="true">
-              <LucideIcon name="truck" size={22} />
-            </div>
-            <div>
-              <h1>
-                FARMGO <span>LogiHub</span>
-              </h1>
-              <p>HỆ THỐNG LOGISTICS NÔNG SẢN B2B</p>
-            </div>
-          </button>
-
-          <div className="logihub-header-right">
-            <button type="button" className="logihub-wallet-pill" onClick={() => setWalletModalOpen(true)}>
-              <span className="logihub-wallet-pill-icon" aria-hidden="true">
-                <LucideIcon name="wallet" size={14} />
-              </span>
-              <span>
-                <small>Ví Nhà Xe</small>
-                <strong>{formatVnd(walletBalance)}</strong>
-              </span>
-            </button>
-
-            <div className="logihub-carrier-meta">
-              <strong>{carrierName}</strong>
-              <small>{carrierTax}</small>
-            </div>
-
-            <button type="button" className="logihub-signout-btn" onClick={onSignOut}>
-              <LucideIcon name="logOut" size={14} /> Thoát
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* STEP WIZARD NAVIGATION BAR */}
-      <nav className="logihub-step-nav" aria-label="Các bước vận chuyển FARMGO LogiHub">
-        <div className="logihub-step-nav-inner">
-          <button
-            type="button"
-            className={`logihub-step-btn ${activeStep === 'overview' ? 'is-active' : ''}`}
-            onClick={() => setActiveStep('overview')}
-          >
-            <LucideIcon name="chartBar" size={15} />
-            <span>Tổng Quan &amp; Ví</span>
-          </button>
-          <span className="logihub-step-sep" aria-hidden="true">›</span>
-
-          <button
-            type="button"
-            className={`logihub-step-btn ${activeStep === 2 ? 'is-active' : ''}`}
-            onClick={() => setActiveStep(2)}
-          >
-            <span className="logihub-step-num">2</span>
-            <span>Gom &amp; Phân Loại Đơn</span>
-          </button>
-          <span className="logihub-step-sep" aria-hidden="true">›</span>
-
-          <button
-            type="button"
-            className={`logihub-step-btn ${activeStep === 3 ? 'is-active' : ''}`}
-            onClick={() => setActiveStep(3)}
-          >
-            <span className="logihub-step-num">3</span>
-            <span>Tối Ưu Lộ Trình</span>
-          </button>
-          <span className="logihub-step-sep" aria-hidden="true">›</span>
-
-          <button
-            type="button"
-            className={`logihub-step-btn ${activeStep === 5 ? 'is-active' : ''}`}
-            onClick={() => setActiveStep(5)}
-          >
-            <span className="logihub-step-num">4</span>
-            <span>Đơn Hàng &amp; Giao Hàng</span>
-          </button>
-          <span className="logihub-step-sep" aria-hidden="true">›</span>
-
-          <button
-            type="button"
-            className={`logihub-step-btn ${activeStep === 6 ? 'is-active' : ''}`}
-            onClick={() => setActiveStep(6)}
-          >
-            <span className="logihub-step-num">6</span>
-            <span>Đánh Giá &amp; Trách Nhiệm 12h</span>
-            {pendingDisputes.length > 0 && <span className="logihub-dispute-dot" aria-label="Có khoản trừ ví cần phản hồi" />}
-          </button>
-        </div>
-      </nav>
-
+    <UnifiedPortalShell
+      portalTitle="FARMGO Driver"
+      portalSubtitle="Cổng Tài xế vận chuyển Gia Lai"
+      userName={carrierName}
+      userSubtext={carrierTax}
+      navItems={[
+        { id: '5', label: 'Đơn đang giao', icon: 'truck', badge: myAssignedOrders.length },
+        { id: 'history', label: 'Lịch sử chuyến', icon: 'clipboardList', badge: myHistoryRows.length },
+        { id: 'overview', label: 'Tổng quan & Ví', icon: 'wallet' },
+        { id: '6', label: 'Đánh giá & 12H', icon: 'star', badge: pendingDisputes.length || undefined },
+      ]}
+      activeNavId={String(activeStep)}
+      onSelectNav={id => setActiveStep(id === '5' ? 5 : id === '6' ? 6 : (id as LogiStep))}
+      topbarTitle={currentTabInfo.title}
+      topbarSubtitle={currentTabInfo.subtitle}
+      topbarActions={
+        <button type="button" className="logihub-wallet-pill" onClick={() => setWalletModalOpen(true)}>
+          <span className="logihub-wallet-pill-icon" aria-hidden="true">
+            <LucideIcon name="wallet" size={14} />
+          </span>
+          <span>
+            <small>Ví Tài Xế</small>
+            <strong>{formatVnd(walletBalance)}</strong>
+          </span>
+        </button>
+      }
+      onSignOut={onSignOut}
+    >
+      <div className="logihub-portal" style={{ background: 'transparent', minHeight: 'auto' }}>
       {/* MAIN CONTENT */}
-      <main className="logihub-main" id="transport-main" tabIndex={-1}>
+      <div className="logihub-main" id="transport-main" tabIndex={-1} style={{ padding: 0, maxWidth: 'none' }}>
+        {activeStep === 'history' && (
+          <OrderHistoryList
+            rows={myHistoryRows}
+            title={`Lịch sử chuyến giao — ${activeDriver?.name || carrierName}`}
+            emptyMessage="Chưa có chuyến giao nào đã hoàn thành hoặc đã hủy."
+          />
+        )}
         {error && <ErrorMessage message={error} onRetry={() => void loadData()} />}
         {notice && (
           <div className="logihub-notice" role="status">
@@ -1291,28 +1242,10 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                       return !isOrderArchived(lo?.id || o.id, lo?.status);
                     }).length})
                   </button>
-                  <button
-                    type="button"
-                    className={driverScope === 'history' ? 'btn-lh-primary' : 'btn-lh-secondary'}
-                    onClick={() => setDriverScope('history')}
-                  >
-                    Lịch sử chuyến ({myHistoryRows.length})
-                  </button>
-                  <button type="button" className="btn-lh-secondary" onClick={() => setActiveStep(6)}>
-                    Xem Đánh Giá &amp; 12H (Bước 6) <LucideIcon name="arrowRight" size={14} />
-                  </button>
                 </div>
               </div>
 
-              {driverScope === 'history' ? (
-                <div style={{ padding: '14px' }}>
-                  <OrderHistoryList
-                    rows={myHistoryRows}
-                    title={`Lịch sử chuyến giao — ${activeDriver?.name || carrierName}`}
-                    emptyMessage="Chưa có chuyến giao nào đã hoàn thành hoặc đã hủy."
-                  />
-                </div>
-              ) : (() => {
+              {(() => {
                 void journeyTick;
                 const activeCombined = combinedOrders.filter(order => {
                   const liveOrder = data.orders.find(o => o.id.toUpperCase() === order.id);
@@ -1616,7 +1549,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
             )}
           </>
         )}
-      </main>
+      </div>
 
       {/* ==================== MODAL 1: VÍ NHÀ XE ==================== */}
       {walletModalOpen && (
@@ -1800,6 +1733,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
           </form>
         </div>
       )}
-    </div>
+      </div>
+    </UnifiedPortalShell>
   );
 }
