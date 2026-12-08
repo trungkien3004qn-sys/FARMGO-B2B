@@ -507,3 +507,43 @@ body:has(.seller-listing-dialog[open]) { overflow: hidden; }
     grid-template-columns: 1fr;
   }
 }
+
+/* UI-24: Seller footer spacing and horizontal alignment with .seller-content */
+.seller-workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.seller-content {
+  flex: 1 0 auto;
+}
+
+.seller-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 18px 26px;
+  border-top: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 0.84rem;
+}
+
+.seller-footer > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.seller-footer strong {
+  color: #0f172a;
+}
+
+@media (max-width: 760px) {
+  .seller-footer {
+    padding: 16px;
+  }
+}
