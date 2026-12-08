@@ -173,9 +173,6 @@ export function UnifiedPortalShell({
         </nav>
 
         <div className="ups-sidebar-footer">
-          <div className="ups-demo-pill" role="note">
-            Chế độ demo: dữ liệu &amp; giao dịch giả lập
-          </div>
           <button type="button" className="ups-signout-btn" onClick={onSignOut}>
             <LucideIcon name="logOut" size={15} /> Đăng xuất
           </button>

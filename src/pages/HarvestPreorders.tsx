@@ -20,9 +20,10 @@ type Order = Market['orders'][number];
 type Panel = { kind: 'new' | 'request' } | { kind: 'lot' | 'buy' | 'close'; id: string } | { kind: 'order'; id: string };
 const statuses: Record<PreorderStatus, string> = {
   PENDING: 'Chờ xác nhận',
-  CONFIRMED: 'Đã xác nhận · Chờ cọc',
-  DEPOSITED: 'Đã cọc 10% · Chờ Nhà vườn duyệt',
-  SELLER_CONFIRMED: 'Nhà vườn đã xác nhận',
+  CONFIRMED: 'Chờ đặt cọc',
+  DEPOSITED: 'Chờ nhà vườn xác nhận',
+  SELLER_ACCEPTED: 'Đang chuẩn bị hàng',
+  SELLER_CONFIRMED: 'Chờ vận chuyển',
 };
 const kg = (value: number) => value.toLocaleString('vi-VN') + ' kg';
 const day = (value: string) => value.slice(0, 10).split('-').reverse().join('/');
@@ -65,7 +66,7 @@ function OrderSummary({ order, lot, seller }: { order: Order; lot: Lot; seller?:
       <span>{seller ? order.customerName ?? order.customerId : lot.supplierName} · Thu hoạch {day(lot.harvestDate)}</span></div>
     <div><span className="harvest-badge">{statuses[order.status]}</span>
       <span>Giá trị {money(order.totalVnd)}</span>
-      <strong>{order.status === 'DEPOSITED' || order.status === 'SELLER_CONFIRMED' ? 'Đã ký quỹ' : 'Ký quỹ dự kiến'} {money(order.depositVnd)}</strong>
+      <strong>{order.status === 'DEPOSITED' || order.status === 'SELLER_ACCEPTED' || order.status === 'SELLER_CONFIRMED' ? 'Đã ký quỹ' : 'Ký quỹ dự kiến'} {money(order.depositVnd)}</strong>
     </div>
   </div>;
 }
@@ -167,38 +168,14 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
   return <main className={`harvest-page${seller ? ' harvest-seller' : ''}`}>
     <header className="harvest-banner"><div>
       <h1>{seller ? 'Đăng bán trước thu hoạch' : 'Lô hàng đặt trước từ nhà vườn'}</h1>
-      <p>{seller ? 'Quản lý sản lượng dự kiến, hao hụt và đơn đặt cọc theo từng lô.' : 'Chọn lô sắp thu hoạch và ký quỹ 10% sau khi xác nhận đơn.'}</p>
-    </div><button type="button" onClick={() => show({ kind: seller ? 'new' : 'request' })}>{seller ? '+ Thêm lô mới' : '+ Yêu cầu riêng'}</button></header>
-    <p className="harvest-caption">Hợp đồng bao tiêu nông sản &amp; Tiền ký quỹ bảo đảm</p>
-    {seller && (
-      <div
-        role="note"
-        style={{
-          marginBottom: '16px',
-          padding: '12px 16px',
-          borderRadius: '10px',
-          background: '#f0fdf4',
-          border: '1px solid #bbf7d0',
-          color: '#166534',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '10px',
-          fontSize: '0.9rem',
-        }}
-      >
-        <span>
-          Mục này chỉ quản lý <strong>các lô hàng đăng bán trước</strong>. Đơn đặt trước từ khách mua ({data.orders.length}) được xử lý tại <strong>Xử lý đơn hàng → Lô đặt trước</strong>.
-        </span>
-        <Link
-          to="/supplier/orders?tab=preorder"
-          style={{ fontWeight: 700, color: '#15803d', textDecoration: 'underline' }}
-        >
-          Mở tab Lô đặt trước →
+    </div><div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+      {seller && (
+        <Link to="/supplier/orders?tab=preorder" className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', padding: '10px 14px', borderRadius: '10px', textDecoration: 'none', fontWeight: 600 }}>
+          Đơn đặt trước ({data.orders.length}) →
         </Link>
-      </div>
-    )}
+      )}
+      <button type="button" onClick={() => show({ kind: seller ? 'new' : 'request' })}>{seller ? '+ Thêm lô mới' : '+ Yêu cầu riêng'}</button>
+    </div></header>
     {error && <ErrorMessage message={error} />}
     {notice && <p role="status">{notice}</p>}
     <div className="harvest-section-head"><h2>{seller ? 'Lô của nhà vườn' : 'Lô đang mở đặt trước'}</h2>

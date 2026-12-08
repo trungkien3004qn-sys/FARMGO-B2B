@@ -37,6 +37,11 @@ export class PreordersController {
     return this.preordersService.depositPreorder(id);
   }
 
+  @Post('orders/:id/seller-accept')
+  sellerAcceptPreorder(@Param('id') id: string) {
+    return this.preordersService.sellerAcceptPreorder(id);
+  }
+
   @Post('orders/:id/seller-confirm')
   sellerConfirmPreorder(@Param('id') id: string) {
     return this.preordersService.sellerConfirmPreorder(id);

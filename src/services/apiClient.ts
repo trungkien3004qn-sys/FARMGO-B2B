@@ -331,6 +331,12 @@ export const api = {
     });
   },
 
+  async sellerAcceptPreorderOrder(id: string): Promise<any> {
+    return request(`/preorders/orders/${encodeURIComponent(id)}/seller-accept`, {
+      method: 'POST',
+    });
+  },
+
   async sellerConfirmPreorderOrder(id: string): Promise<any> {
     return request(`/preorders/orders/${encodeURIComponent(id)}/seller-confirm`, {
       method: 'POST',

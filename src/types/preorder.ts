@@ -1,5 +1,5 @@
 export type LotColor = 'gold' | 'green' | 'red';
-export type PreorderStatus = 'PENDING' | 'CONFIRMED' | 'DEPOSITED' | 'SELLER_CONFIRMED';
+export type PreorderStatus = 'PENDING' | 'CONFIRMED' | 'DEPOSITED' | 'SELLER_ACCEPTED' | 'SELLER_CONFIRMED';
 
 export interface NewHarvestLot {
   title: string;

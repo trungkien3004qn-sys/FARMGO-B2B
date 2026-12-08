@@ -61,11 +61,6 @@ export function AdminDashboard({ displayName, onSignOut }: { displayName: string
         </section>)}
       </nav>
       <div className="admin-sidebar-foot">
-        <div className="admin-sidebar-meta">
-          <div><span>FARMGO Hub</span><strong><i/> CHẾ ĐỘ DEMO</strong></div>
-          <div><span>Hệ thống</span><strong>Mô phỏng nội bộ</strong></div>
-          <small>Dữ liệu &amp; giao dịch giả lập</small>
-        </div>
         <button type="button" className="admin-signout-btn" onClick={onSignOut}>
           <LucideIcon name="logOut" size={15}/> Đăng xuất
         </button>

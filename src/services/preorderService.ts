@@ -12,7 +12,7 @@ export const preorderOtp = '000000';
 export const depositFor = (total: number) => Math.round(total / 10);
 export const saleableKg = (expected: number, loss: number) => expected - Math.ceil(expected * loss / 100);
 export const depositedFor = (orders: Preorder[], lotId: string) =>
-  orders.filter(order => order.lotId === lotId && (order.status === 'DEPOSITED' || order.status === 'SELLER_CONFIRMED'));
+  orders.filter(order => order.lotId === lotId && (order.status === 'DEPOSITED' || order.status === 'SELLER_ACCEPTED' || order.status === 'SELLER_CONFIRMED'));
 const reservedKg = (orders: Preorder[]) => orders.reduce((sum, order) => sum + order.quantityKg, 0);
 
 function mutate<T>(type: 'DATA_CHANGED', action: (state: DemoState) => T): Promise<T> {
@@ -295,6 +295,25 @@ export async function depositPreorder(id: string) {
     /* ignore offline */
   }
   return order;
+}
+
+export async function sellerAcceptPreorder(id: string) {
+  const updated = await mutate('DATA_CHANGED', state => {
+    const orders = state.preorders ?? [];
+    const found = orders.find(row => row.id === id);
+    if (found && found.status !== 'SELLER_CONFIRMED') {
+      found.status = 'SELLER_ACCEPTED';
+      return found;
+    }
+    return null;
+  });
+  try {
+    const remote = await api.sellerAcceptPreorderOrder(id);
+    if (remote) return remote;
+  } catch {
+    /* ignore offline */
+  }
+  return updated;
 }
 
 export async function sellerConfirmPreorder(id: string) {

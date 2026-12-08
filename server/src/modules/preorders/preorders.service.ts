@@ -242,6 +242,19 @@ export class PreordersService implements OnModuleInit {
     });
   }
 
+  async sellerAcceptPreorder(id: string) {
+    await this.ensureTablesExist();
+    const existing = await this.prisma.preorder.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Không tìm thấy đơn đặt trước.');
+    if (existing.status === 'SELLER_CONFIRMED') return existing;
+    return this.prisma.preorder.update({
+      where: { id },
+      data: {
+        status: 'SELLER_ACCEPTED',
+      },
+    });
+  }
+
   async sellerConfirmPreorder(id: string) {
     await this.ensureTablesExist();
     const existing = await this.prisma.preorder.findUnique({
