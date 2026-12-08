@@ -7,7 +7,7 @@ import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 
 const orderLabels = { PLACED: 'Đã đặt đơn', AGGREGATED: 'Đã gom đơn', SUPPLIER_CONFIRMED: 'Nhà vườn đã xác nhận',
   AT_HUB: 'Hàng đã tới điểm gom', DISPATCHED: 'Đang giao hàng', DELIVERED: 'Đã giao hàng' };
-const preorderLabels = { PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận, chờ cọc', DEPOSITED: 'Đã đặt cọc' };
+const preorderLabels = { PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận, chờ cọc', DEPOSITED: 'Đã đặt cọc', SELLER_CONFIRMED: 'Nhà vườn đã xác nhận' };
 
 type Notice = { id: string; title: string; description: string; href: string; date?: string };
 type Receipt = { viewedAt: number; read: boolean };

@@ -10,7 +10,8 @@ const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', ye
 export const preorderOtp = '000000';
 export const depositFor = (total: number) => Math.round(total / 10);
 export const saleableKg = (expected: number, loss: number) => expected - Math.ceil(expected * loss / 100);
-export const depositedFor = (orders: Preorder[], lotId: string) => orders.filter(order => order.lotId === lotId && order.status === 'DEPOSITED');
+export const depositedFor = (orders: Preorder[], lotId: string) =>
+  orders.filter(order => order.lotId === lotId && (order.status === 'DEPOSITED' || order.status === 'SELLER_CONFIRMED'));
 const reservedKg = (orders: Preorder[]) => orders.reduce((sum, order) => sum + order.quantityKg, 0);
 
 function mutate<T>(type: 'DATA_CHANGED', action: (state: DemoState) => T): Promise<T> {
@@ -273,7 +274,7 @@ export async function depositPreorder(id: string) {
     const orders = state.preorders ?? [];
     const found = entity(orders, id);
     actor(state, 'CUSTOMER', found.customerId);
-    if (found.status === 'DEPOSITED') return found;
+    if (found.status === 'DEPOSITED' || found.status === 'SELLER_CONFIRMED') return found;
     check(found.status === 'CONFIRMED', 'Xác nhận đơn trước khi đặt cọc.');
     const lot = entity(state.harvestLots ?? [], found.lotId);
     check(!lot.completedAt, 'Lô đã đóng nhận đặt trước.');
@@ -293,6 +294,25 @@ export async function depositPreorder(id: string) {
     /* ignore offline */
   }
   return order;
+}
+
+export async function sellerConfirmPreorder(id: string) {
+  const updated = await mutate('DATA_CHANGED', state => {
+    const orders = state.preorders ?? [];
+    const found = orders.find(row => row.id === id);
+    if (found) {
+      found.status = 'SELLER_CONFIRMED';
+      return found;
+    }
+    return null;
+  });
+  try {
+    const remote = await api.sellerConfirmPreorderOrder(id);
+    if (remote) return remote;
+  } catch {
+    /* ignore offline */
+  }
+  return updated;
 }
 
 export async function submitHarvestRequest(input: Omit<HarvestRequest, 'id' | 'customerId'>) {

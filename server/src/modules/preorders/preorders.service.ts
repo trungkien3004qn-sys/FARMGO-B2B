@@ -198,14 +198,27 @@ export class PreordersService implements OnModuleInit {
   }
 
   async depositPreorder(id: string) {
+    await this.ensureTablesExist();
     const existing = await this.prisma.preorder.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Không tìm thấy đơn đặt trước.');
-    if (existing.status === 'DEPOSITED') return existing;
+    if (existing.status === 'DEPOSITED' || existing.status === 'SELLER_CONFIRMED') return existing;
     return this.prisma.preorder.update({
       where: { id },
       data: {
         status: 'DEPOSITED',
         depositedAt: new Date().toISOString(),
+      },
+    });
+  }
+
+  async sellerConfirmPreorder(id: string) {
+    await this.ensureTablesExist();
+    const existing = await this.prisma.preorder.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Không tìm thấy đơn đặt trước.');
+    return this.prisma.preorder.update({
+      where: { id },
+      data: {
+        status: 'SELLER_CONFIRMED',
       },
     });
   }
