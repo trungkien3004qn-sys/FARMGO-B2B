@@ -1249,8 +1249,10 @@
 }
 
 .logihub-barcode-bar {
+  --logihub-dark-ink: #f8fafc;
+  --logihub-dark-muted: #cbd5e1;
   background: linear-gradient(135deg, #0f172a, #1e293b);
-  color: #ffffff;
+  color: var(--logihub-dark-ink);
   border-radius: 16px;
   padding: 20px 22px;
   display: flex;
@@ -1263,6 +1265,7 @@
 .logihub-barcode-bar h3 {
   margin: 0;
   font-size: 1.05rem;
+  color: var(--logihub-dark-ink);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1271,7 +1274,7 @@
 .logihub-barcode-bar p {
   margin: 4px 0 0;
   font-size: 0.8rem;
-  color: #cbd5e1;
+  color: var(--logihub-dark-muted);
 }
 
 .logihub-barcode-form {
@@ -1287,12 +1290,18 @@
   border-radius: 9px;
   border: 1px solid #475569;
   background: #1e293b;
-  color: #ffffff;
+  color: var(--logihub-dark-ink);
   font-size: 0.86rem;
 }
 
-.logihub-barcode-form input:focus {
-  outline: none;
+.logihub-barcode-form input::placeholder {
+  color: var(--logihub-dark-muted);
+  opacity: 1;
+}
+
+.logihub-barcode-form input:focus-visible {
+  outline: 2px solid #34d399;
+  outline-offset: 2px;
   border-color: #34d399;
 }
 

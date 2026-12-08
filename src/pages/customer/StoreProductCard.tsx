@@ -11,6 +11,7 @@ import { ProductCondition } from './ProductCondition';
 import { StoreIcon } from './StoreIcon';
 import { LucideIcon } from '../../components/shared/LucideIcon';
 import { calculateWholesaleDiscountPercent, calculateWholesaleUnitPrice } from '../../services/pricingService';
+import { getProductCertifications } from './certifications';
 
 interface StoreProductCardProps {
   product: CustomerProduct;
@@ -24,7 +25,7 @@ export function StoreProductCard({ product, compareCount }: StoreProductCardProp
   const [justAdded, setJustAdded] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<'add' | 'buy' | null>(null);
-  const certification = product.supplier.certifications?.[0];
+  const certification = getProductCertifications(product)[0];
 
   const isOutOfStock = product.availableKg <= 0;
   const isInputValid = Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= product.availableKg;

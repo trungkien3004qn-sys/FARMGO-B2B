@@ -585,10 +585,10 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
   const activeAppealDispute = disputes.find(d => d.id === appealDisputeId);
 
   const driverTabTitle: Record<string, { title: string; subtitle: string }> = {
-    '5': { title: 'Đơn Đang Giao', subtitle: 'Cập nhật hành trình 7 mốc, chụp ảnh/video, GPS & xác nhận OTP 2 bên.' },
-    history: { title: 'Lịch Sử Chuyến Giao', subtitle: 'Các chuyến đã giao hoàn tất hoặc đã hủy. Bấm Xem hồ sơ để tra cứu biên bản.' },
-    overview: { title: 'Tổng Quan & Ví Tài Xế', subtitle: 'Theo dõi số dư cước vận chuyển và lịch sử biến động ví.' },
-    '6': { title: 'Đánh Giá & Hậu Mãi 12H', subtitle: 'Xem phản hồi từ quán F&B và theo dõi trách nhiệm bảo quản 12 giờ.' },
+    '5': { title: 'Đơn Đang Giao', subtitle: 'Mô phỏng demo: cập nhật hành trình 7 mốc, ảnh/GPS và xác nhận OTP 2 bên.' },
+    history: { title: 'Lịch Sử Chuyến Giao', subtitle: 'Các chuyến đã giao hoàn tất hoặc đã hủy trong phiên demo. Bấm Xem hồ sơ để tra cứu.' },
+    overview: { title: 'Tổng Quan & Ví Tài Xế (Demo)', subtitle: 'Theo dõi số dư cước vận chuyển giả lập và lịch sử biến động ví.' },
+    '6': { title: 'Đánh Giá & Hậu Mãi 12H', subtitle: 'Xem phản hồi từ quán F&B và theo dõi trách nhiệm bảo quản 12 giờ (mô phỏng).' },
   };
   const currentTabInfo = driverTabTitle[String(activeStep)] || driverTabTitle['5'];
 
@@ -614,7 +614,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
             <LucideIcon name="wallet" size={14} />
           </span>
           <span>
-            <small>Ví Tài Xế</small>
+            <small>Ví Tài Xế (Demo)</small>
             <strong>{formatVnd(walletBalance)}</strong>
           </span>
         </button>
@@ -1203,9 +1203,9 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
             <div className="logihub-barcode-bar">
               <div>
                 <h3>
-                  <LucideIcon name="qrCode" size={20} color="#34d399" /> Quét Mã Đơn Hàng (Barcode Scanner) Xác Nhận Giao
+                  <LucideIcon name="qrCode" size={20} color="#34d399" /> Quét Mã Đơn Hàng (Mô phỏng Demo) Xác Nhận Giao
                 </h3>
-                <p>Nhập hoặc quét mã vận đơn (VD: {combinedOrders[0]?.id || 'FSC-8801'}) để xác nhận giao hàng &amp; cộng phí cước vào Ví Nhà Xe</p>
+                <p>Nhập mã vận đơn demo (VD: {combinedOrders[0]?.id || 'FSC-8801'}) để mô phỏng xác nhận giao hàng và cộng cước vào Ví Nhà Xe (không thu tiền thật).</p>
               </div>
               <form className="logihub-barcode-form" onSubmit={handleBarcodeSubmit}>
                 <input

@@ -126,7 +126,7 @@ export function SellerOrders() {
             <LucideIcon name="refreshCw" size={14} /> Làm mới
           </button>
           <span className="seller-chip" style={{ background: '#dcfce7', color: '#15803d', fontWeight: 600 }}>
-            ● Đồng bộ thời gian thực 3 bên
+            ● Đồng bộ mô phỏng 3 bên (Demo)
           </span>
         </div>
       </div>

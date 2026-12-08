@@ -12,13 +12,19 @@ export function SellerLayout({ children }: { children: ReactNode }) {
     session: await api.getDemoSession(),
     suppliers: await api.getSuppliers(),
     profiles: await api.getBusinessProfiles(),
+    orders: await api.getAllOrders(),
   }));
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [notice, setNotice] = useState('');
+  const [noticeOpen, setNoticeOpen] = useState(false);
   const navigate = useNavigate();
   const activeSellerUser = getActiveUserForRole('SUPPLIER');
   const activeSupplierId = activeSellerUser?.id || state.data?.session.activeSupplierId;
+  const supplierOrders = (state.data?.orders ?? []).filter(
+    order =>
+      order.items.some(item => item.supplierId === activeSupplierId) &&
+      order.status !== 'DELIVERED'
+  );
   const supplier = state.data?.suppliers.find(item => item.id === activeSupplierId);
   const displaySupplierName = activeSellerUser?.name || supplier?.name || 'Nhà cung cấp';
   const displaySupplierRegion = activeSellerUser?.address || supplier?.regionLabel || 'Gia Lai';
@@ -71,8 +77,14 @@ export function SellerLayout({ children }: { children: ReactNode }) {
           <input id="seller-search" placeholder="Tìm sản phẩm, mã SKU, báo giá…" value={query} onChange={event => setQuery(event.target.value)}/>
           <button aria-label="Tìm kiếm"><LucideIcon name="search" size={16}/></button>
         </form>
-        <button className="seller-notify" onClick={() => setNotice('Bạn có thông báo cập nhật đơn hàng nông sản mới trên hệ thống.')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-          <LucideIcon name="bell" size={15}/> Thông báo đơn mới
+        <button
+          type="button"
+          className="seller-notify"
+          aria-expanded={noticeOpen}
+          onClick={() => setNoticeOpen(open => !open)}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+        >
+          <LucideIcon name="bell" size={15}/> Thông báo đơn mới ({supplierOrders.length})
         </button>
         <Link className="seller-user" to="/supplier/profile">
           <span>{displaySupplierName.charAt(0) || 'N'}</span>
@@ -106,9 +118,18 @@ export function SellerLayout({ children }: { children: ReactNode }) {
           </Link>
         </div>
       )}
-      {notice && <div className="seller-notice" role="status">
-        {notice}
-        <button onClick={() => setNotice('')} aria-label="Đóng thông báo"><LucideIcon name="x" size={14}/></button>
+      {noticeOpen && <div className="seller-notice" role="status">
+        <span>
+          {supplierOrders.length > 0 ? (
+            <>
+              Hiện có <strong>{supplierOrders.length}</strong> đơn hàng đang xử lý (mới nhất: <strong>#{supplierOrders[0].id}</strong>).{' '}
+              <Link to="/supplier/orders" onClick={() => setNoticeOpen(false)}>Mở danh sách đơn</Link>
+            </>
+          ) : (
+            'Chưa có thông báo đơn mới cho nhà vườn trong phiên demo hiện tại.'
+          )}
+        </span>
+        <button type="button" onClick={() => setNoticeOpen(false)} aria-label="Đóng thông báo"><LucideIcon name="x" size={14}/></button>
       </div>}
       {state.error && <p role="alert">{state.error}</p>}
       <div className="seller-content" id="seller-main" tabIndex={-1}>{children}</div>

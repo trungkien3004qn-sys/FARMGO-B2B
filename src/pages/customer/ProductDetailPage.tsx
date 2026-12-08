@@ -80,8 +80,11 @@ export function ProductDetailPage() {
     quantity >= 1 &&
     quantity <= product.availableKg &&
     Number.isSafeInteger(quantity * product.publicPricePerKg);
-  const trueCost = valid ? calculateTrueCost(product.publicPricePerKg, quantity, product.qc) : null;
-  const certification = product.supplier.certifications?.[0];
+  const detailDiscountPct = calculateWholesaleDiscountPercent(quantity);
+  const detailUnitPrice = calculateWholesaleUnitPrice(product.publicPricePerKg, quantity);
+  const detailSavedTotal = Math.max(0, (product.publicPricePerKg - detailUnitPrice) * quantity);
+  const trueCost = valid ? calculateTrueCost(detailUnitPrice, quantity, product.qc) : null;
+  const certification = product.certifications?.[0] ?? product.supplier.certifications?.[0];
 
   const handleStep = (delta: number) => {
     setQuantity(prev => {
@@ -184,46 +187,39 @@ export function ProductDetailPage() {
             </div>
 
             {/* Fintech Pricing Block */}
-            {(() => {
-              const detailDiscountPct = calculateWholesaleDiscountPercent(quantity);
-              const detailUnitPrice = calculateWholesaleUnitPrice(product.publicPricePerKg, quantity);
-              const detailSavedTotal = Math.max(0, (product.publicPricePerKg - detailUnitPrice) * quantity);
-              return (
-                <div className="taste-price-card">
-                  <div className="price-primary-row">
-                    <span className="price-tag-b2b">
-                      {detailDiscountPct > 0 ? `Giá sỉ ưu đãi (${quantity}kg)` : 'Giá sỉ niêm yết trực tiếp'}
-                    </span>
-                    <div className="price-number-wrap" style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
-                      <span className="price-huge">{money(detailUnitPrice)}</span>
-                      <span className="price-unit">/kg</span>
-                      {detailDiscountPct > 0 && detailUnitPrice < product.publicPricePerKg && (
-                        <del style={{ fontSize: '1rem', color: '#94a3b8', fontWeight: 500 }}>
-                          {money(product.publicPricePerKg)}/kg
-                        </del>
-                      )}
-                    </div>
-                  </div>
-                  {detailSavedTotal > 0 ? (
-                    <div style={{ marginTop: '6px', display: 'inline-block', padding: '4px 10px', borderRadius: '8px', background: '#dcfce7', color: '#15803d', fontWeight: 700, fontSize: '0.84rem' }}>
-                      Giảm sỉ -{money(detailSavedTotal)} cho {quantity}kg (tiết kiệm {money(product.publicPricePerKg - detailUnitPrice)}/kg)
-                    </div>
-                  ) : (
-                    <div style={{ marginTop: '4px', fontSize: '0.8rem', color: '#64748b' }}>
-                      Mua từ 10kg giảm {money(Math.max(100, Math.round(product.publicPricePerKg * 0.01)))}/kg (mỗi +5kg giảm thêm)
-                    </div>
-                  )}
-                  {trueCost && (
-                    <div className="price-truecost-banner">
-                      <span className="truecost-icon"><LucideIcon name="sparkles" size={15} /></span>
-                      <span>
-                        True-Cost: <strong>{money(trueCost.costPerUsableKg)}</strong>/kg dùng được (Sau khi bù hao hụt QC)
-                      </span>
-                    </div>
+            <div className="taste-price-card">
+              <div className="price-primary-row">
+                <span className="price-tag-b2b">
+                  {detailDiscountPct > 0 ? `Giá sỉ ưu đãi (${quantity}kg)` : 'Giá sỉ niêm yết trực tiếp'}
+                </span>
+                <div className="price-number-wrap" style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
+                  <span className="price-huge">{money(detailUnitPrice)}</span>
+                  <span className="price-unit">/kg</span>
+                  {detailDiscountPct > 0 && detailUnitPrice < product.publicPricePerKg && (
+                    <del style={{ fontSize: '1rem', color: '#64748b', fontWeight: 500 }}>
+                      {money(product.publicPricePerKg)}/kg
+                    </del>
                   )}
                 </div>
-              );
-            })()}
+              </div>
+              {detailSavedTotal > 0 ? (
+                <div style={{ marginTop: '6px', display: 'inline-block', padding: '4px 10px', borderRadius: '8px', background: '#dcfce7', color: '#15803d', fontWeight: 700, fontSize: '0.84rem' }}>
+                  Giảm sỉ -{money(detailSavedTotal)} cho {quantity}kg (tiết kiệm {money(product.publicPricePerKg - detailUnitPrice)}/kg)
+                </div>
+              ) : (
+                <div style={{ marginTop: '4px', fontSize: '0.8rem', color: '#475569' }}>
+                  Mua từ 10kg giảm {money(Math.max(100, Math.round(product.publicPricePerKg * 0.01)))}/kg (mỗi +5kg giảm thêm)
+                </div>
+              )}
+              {trueCost && (
+                <div className="price-truecost-banner">
+                  <span className="truecost-icon"><LucideIcon name="checkCircle" size={15} /></span>
+                  <span>
+                    True-Cost: <strong>{money(trueCost.costPerUsableKg)}/kg</strong> dùng được (theo giá {money(detailUnitPrice)}/kg và tỷ lệ thịt {product.qc?.yieldPercent ?? 100}% QC)
+                  </span>
+                </div>
+              )}
+            </div>
 
             {/* Supplier Profile Card */}
             <div className="taste-supplier-card">

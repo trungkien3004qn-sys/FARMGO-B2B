@@ -242,14 +242,23 @@ export function BuyerHomePage() {
     setFilter({ distance: '', rating: '', ripeness: '', priceMin: '', priceMax: '', category: '', area: '' });
   const sliderMaxVal = filter.priceMax ? Math.min(PRICE_SLIDER_MAX, Number(filter.priceMax) || PRICE_SLIDER_MAX) : PRICE_SLIDER_MAX;
 
+  const activeSupplierCount = new Set(products.map(p => p.supplierId)).size;
+  const activeProductCount = products.length;
+
   return (
     <div className="buyer-home">
       <div className="home-intro">
         <div>
-          <h1>Nguồn nông sản sạch từ 120+ hợp tác xã &amp; nhà vườn</h1>
-          <p>Giá sỉ vụ mùa ổn định cho quán F&amp;B. Giao tận bếp trong 24 giờ, thanh toán minh bạch qua ví FarmGoPay.</p>
+          <h1>
+            {activeSupplierCount > 0
+              ? `Nguồn nông sản sạch từ ${activeSupplierCount} hợp tác xã & nhà vườn đang mở bán`
+              : 'Nguồn nông sản sạch trực tiếp từ hợp tác xã & nhà vườn'}
+          </h1>
+          <p>Giá sỉ vụ mùa ổn định cho quán F&amp;B. Giao tận bếp trong 24 giờ, thanh toán mô phỏng qua ví FarmGoPay (demo).</p>
         </div>
-        <Link className="home-primary-action" to="/customer/catalog">Xem 85+ nguồn hàng đang mở bán</Link>
+        <Link className="home-primary-action" to="/customer/catalog">
+          {activeProductCount > 0 ? `Xem ${activeProductCount} nguồn hàng đang mở bán` : 'Xem nguồn hàng đang mở bán'}
+        </Link>
       </div>
       <section className="store-showcase" aria-label="Khám phá nông sản">
         <nav className="store-category-menu" aria-label="Danh mục nông sản">
@@ -283,7 +292,22 @@ export function BuyerHomePage() {
           }}
         >
           <Link className="store-banner-image" to={banner.href}>
-            <img src={import.meta.env.BASE_URL + 'banners/' + banner.image} alt={banner.label} width={1672} height={941} fetchPriority="high" decoding="async" />
+            <picture>
+              <source
+                media="(max-width: 768px)"
+                srcSet={`${import.meta.env.BASE_URL}banners/${banner.image.replace(/\.jpg$/, '-mobile.webp')}`}
+                type="image/webp"
+              />
+              <img
+                src={import.meta.env.BASE_URL + 'banners/' + banner.image}
+                alt={banner.label.replace(/120\+\s*/g, activeSupplierCount > 0 ? `${activeSupplierCount} ` : '')}
+                width={1280}
+                height={720}
+                sizes="(max-width: 768px) 100vw, 960px"
+                fetchPriority="high"
+                decoding="async"
+              />
+            </picture>
           </Link>
           <div className="store-banner-controls" aria-label="Điều khiển banner">
             <button type="button" className="store-banner-arrow" aria-label="Banner trước" onClick={() => setActiveBanner(current => (current + banners.length - 1) % banners.length)}><StoreIcon name="chevronLeft" /></button>

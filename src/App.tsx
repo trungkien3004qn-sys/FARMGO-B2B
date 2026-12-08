@@ -1,16 +1,48 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { SupplierDashboard } from './pages/supplier/SupplierDashboard';
-import { CustomerMarketplace } from './pages/customer/CustomerMarketplace';
-import { AdminPortalApp, CarrierPortalApp, TransportPortalApp } from './pages/auth/PortalApps';
-import { FarmBioPage } from './pages/FarmBioPage';
-import { OrderFarmsQrPage } from './pages/OrderFarmsQrPage';
-import { OrderDossierPage } from './pages/OrderDossierPage';
-import { OrderHistoryArchivePage } from './pages/OrderHistoryArchivePage';
-import { UnifiedAuthPage } from './pages/auth/UnifiedAuthPage';
 import { RealUserHeader } from './components/shared/RealUserHeader';
+import { LoadingSpinner } from './components/shared/Feedback';
 import { getStoredUser } from './services/apiClient';
 import { getActiveUserForRole, subscribeAuth } from './services/authService';
+
+const SupplierDashboard = lazy(() =>
+  import('./pages/supplier/SupplierDashboard').then(m => ({ default: m.SupplierDashboard }))
+);
+const CustomerMarketplace = lazy(() =>
+  import('./pages/customer/CustomerMarketplace').then(m => ({ default: m.CustomerMarketplace }))
+);
+const AdminPortalApp = lazy(() =>
+  import('./pages/auth/PortalApps').then(m => ({ default: m.AdminPortalApp }))
+);
+const CarrierPortalApp = lazy(() =>
+  import('./pages/auth/PortalApps').then(m => ({ default: m.CarrierPortalApp }))
+);
+const TransportPortalApp = lazy(() =>
+  import('./pages/auth/PortalApps').then(m => ({ default: m.TransportPortalApp }))
+);
+const FarmBioPage = lazy(() =>
+  import('./pages/FarmBioPage').then(m => ({ default: m.FarmBioPage }))
+);
+const OrderFarmsQrPage = lazy(() =>
+  import('./pages/OrderFarmsQrPage').then(m => ({ default: m.OrderFarmsQrPage }))
+);
+const OrderDossierPage = lazy(() =>
+  import('./pages/OrderDossierPage').then(m => ({ default: m.OrderDossierPage }))
+);
+const OrderHistoryArchivePage = lazy(() =>
+  import('./pages/OrderHistoryArchivePage').then(m => ({ default: m.OrderHistoryArchivePage }))
+);
+const UnifiedAuthPage = lazy(() =>
+  import('./pages/auth/UnifiedAuthPage').then(m => ({ default: m.UnifiedAuthPage }))
+);
+
+function RouteFallback() {
+  return (
+    <div style={{ padding: '48px 16px', display: 'flex', justifyContent: 'center' }}>
+      <LoadingSpinner text="Đang tải cổng làm việc..." />
+    </div>
+  );
+}
 
 function SupplierPortalGate() {
   const [sellerUser, setSellerUser] = useState(() => getActiveUserForRole('SUPPLIER'));
@@ -46,7 +78,11 @@ export default function App() {
 
   // 1. Trang Đăng nhập / Đăng ký chung
   if (location.pathname === '/login' || location.pathname === '/register') {
-    return <UnifiedAuthPage />;
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <UnifiedAuthPage />
+      </Suspense>
+    );
   }
 
   // 2. Trang Farm Bio, QR Nhà vườn, Hồ sơ Đơn hàng & Lịch sử truy xuất
@@ -60,13 +96,15 @@ export default function App() {
       <div className="app-container">
         <RealUserHeader />
         <main className="app-main">
-          <Routes>
-            <Route path="/farm/:supplierId" element={<FarmBioPage />} />
-            <Route path="/farm" element={<FarmBioPage />} />
-            <Route path="/order-farms/:orderId" element={<OrderFarmsQrPage />} />
-            <Route path="/order-dossier/:orderId" element={<OrderDossierPage />} />
-            <Route path="/order-history" element={<OrderHistoryArchivePage />} />
-          </Routes>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              <Route path="/farm/:supplierId" element={<FarmBioPage />} />
+              <Route path="/farm" element={<FarmBioPage />} />
+              <Route path="/order-farms/:orderId" element={<OrderFarmsQrPage />} />
+              <Route path="/order-dossier/:orderId" element={<OrderDossierPage />} />
+              <Route path="/order-history" element={<OrderHistoryArchivePage />} />
+            </Routes>
+          </Suspense>
         </main>
       </div>
     );
@@ -79,12 +117,14 @@ export default function App() {
     location.pathname.startsWith('/transport')
   ) {
     return (
-      <Routes>
-        <Route path="/admin/*" element={<AdminPortalApp />} />
-        <Route path="/carrier/*" element={<CarrierPortalApp />} />
-        <Route path="/transport/*" element={<TransportPortalApp />} />
-        <Route path="*" element={<Navigate to="/customer" replace />} />
-      </Routes>
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminPortalApp />} />
+          <Route path="/carrier/*" element={<CarrierPortalApp />} />
+          <Route path="/transport/*" element={<TransportPortalApp />} />
+          <Route path="*" element={<Navigate to="/customer" replace />} />
+        </Routes>
+      </Suspense>
     );
   }
 
@@ -102,14 +142,16 @@ export default function App() {
       {!location.pathname.startsWith('/supplier') && !location.pathname.startsWith('/customer') && <RealUserHeader />}
 
       <main className="app-main">
-        <Routes>
-          <Route path="/" element={<Navigate to={getDefaultRoute()} replace />} />
-          <Route path="/login" element={<UnifiedAuthPage />} />
-          <Route path="/register" element={<UnifiedAuthPage />} />
-          <Route path="/supplier/*" element={<SupplierPortalGate />} />
-          <Route path="/customer/*" element={<CustomerMarketplace />} />
-          <Route path="*" element={<Navigate to="/customer" replace />} />
-        </Routes>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<Navigate to={getDefaultRoute()} replace />} />
+            <Route path="/login" element={<UnifiedAuthPage />} />
+            <Route path="/register" element={<UnifiedAuthPage />} />
+            <Route path="/supplier/*" element={<SupplierPortalGate />} />
+            <Route path="/customer/*" element={<CustomerMarketplace />} />
+            <Route path="*" element={<Navigate to="/customer" replace />} />
+          </Routes>
+        </Suspense>
       </main>
     </div>
   );

@@ -260,6 +260,38 @@
   display: none;
 }
 
+.ups-drawer-close {
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ups-drawer-close:focus-visible {
+  outline: 2px solid #86efac;
+  outline-offset: 2px;
+}
+
+.ups-demo-pill {
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(254, 243, 199, 0.14);
+  border: 1px solid rgba(253, 224, 71, 0.35);
+  color: #fef08a;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
 @media (max-width: 960px) {
   .ups-shell {
     grid-template-columns: 1fr;
@@ -267,6 +299,8 @@
 
   .ups-menu-btn {
     display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .ups-sidebar {
@@ -276,12 +310,16 @@
     bottom: 0;
     width: 272px;
     transform: translateX(-100%);
-    transition: transform 0.22s ease;
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.22s ease, visibility 0.22s ease;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
   }
 
   .ups-sidebar.is-open {
     transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
   }
 
   .ups-backdrop.is-open {
