@@ -444,6 +444,14 @@ export async function deleteProduct(productId: string): Promise<void> {
   });
 }
 
+const REMOVED_NON_PRODUCE_IDS = new Set([
+  'bap-ngo-gia-lai',
+  'hanh-toi-gia-lai',
+  'dau-co-ve-dau-do-gia-lai',
+  'dau-phung-lac-gia-lai',
+  'ot-gia-lai',
+]);
+
 export async function getCustomerCatalog(): Promise<T.CustomerProduct[]> {
   const state = readState();
   const localMap = new Map<string, T.CustomerProduct>();
@@ -458,6 +466,10 @@ export async function getCustomerCatalog(): Promise<T.CustomerProduct[]> {
     const backendProducts = await api.getProducts();
     if (backendProducts && backendProducts.length > 0) {
       for (const bp of backendProducts) {
+        if (REMOVED_NON_PRODUCE_IDS.has(bp.id)) {
+          localMap.delete(bp.id);
+          continue;
+        }
         if (!bp.isActive) {
           localMap.delete(bp.id);
           continue;
@@ -603,6 +615,7 @@ async function syncBackendProducts(state: DemoState): Promise<void> {
     const backendProducts = await api.getProducts();
     if (backendProducts && backendProducts.length > 0) {
       for (const bp of backendProducts) {
+        if (REMOVED_NON_PRODUCE_IDS.has(bp.id)) continue;
         if (!state.products.some(p => p.id === bp.id)) {
           state.products.push({
             id: bp.id,

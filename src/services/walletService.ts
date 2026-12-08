@@ -129,7 +129,7 @@ export function saveBuyerWallet(wallet: BuyerWallet): void {
   }
 }
 
-import { API_BASE_URL } from './apiClient';
+import { api, API_BASE_URL } from './apiClient';
 
 function syncWalletApi(path: string, body: unknown) {
   void fetch(`${API_BASE_URL}${path}`, {
@@ -137,6 +137,36 @@ function syncWalletApi(path: string, body: unknown) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }).catch(() => {});
+}
+
+export async function hydrateBuyerWalletFromDb(customerId?: string): Promise<BuyerWallet> {
+  const local = getBuyerWallet(customerId);
+  try {
+    const remote = await api.getWallet(local.customerId);
+    if (remote && typeof remote.availableBalanceVnd === 'number') {
+      const merged: BuyerWallet = {
+        customerId: local.customerId,
+        balanceVnd: remote.availableBalanceVnd,
+        pendingRefundVnd: remote.pendingEscrowVnd || 0,
+        transactions: Array.isArray(remote.transactions)
+          ? remote.transactions.map((t: any) => ({
+              id: t.id,
+              timestamp: t.createdAt || new Date().toISOString(),
+              type: t.type,
+              amountVnd: t.amountVnd,
+              description: t.description,
+              status: t.status || 'SUCCESS',
+              referenceId: t.referenceId || undefined,
+            }))
+          : local.transactions,
+      };
+      saveBuyerWallet(merged);
+      return merged;
+    }
+  } catch {
+    /* keep local cache if offline */
+  }
+  return local;
 }
 
 // Nạp tiền vào ví FarmGoPay

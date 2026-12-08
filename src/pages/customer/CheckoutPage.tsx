@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { getBuyerWallet, payWithBuyerWallet, saveBuyerWallet } from '../../services/walletService';
+import { getBuyerWallet, hydrateBuyerWalletFromDb, payWithBuyerWallet, saveBuyerWallet } from '../../services/walletService';
+import { EscrowModal } from '../../components/shared/EscrowModal';
 import type { CheckoutOptions, CheckoutQuote, DeliveryAddress, DeliverySlot } from '../../types';
 import {
   BUYER_CHECKOUT_VOUCHERS,
@@ -28,6 +29,15 @@ export function CheckoutPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const isPayment = searchParams.get('step') === 'payment';
+  const [escrowProtected, setEscrowProtected] = useState(true);
+  const [escrowModalOpen, setEscrowModalOpen] = useState(false);
+  const [, setWalletHydrated] = useState(0);
+
+  useEffect(() => {
+    if (!cart.customerId) return;
+    void hydrateBuyerWalletFromDb(cart.customerId).then(() => setWalletHydrated(v => v + 1));
+  }, [cart.customerId]);
+
   const [checkoutOptions, setCheckoutOptions] = useState<CheckoutOptions>({
     orderMode: 'SINGLE',
     carrier: 'GHN',
@@ -327,7 +337,12 @@ export function CheckoutPage() {
             Tiếp tục xem nông sản
           </Link>
         </div>
-        <BuyerAuthModal
+        <EscrowModal
+        isOpen={escrowModalOpen}
+        onClose={() => setEscrowModalOpen(false)}
+        onProceedTopUp={() => navigate('/customer/wallet')}
+      />
+      <BuyerAuthModal
           open={authModalOpen}
           onClose={() => setAuthModalOpen(false)}
           onSuccess={() => setAuthModalOpen(false)}
@@ -784,10 +799,18 @@ export function CheckoutPage() {
                 )}
               </section>
 
-              {/* Payment Method Selector - Simple, no Escrow */}
+              {/* Payment Method Selector + Escrow Protection */}
               <section className="taste-checkout-card">
-                <div className="checkout-card-header">
-                  <h2><LucideIcon name="creditCard" size={18} /> Phương thức thanh toán</h2>
+                <div className="checkout-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <h2><LucideIcon name="creditCard" size={18} /> Phương thức thanh toán &amp; Ký quỹ Escrow</h2>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => setEscrowModalOpen(true)}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', fontSize: '0.82rem', borderRadius: '8px' }}
+                  >
+                    <LucideIcon name="shieldCheck" size={15} /> Cơ chế Ký quỹ Escrow
+                  </button>
                 </div>
                 <div className="options-cards-grid">
                   <label
@@ -845,19 +868,37 @@ export function CheckoutPage() {
                   return (
                     <div className="farmgopay-balance-banner">
                       <div className="balance-info-row">
-                        <span>Số dư Ví FarmGoPay (demo):</span>
+                        <span>Số dư Ví Ký Quỹ FarmGoPay:</span>
                         <strong className="balance-number">{money(w.balanceVnd)}</strong>
                         {hasEnough ? (
-                          <span className="balance-status-badge is-ok"><LucideIcon name="checkCircle" size={14} /> Đủ số dư thanh toán</span>
+                          <span className="balance-status-badge is-ok"><LucideIcon name="checkCircle" size={14} /> Đủ số dư ký quỹ</span>
                         ) : (
                           <span className="balance-status-badge is-low"><LucideIcon name="alertTriangle" size={14} /> Số dư chưa đủ</span>
                         )}
                       </div>
-                      {!hasEnough && (
+                      <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', marginTop: '10px', fontSize: '0.86rem', color: '#14532d', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={escrowProtected}
+                          onChange={e => setEscrowProtected(e.target.checked)}
+                          style={{ marginTop: '3px', accentColor: '#166534' }}
+                        />
+                        <span>
+                          <strong>Bảo chứng Ký quỹ Escrow (miễn phí):</strong> Phong tỏa tiền hàng an toàn, chỉ giải ngân cho Nhà vườn sau khi bạn kiểm tra QC &amp; xác nhận nhận hàng đủ chuẩn.
+                        </span>
+                      </label>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', marginTop: '10px' }}>
                         <Link to="/customer/wallet" className="topup-link-btn">
-                          + Nạp thêm tiền vào Ví FarmGoPay ngay →
+                          + Nạp thêm vào Ví Ký Quỹ FarmGoPay →
                         </Link>
-                      )}
+                        <button
+                          type="button"
+                          onClick={() => setEscrowModalOpen(true)}
+                          style={{ border: 0, background: 'transparent', color: '#15803d', fontWeight: 600, fontSize: '0.84rem', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}
+                        >
+                          Xem quy trình 4 bước Escrow
+                        </button>
+                      </div>
                     </div>
                   );
                 })()}

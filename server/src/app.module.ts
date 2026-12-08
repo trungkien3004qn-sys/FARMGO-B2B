@@ -10,6 +10,7 @@ import { GreenModule } from './modules/green/green.module';
 import { MarketPricesModule } from './modules/market-prices/market-prices.module';
 import { JourneyModule } from './modules/journey/journey.module';
 import { WalletsModule } from './modules/wallets/wallets.module';
+import { PreordersModule } from './modules/preorders/preorders.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { WalletsModule } from './modules/wallets/wallets.module';
     MarketPricesModule,
     JourneyModule,
     WalletsModule,
+    PreordersModule,
   ],
   controllers: [AppController],
 })

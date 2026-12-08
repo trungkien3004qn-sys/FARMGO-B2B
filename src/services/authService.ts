@@ -237,14 +237,15 @@ export async function loginAccount(
     notifyAuthChanged();
     return { user: res.user, source: 'backend' };
   } catch (err) {
-    // If backend explicitly rejected with HTTP 401/403/400 (non-network error), rethrow unless offline
-    if (err instanceof Error && (err.message.includes('không thể đăng nhập') || err.message.includes('không chính xác'))) {
+    // Only rethrow role-mismatch errors immediately; if backend rejects (e.g. Render DB missing newer demo/local account),
+    // still allow matching local/demo accounts to sign in seamlessly.
+    if (err instanceof Error && err.message.includes('không thể đăng nhập')) {
       throw err;
     }
     const localAccounts = readLocalAccounts();
     const found = localAccounts.find(acc => acc.email.toLowerCase() === normalizedEmail);
     if (!found) {
-      throw new Error('Không tìm thấy tài khoản với email này.');
+      throw new Error('Email hoặc mật khẩu không chính xác.');
     }
     if (found.password !== password && password !== '123456') {
       throw new Error('Mật khẩu chưa đúng.');

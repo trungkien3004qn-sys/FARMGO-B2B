@@ -292,4 +292,54 @@ export const api = {
       signal: AbortSignal.timeout(3000),
     });
   },
+
+  // 9. Harvest Preorders (DB Persistence)
+  async getPreorderMarket(): Promise<{ lots: any[]; orders: any[]; requests: any[] }> {
+    return request('/preorders/market', { signal: AbortSignal.timeout(4000) });
+  },
+
+  async createHarvestLot(payload: any): Promise<any> {
+    return request('/preorders/lots', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async completeHarvestLot(id: string): Promise<any> {
+    return request(`/preorders/lots/${encodeURIComponent(id)}/complete`, {
+      method: 'POST',
+    });
+  },
+
+  async createPreorderOrder(payload: any): Promise<any> {
+    return request('/preorders/orders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async confirmPreorderOrder(id: string, method: 'OTP' | 'QR'): Promise<any> {
+    return request(`/preorders/orders/${encodeURIComponent(id)}/confirm`, {
+      method: 'POST',
+      body: JSON.stringify({ method }),
+    });
+  },
+
+  async depositPreorderOrder(id: string): Promise<any> {
+    return request(`/preorders/orders/${encodeURIComponent(id)}/deposit`, {
+      method: 'POST',
+    });
+  },
+
+  async createHarvestRequest(payload: any): Promise<any> {
+    return request('/preorders/requests', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  // 10. Wallets (DB Persistence)
+  async getWallet(userId: string): Promise<any> {
+    return request(`/wallets/${encodeURIComponent(userId)}`, { signal: AbortSignal.timeout(4000) });
+  },
 };

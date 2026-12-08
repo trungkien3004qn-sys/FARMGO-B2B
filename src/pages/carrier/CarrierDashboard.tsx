@@ -183,7 +183,7 @@ export function CarrierDashboard({
       });
       setJourneyTick(t => t + 1);
       showToast(
-        `Đã tiếp nhận đơn #${orderId} & điều phối ${driver.name}. Đơn đã được gửi sang Cổng Nhà vườn!`
+        `Đã tiếp nhận đơn #${orderId} & điều phối ${driver.name}. Đơn đã được gửi sang Cổng Tài xế!`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể tiếp nhận đơn.');
