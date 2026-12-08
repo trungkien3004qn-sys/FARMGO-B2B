@@ -6,6 +6,7 @@ import { useBuyerCart } from '../../components/shared/useBuyerCart';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
 import { productRatings } from '../../mocks/productRatings';
 import { StoreProductCard } from './StoreProductCard';
+import { matchesCertificationFilter } from './certifications';
 import { LucideIcon } from '../../components/shared/LucideIcon';
 import {
   DISTANCE_OPTIONS,
@@ -113,10 +114,8 @@ export function CatalogPage() {
           if (use === 'DRINKS' && !product.uses.some(v => ['JUICE', 'SMOOTHIE'].includes(v))) return false;
           if (use !== 'DRINKS' && !product.uses.includes(use as 'JUICE')) return false;
         }
-        if (cert) {
-          const fullText = `${product.name} ${product.originLabel || ''} ${product.packagingLabel || ''} ${product.supplier.name}`.toLowerCase();
-          if (cert === 'vietgap' && !fullText.includes('vietgap') && !fullText.includes('gap')) return false;
-          if (cert === 'ocop' && !fullText.includes('ocop')) return false;
+        if (cert && !matchesCertificationFilter(product, cert)) {
+          return false;
         }
         if (query) {
           const qText = `${product.name} ${product.supplier.name} ${product.originLabel || ''} ${product.packagingLabel || ''}`.toLocaleLowerCase('vi');

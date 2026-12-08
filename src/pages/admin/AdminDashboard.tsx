@@ -61,7 +61,7 @@ export function AdminDashboard({ displayName, onSignOut }: { displayName: string
         </section>)}
       </nav>
       <button className="admin-mobile-signout" type="button" onClick={onSignOut}>Đăng xuất</button>
-      <div className="admin-sidebar-foot"><div><span>FARMGO Hub</span><strong><i/> ĐANG HOẠT ĐỘNG</strong></div><div><span>Hệ thống</span><strong>Trực tuyến</strong></div><small>Trung tâm điều phối B2B</small></div>
+      <div className="admin-sidebar-foot"><div><span>FARMGO Hub</span><strong><i/> CHẾ ĐỘ DEMO</strong></div><div><span>Hệ thống</span><strong>Mô phỏng nội bộ</strong></div><small>Dữ liệu &amp; giao dịch giả lập</small></div>
     </aside>
     <section className="admin-console-main">
       <header className="admin-console-topbar"><div className="admin-topbar-inner"><div className="admin-topbar-crumb"><span><LucideIcon name="zap" size={13} /> CENTRAL SYSTEM</span><i>/</i><strong>{title}</strong></div><AdminTopbarActions/></div></header>
@@ -91,7 +91,7 @@ function AdminTopbarActions() {
   };
 
   return <div className="admin-topbar-actions">
-    <div className="admin-escrow-chip"><i/>Tổng tiền hàng đang giữ: <strong>{state.data ? money(escrowVnd) : 'Đang tải…'}</strong></div>
+    <div className="admin-escrow-chip"><i/>Quỹ tạm giữ (demo): <strong>{state.data ? money(escrowVnd) : 'Đang tải…'}</strong></div>
     <button className="admin-batch-button" onClick={() => void runBatch()} disabled={state.busy} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
       <LucideIcon name="zap" size={14}/> Chạy Batch 21h00
     </button>

@@ -580,14 +580,14 @@ export function CheckoutPage() {
             )}
           </section>
 
-          {/* F&B Tax Code / VAT Info */}
+          {/* F&B Tax Code Info */}
           <section className="taste-checkout-card">
             <div className="checkout-card-header">
               <h2><LucideIcon name="clipboardList" size={18} /> Thông tin doanh nghiệp F&amp;B &amp; Mã số thuế</h2>
             </div>
             <div className="checkout-tax-row">
               <label htmlFor="checkout-tax-code">
-                Mã số thuế xuất hóa đơn VAT (MST)
+                Mã số thuế doanh nghiệp F&amp;B (MST)
                 <input
                   id="checkout-tax-code"
                   type="text"
@@ -599,8 +599,8 @@ export function CheckoutPage() {
               </label>
               <span className="checkout-tax-hint">
                 {buyerTaxCode.trim()
-                  ? `Hóa đơn điện tử sẽ xuất theo MST ${buyerTaxCode.trim()}`
-                  : 'Có thể cập nhật sẵn trong mục Tài khoản → Hồ sơ doanh nghiệp.'}
+                  ? `Lưu MST ${buyerTaxCode.trim()} vào hồ sơ đơn demo (chưa hỗ trợ phát hành hóa đơn VAT).`
+                  : 'Chỉ lưu thông tin doanh nghiệp trong phiên demo (chưa hỗ trợ phát hành hóa đơn VAT). Có thể cập nhật sẵn trong Tài khoản.'}
               </span>
             </div>
           </section>
@@ -766,8 +766,8 @@ export function CheckoutPage() {
                       onChange={() => setCheckoutOptions({ ...checkoutOptions, paymentMethod: 'BANK' })}
                     />
                     <div className="option-body">
-                      <strong><LucideIcon name="building" size={16} /> Chuyển khoản ngân hàng (VietQR)</strong>
-                      <p>Chuyển khoản doanh nghiệp kèm mã đơn hàng và xuất hóa đơn VAT.</p>
+                      <strong><LucideIcon name="building" size={16} /> Chuyển khoản ngân hàng (VietQR - mô phỏng)</strong>
+                      <p>Chuyển khoản doanh nghiệp giả lập kèm mã đơn hàng (demo chưa hỗ trợ xuất hóa đơn VAT).</p>
                     </div>
                   </label>
 
@@ -794,7 +794,7 @@ export function CheckoutPage() {
                   return (
                     <div className="farmgopay-balance-banner">
                       <div className="balance-info-row">
-                        <span>Số dư Ví FarmGoPay hiện có:</span>
+                        <span>Số dư Ví FarmGoPay (demo):</span>
                         <strong className="balance-number">{money(w.balanceVnd)}</strong>
                         {hasEnough ? (
                           <span className="balance-status-badge is-ok"><LucideIcon name="checkCircle" size={14} /> Đủ số dư thanh toán</span>
@@ -831,7 +831,7 @@ export function CheckoutPage() {
               </div>
               {buyerTaxCode.trim() && (
                 <div className="meta-row">
-                  <span>Mã số thuế (VAT):</span>
+                  <span>Mã số thuế (MST):</span>
                   <strong>{buyerTaxCode.trim()}</strong>
                 </div>
               )}
@@ -948,7 +948,7 @@ export function CheckoutPage() {
                         Tổng tiết kiệm {money(totalAllSavedVnd)} (Giảm sỉ &amp; Voucher)
                       </small>
                     ) : (
-                      <small className="vat-hint">(Đã gồm thuế &amp; phí)</small>
+                      <small className="vat-hint">(Chưa gồm VAT, đơn demo mô phỏng)</small>
                     )}
                   </div>
                 </div>
@@ -992,7 +992,7 @@ export function CheckoutPage() {
             </div>
 
             <p className="summary-disclaimer">
-              Đơn hàng B2B được xác nhận trực tiếp với nhà vườn qua hệ thống sàn nông sản FARMGO.
+              <strong>Giao dịch mô phỏng (Demo):</strong> không phát sinh thanh toán thật, không xuất hóa đơn VAT.
             </p>
           </div>
         </aside>
