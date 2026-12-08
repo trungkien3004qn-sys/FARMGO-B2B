@@ -1,11 +1,84 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
-export class PreordersService {
+export class PreordersService implements OnModuleInit {
+  private tablesChecked = false;
   constructor(private prisma: PrismaService) {}
 
+  async onModuleInit() {
+    await this.ensureTablesExist();
+  }
+
+  private async ensureTablesExist() {
+    if (this.tablesChecked) return;
+    try {
+      await this.prisma.harvestLot.count();
+      this.tablesChecked = true;
+      return;
+    } catch {
+      // Auto-create tables on SQLite (e.g. Render deploy when prisma db push wasn't run)
+      try {
+        await this.prisma.$executeRawUnsafe(`
+          CREATE TABLE IF NOT EXISTS "HarvestLot" (
+            "id" TEXT NOT NULL PRIMARY KEY,
+            "supplierId" TEXT NOT NULL,
+            "productId" TEXT NOT NULL,
+            "productName" TEXT NOT NULL,
+            "title" TEXT NOT NULL,
+            "region" TEXT NOT NULL,
+            "grade" TEXT NOT NULL DEFAULT 'Loại 1',
+            "color" TEXT NOT NULL DEFAULT 'green',
+            "postedAt" TEXT NOT NULL,
+            "harvestDate" TEXT NOT NULL,
+            "pricePerKg" INTEGER NOT NULL,
+            "expectedKg" INTEGER NOT NULL,
+            "lossPercent" INTEGER NOT NULL DEFAULT 10,
+            "imageUrl" TEXT,
+            "completedAt" TEXT,
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+        `);
+        await this.prisma.$executeRawUnsafe(`
+          CREATE TABLE IF NOT EXISTS "Preorder" (
+            "id" TEXT NOT NULL PRIMARY KEY,
+            "lotId" TEXT NOT NULL,
+            "customerId" TEXT NOT NULL,
+            "quantityKg" INTEGER NOT NULL,
+            "pricePerKg" INTEGER NOT NULL,
+            "totalVnd" INTEGER NOT NULL,
+            "depositVnd" INTEGER NOT NULL,
+            "requestKey" TEXT NOT NULL,
+            "status" TEXT NOT NULL DEFAULT 'PENDING',
+            "verification" TEXT,
+            "depositedAt" TEXT,
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT "Preorder_lotId_fkey" FOREIGN KEY ("lotId") REFERENCES "HarvestLot" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+          );
+        `);
+        await this.prisma.$executeRawUnsafe(`
+          CREATE TABLE IF NOT EXISTS "HarvestRequest" (
+            "id" TEXT NOT NULL PRIMARY KEY,
+            "customerId" TEXT NOT NULL,
+            "productName" TEXT NOT NULL,
+            "region" TEXT,
+            "quantityKg" INTEGER NOT NULL,
+            "targetDate" TEXT NOT NULL,
+            "note" TEXT,
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+        `);
+        this.tablesChecked = true;
+      } catch (err) {
+        console.error('PreordersService ensureTablesExist failed:', err);
+      }
+    }
+  }
+
   private async ensureSeedLot() {
+    await this.ensureTablesExist();
     const count = await this.prisma.harvestLot.count();
     if (count > 0) return;
     const nowIso = new Date().toISOString();
@@ -41,6 +114,7 @@ export class PreordersService {
   }
 
   async createLot(body: any) {
+    await this.ensureTablesExist();
     const title = String(body?.title || '').trim();
     const region = String(body?.region || 'Gia Lai').trim();
     const productName = String(body?.productName || body?.productId || '').trim();
