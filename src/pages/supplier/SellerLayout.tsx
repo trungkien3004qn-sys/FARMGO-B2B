@@ -68,7 +68,20 @@ export function SellerLayout({ children }: { children: ReactNode }) {
           </NavLink>
         ))}
       </nav>
-      <footer>Hệ thống FARMGO B2B<small>Nền tảng cung ứng nông sản</small></footer>
+      <footer className="seller-sidebar-footer">
+        <div className="seller-sidebar-meta">
+          Hệ thống FARMGO B2B<small>Nền tảng cung ứng nông sản</small>
+        </div>
+        <button
+          type="button"
+          className="seller-signout-btn"
+          onClick={() => {
+            void signOutAll().then(() => navigate('/login', { replace: true }));
+          }}
+        >
+          <LucideIcon name="logOut" size={15} /> Đăng xuất
+        </button>
+      </footer>
     </aside>
     <div className="seller-workspace">
       <header className="seller-topbar">
@@ -90,15 +103,6 @@ export function SellerLayout({ children }: { children: ReactNode }) {
           <span>{displaySupplierName.charAt(0) || 'N'}</span>
           <div><strong>{displaySupplierName}</strong><small>{displaySupplierRegion}</small></div>
         </Link>
-        <button
-          type="button"
-          className="btn-secondary"
-          onClick={() => {
-            void signOutAll().then(() => navigate('/login', { replace: true }));
-          }}
-        >
-          Đăng xuất
-        </button>
       </header>
       {state.data && !isLayerApproved && (
         <div className="fg-seller-gate-banner" role="status">

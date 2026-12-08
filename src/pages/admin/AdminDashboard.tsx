@@ -51,7 +51,7 @@ export function AdminDashboard({ displayName, onSignOut }: { displayName: string
     <a className="portal-skip-link" href="#admin-main">Đến nội dung chính</a><aside className="admin-console-sidebar" data-open={menuOpen}>
       <div className="admin-console-brand"><img className="admin-console-logo" src="/farmgo-logo.png" alt="FARMGO"/><span><strong>Trung tâm điều hành <b>HQ</b></strong><small>FARMGO B2B Hub</small></span></div>
       <button className="portal-menu-toggle" type="button" aria-expanded={menuOpen} aria-controls="admin-navigation" onClick={() => setMenuOpen(open => !open)}><AppIcon name={menuOpen ? 'close' : 'menu'}/>{menuOpen ? 'Đóng menu' : 'Điều hướng'}</button>
-      <div className="admin-console-profile"><span className="admin-profile-avatar">{displayName.slice(0, 1).toUpperCase()}</span><span className="admin-profile-copy"><strong>{displayName}</strong><small>Head of Operations & QC</small></span><i/><button className="admin-sidebar-signout" onClick={onSignOut} aria-label="Đăng xuất"><LucideIcon name="logOut" size={14}/></button></div>
+      <div className="admin-console-profile"><span className="admin-profile-avatar">{displayName.slice(0, 1).toUpperCase()}</span><span className="admin-profile-copy"><strong>{displayName}</strong><small>Head of Operations & QC</small></span><i/></div>
       <nav id="admin-navigation" aria-label="Điều hướng Admin" className="admin-console-nav">
         {navigation.map(group => <section key={group.title} className="admin-nav-group">
           <h2>{group.title}</h2>
@@ -60,8 +60,16 @@ export function AdminDashboard({ displayName, onSignOut }: { displayName: string
           </NavLink>)}
         </section>)}
       </nav>
-      <button className="admin-mobile-signout" type="button" onClick={onSignOut}>Đăng xuất</button>
-      <div className="admin-sidebar-foot"><div><span>FARMGO Hub</span><strong><i/> CHẾ ĐỘ DEMO</strong></div><div><span>Hệ thống</span><strong>Mô phỏng nội bộ</strong></div><small>Dữ liệu &amp; giao dịch giả lập</small></div>
+      <div className="admin-sidebar-foot">
+        <div className="admin-sidebar-meta">
+          <div><span>FARMGO Hub</span><strong><i/> CHẾ ĐỘ DEMO</strong></div>
+          <div><span>Hệ thống</span><strong>Mô phỏng nội bộ</strong></div>
+          <small>Dữ liệu &amp; giao dịch giả lập</small>
+        </div>
+        <button type="button" className="admin-signout-btn" onClick={onSignOut}>
+          <LucideIcon name="logOut" size={15}/> Đăng xuất
+        </button>
+      </div>
     </aside>
     <section className="admin-console-main">
       <header className="admin-console-topbar"><div className="admin-topbar-inner"><div className="admin-topbar-crumb"><span><LucideIcon name="zap" size={13} /> CENTRAL SYSTEM</span><i>/</i><strong>{title}</strong></div><AdminTopbarActions/></div></header>

@@ -34,11 +34,31 @@
 .admin-console-link.active { border-color: #059669; color: #fff; background: #059669; box-shadow: 0 4px 12px rgb(5 150 105 / 24%); }
 .admin-link-mark { width: 17px; flex: 0 0 auto; color: #34d399; font-size: 13px; text-align: center; }
 .admin-console-link.active .admin-link-mark { color: #d1fae5; }
-.admin-sidebar-foot { margin-top: auto; padding: 12px 4px 2px; display: grid; gap: 7px; border-top: 1px solid #1e293b; color: #64748b; font-size: 8px; }
-.admin-sidebar-foot > div { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
+.admin-sidebar-foot { margin-top: auto; padding: 12px 4px 2px; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid #1e293b; color: #64748b; font-size: 8px; }
+.admin-sidebar-meta { display: grid; gap: 7px; }
+.admin-sidebar-meta > div { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
 .admin-sidebar-foot strong { color: #cbd5e1; font-size: 8px; font-weight: 600; }
 .admin-sidebar-foot strong i { width: 6px; height: 6px; margin-right: 4px; display: inline-block; border-radius: 50%; background: #34d399; }
 .admin-sidebar-foot small { display: block; color: #64748b; font-size: 8px; }
+.admin-signout-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 12px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.admin-signout-btn:hover { background: rgba(255, 255, 255, 0.18); }
+.admin-signout-btn:focus-visible { outline: 2px solid #34d399; outline-offset: 2px; }
 .admin-console-main { min-width: 0; min-height: 100svh; background: #f8fafc; }
 .admin-console-topbar { min-height: 64px; padding: 9px 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; position: sticky; top: 0; z-index: 25; border-bottom: 1px solid #1e293b; color: #cbd5e1; background: #0f172a; }
 .admin-topbar-crumb { min-width: 180px; display: flex; align-items: center; gap: 8px; font-size: 10px; }

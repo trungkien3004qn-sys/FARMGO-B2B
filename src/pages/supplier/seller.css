@@ -542,6 +542,55 @@ body:has(.seller-listing-dialog[open]) { overflow: hidden; }
   color: #0f172a;
 }
 
+.seller-sidebar-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.seller-sidebar-meta {
+  padding: 0 4px;
+  color: #bcd3c6;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.seller-sidebar-meta small {
+  display: block;
+  margin-top: 2px;
+  opacity: 0.85;
+}
+
+.seller-signout-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 12px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.seller-signout-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.seller-signout-btn:focus-visible {
+  outline: 2px solid #a9e5c9;
+  outline-offset: 2px;
+}
+
 @media (max-width: 760px) {
   .seller-footer {
     padding: 16px;
