@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { SupplierDashboard } from './pages/supplier/SupplierDashboard';
 import { CustomerMarketplace } from './pages/customer/CustomerMarketplace';
-import { AdminPortalApp, TransportPortalApp } from './pages/auth/PortalApps';
+import { AdminPortalApp, CarrierPortalApp, TransportPortalApp } from './pages/auth/PortalApps';
 import { FarmBioPage } from './pages/FarmBioPage';
+import { OrderFarmsQrPage } from './pages/OrderFarmsQrPage';
+import { OrderDossierPage } from './pages/OrderDossierPage';
+import { OrderHistoryArchivePage } from './pages/OrderHistoryArchivePage';
 import { UnifiedAuthPage } from './pages/auth/UnifiedAuthPage';
 import { RealUserHeader } from './components/shared/RealUserHeader';
-import { MotionScoreBadge } from './components/shared/MotionScoreBadge';
 import { getStoredUser } from './services/apiClient';
 import { getActiveUserForRole, subscribeAuth } from './services/authService';
 
@@ -44,16 +46,16 @@ export default function App() {
 
   // 1. Trang Đăng nhập / Đăng ký chung
   if (location.pathname === '/login' || location.pathname === '/register') {
-    return (
-      <>
-        <UnifiedAuthPage />
-        <MotionScoreBadge />
-      </>
-    );
+    return <UnifiedAuthPage />;
   }
 
-  // 2. Trang Farm Bio công khai
-  if (location.pathname.startsWith('/farm')) {
+  // 2. Trang Farm Bio, QR Nhà vườn, Hồ sơ Đơn hàng & Lịch sử truy xuất
+  if (
+    location.pathname.startsWith('/farm') ||
+    location.pathname.startsWith('/order-farms') ||
+    location.pathname.startsWith('/order-dossier') ||
+    location.pathname.startsWith('/order-history')
+  ) {
     return (
       <div className="app-container">
         <RealUserHeader />
@@ -61,17 +63,25 @@ export default function App() {
           <Routes>
             <Route path="/farm/:supplierId" element={<FarmBioPage />} />
             <Route path="/farm" element={<FarmBioPage />} />
+            <Route path="/order-farms/:orderId" element={<OrderFarmsQrPage />} />
+            <Route path="/order-dossier/:orderId" element={<OrderDossierPage />} />
+            <Route path="/order-history" element={<OrderHistoryArchivePage />} />
           </Routes>
         </main>
       </div>
     );
   }
 
-  // 3. Phân hệ Admin & Vận chuyển: luôn yêu cầu đăng nhập đúng vai trò trước khi vào dashboard
-  if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/transport')) {
+  // 3. Phân hệ Admin, Đơn vị vận chuyển & Tài xế: luôn yêu cầu đăng nhập đúng vai trò trước khi vào dashboard
+  if (
+    location.pathname.startsWith('/admin') ||
+    location.pathname.startsWith('/carrier') ||
+    location.pathname.startsWith('/transport')
+  ) {
     return (
       <Routes>
         <Route path="/admin/*" element={<AdminPortalApp />} />
+        <Route path="/carrier/*" element={<CarrierPortalApp />} />
         <Route path="/transport/*" element={<TransportPortalApp />} />
         <Route path="*" element={<Navigate to="/customer" replace />} />
       </Routes>
@@ -89,7 +99,7 @@ export default function App() {
 
   return (
     <div className={`app-container ${isCustomerApp ? 'customer-app' : isSellerApp ? 'seller-app' : ''}`}>
-      <RealUserHeader />
+      {!location.pathname.startsWith('/supplier') && !location.pathname.startsWith('/customer') && <RealUserHeader />}
 
       <main className="app-main">
         <Routes>
@@ -101,8 +111,6 @@ export default function App() {
           <Route path="*" element={<Navigate to="/customer" replace />} />
         </Routes>
       </main>
-
-      <MotionScoreBadge />
     </div>
   );
 }

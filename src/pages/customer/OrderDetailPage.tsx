@@ -5,6 +5,7 @@ import {
   getClaims, getAllOrders, getDeliveryAddresses, getDemoClock, getDemoSession, getShipmentByOrderId, buyerApproveQCAndSettleEscrow,
 } from '../../services/demoService';
 import { StatusBadge } from '../../components/shared/StatusBadge';
+import { OrderJourneyTracker } from '../../components/shared/OrderJourneyTracker';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
 import { FruitPhoto } from '../../components/shared/FruitPhoto';
 import { money, useCatalog } from '../../components/shared/useCatalog';
@@ -159,6 +160,14 @@ export function OrderDetailContent({ id }: { id: string }) {
           schedule && <p>Lịch giao: {schedule}</p>}
       </section>
 
+      <OrderJourneyTracker
+        orderId={order.id}
+        role="BUYER"
+        actorName={address?.label || 'Người mua F&B'}
+        orderStatus={order.status}
+        onOrderUpdated={() => void s.refresh()}
+      />
+
       <section className="buyer-detail-section">
         <h3>Thông tin vận chuyển</h3>
         {carrier && <p><strong>{carrier}</strong></p>}
@@ -200,16 +209,40 @@ export function OrderDetailContent({ id }: { id: string }) {
             </ul>
           </div>
         ))}
-        <details className="buyer-detail-totals">
-          <summary>Tổng thanh toán <strong>{money(order.totalVnd)}</strong></summary>
-          <dl>
-            <div><dt>Tiền hàng</dt><dd>{money(order.subtotalVnd)}</dd></div>
-            <div><dt>Phí giao</dt><dd>{money(order.shippingFeeVnd)}</dd></div>
-            {!!order.shippingDiscountVnd && <div><dt>Voucher vận chuyển</dt><dd>−{money(order.shippingDiscountVnd)}</dd></div>}
-            {!!order.orderDiscountVnd && <div><dt>Voucher giảm giá</dt><dd>−{money(order.orderDiscountVnd)}</dd></div>}
-            {!!order.insuranceFeeVnd && <div><dt>Bảo hiểm</dt><dd>{money(order.insuranceFeeVnd)}</dd></div>}
-          </dl>
-        </details>
+        {(() => {
+          const originalSubtotalVnd = order.items.reduce((sum, it) => {
+            const p = productsById.get(it.productId);
+            const basePrice = p?.publicPricePerKg ?? it.unitPriceVnd;
+            return sum + Math.max(basePrice, it.unitPriceVnd) * it.quantityKg;
+          }, 0);
+          const wholesaleSavedVnd = Math.max(0, originalSubtotalVnd - order.subtotalVnd);
+          const shipSavedVnd = order.shippingDiscountVnd ?? 0;
+          const orderSavedVnd = order.orderDiscountVnd ?? 0;
+          const totalSavedVnd = wholesaleSavedVnd + shipSavedVnd + orderSavedVnd;
+          return (
+            <details className="buyer-detail-totals" open>
+              <summary>Tổng thanh toán <strong>{money(order.totalVnd)}</strong></summary>
+              <dl>
+                <div><dt>Tiền hàng (giá gốc)</dt><dd>{money(originalSubtotalVnd)}</dd></div>
+                {wholesaleSavedVnd > 0 && (
+                  <div style={{ color: '#15803d' }}><dt>Giảm giá mua sỉ</dt><dd>−{money(wholesaleSavedVnd)}</dd></div>
+                )}
+                <div><dt>Phí giao hàng</dt><dd>{money(order.shippingFeeVnd)}</dd></div>
+                {shipSavedVnd > 0 && (
+                  <div style={{ color: '#15803d' }}><dt>Voucher vận chuyển</dt><dd>−{money(shipSavedVnd)}</dd></div>
+                )}
+                {orderSavedVnd > 0 && (
+                  <div style={{ color: '#15803d' }}><dt>Voucher giảm giá đơn hàng</dt><dd>−{money(orderSavedVnd)}</dd></div>
+                )}
+                {totalSavedVnd > 0 && (
+                  <div style={{ color: '#15803d', fontWeight: 700, borderTop: '1px dashed #cbd5e1', paddingTop: '6px' }}>
+                    <dt>Tổng tiền được giảm</dt><dd>−{money(totalSavedVnd)}</dd>
+                  </div>
+                )}
+              </dl>
+            </details>
+          );
+        })()}
       </section>
 
       <section className="buyer-detail-section">

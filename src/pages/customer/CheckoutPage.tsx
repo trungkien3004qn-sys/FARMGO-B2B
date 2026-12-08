@@ -195,7 +195,7 @@ export function CheckoutPage() {
     if (e) e.preventDefault();
     const raw = voucherCodeInput.trim().toUpperCase();
     if (!raw) {
-      setVoucherFeedback({ tone: 'warn', text: 'Vui lòng nhập mã voucher (VD: FREESHIP35, FARMGO50K, FNB5PCT).' });
+      setVoucherFeedback({ tone: 'warn', text: 'Vui lòng nhập mã voucher (VD: FREESHIP35, SHIP20K, FARMGO30K, FARMGO50K).' });
       return;
     }
     const found = BUYER_CHECKOUT_VOUCHERS.find(
@@ -413,7 +413,7 @@ export function CheckoutPage() {
                           Đơn giá: {price ? `${money(price.unitPriceVnd)}/kg` : product ? `${money(product.publicPricePerKg)}/kg` : '—'}
                           {item.quantityKg >= 10 && (
                             <span style={{ marginLeft: '6px', padding: '1px 6px', borderRadius: '5px', background: '#dcfce7', color: '#15803d', fontSize: '0.74rem', fontWeight: 700 }}>
-                              Giảm sỉ -{Math.min(15, 1 + Math.floor((item.quantityKg - 10) / 5))}%
+                              Giảm sỉ -{money(Math.max(0, Math.round(((product?.publicPricePerKg ?? price?.unitPriceVnd ?? 0) - (price?.unitPriceVnd ?? product?.publicPricePerKg ?? 0)) * item.quantityKg)))}
                             </span>
                           )}
                         </span>
@@ -627,7 +627,7 @@ export function CheckoutPage() {
                   setVoucherCodeInput(e.target.value);
                   if (voucherFeedback) setVoucherFeedback(null);
                 }}
-                placeholder="Nhập mã voucher (VD: FREESHIP35, SHIP20K, FARMGO50K, FNB5PCT)..."
+                placeholder="Nhập mã voucher (VD: FREESHIP35, SHIP20K, FARMGO30K, FARMGO50K)..."
                 aria-label="Nhập mã voucher FARMGO"
               />
               <button type="submit" className="voucher-apply-btn" disabled={submitting}>
@@ -710,8 +710,8 @@ export function CheckoutPage() {
                       onChange={() => setCheckoutOptions({ ...checkoutOptions, orderMode: 'SINGLE' })}
                     />
                     <div className="option-body">
-                      <strong><LucideIcon name="package" size={16} /> Đơn hàng riêng lẻ (Giao ngay)</strong>
-                      <p>Giao trực tiếp từ vùng trồng đến quán từ 05:00 - 07:00 sáng mai.</p>
+                      <strong><LucideIcon name="zap" size={16} /> Giao Hỏa Tốc (Nhanh trong 2–3 giờ · 45.000đ)</strong>
+                      <p>Xe tải lạnh ưu tiên đi thẳng từ vườn Gia Lai đến quán trong 2–3 giờ (cao hơn giao thường 25.000đ).</p>
                     </div>
                   </label>
 
@@ -726,8 +726,8 @@ export function CheckoutPage() {
                       onChange={() => setCheckoutOptions({ ...checkoutOptions, orderMode: 'GROUP' })}
                     />
                     <div className="option-body">
-                      <strong><LucideIcon name="truck" size={16} /> Gom đơn nhóm khu vực (Tiết kiệm cước)</strong>
-                      <p>Ghép chuyến cùng các quán lân cận trong bán kính 2km (Cước cố định 20.000đ).</p>
+                      <strong><LucideIcon name="truck" size={16} /> Giao Thường / Ghép Chuyến (20.000đ)</strong>
+                      <p>Giao theo khung giờ cố định (05:00–07:00 hoặc 13:00–15:00), ghép chuyến tiết kiệm cước.</p>
                     </div>
                   </label>
                 </div>
@@ -876,50 +876,84 @@ export function CheckoutPage() {
             </div>
 
             <div className="summary-breakdown">
-              {quote ? (
-                <>
-                  <div className="breakdown-row">
-                    <span>Tổng tiền hàng ({cart.items.length} món)</span>
-                    <strong className="num-val">{money(quote.subtotalVnd)}</strong>
-                  </div>
-                  <div className="breakdown-row">
-                    <span>Cước vận chuyển</span>
-                    <strong className="num-val">{money(quote.shippingFeeVnd)}</strong>
-                  </div>
-                  {(quote.shippingDiscountVnd ?? 0) > 0 && (
-                    <div className="breakdown-row is-discount">
-                      <span>Voucher vận chuyển</span>
-                      <strong className="num-val">-{money(quote.shippingDiscountVnd!)}</strong>
+              {quote ? (() => {
+                const originalSubtotalVnd = cart.items.reduce((sum, item) => {
+                  const prod = products.find(p => p.id === item.productId);
+                  const baseUnit = prod?.publicPricePerKg ?? quote.items.find(q => q.productId === item.productId)?.unitPriceVnd ?? 0;
+                  return sum + baseUnit * item.quantityKg;
+                }, 0);
+                const wholesaleSavedVnd = Math.max(0, originalSubtotalVnd - quote.subtotalVnd);
+                const shipSavedVnd = quote.shippingDiscountVnd ?? 0;
+                const orderSavedVnd = quote.orderDiscountVnd ?? 0;
+                const totalAllSavedVnd = wholesaleSavedVnd + shipSavedVnd + orderSavedVnd;
+                return (
+                  <>
+                    <div className="breakdown-row">
+                      <span>Tổng tiền hàng giá gốc ({cart.items.length} món)</span>
+                      <strong className="num-val">{money(originalSubtotalVnd)}</strong>
                     </div>
-                  )}
-                  {(quote.orderDiscountVnd ?? 0) > 0 && (
-                    <div className="breakdown-row is-discount">
-                      <span>Voucher giảm giá</span>
-                      <strong className="num-val">-{money(quote.orderDiscountVnd!)}</strong>
+                    {wholesaleSavedVnd > 0 && (
+                      <div className="breakdown-row is-discount">
+                        <span>Giảm giá mua sỉ (số lượng lớn)</span>
+                        <strong className="num-val">-{money(wholesaleSavedVnd)}</strong>
+                      </div>
+                    )}
+                    <div className="breakdown-row">
+                      <span>Cước vận chuyển</span>
+                      <strong className="num-val">{money(quote.shippingFeeVnd)}</strong>
                     </div>
-                  )}
-                </>
-              ) : (
+                    {shipSavedVnd > 0 && (
+                      <div className="breakdown-row is-discount">
+                        <span>Voucher vận chuyển</span>
+                        <strong className="num-val">-{money(shipSavedVnd)}</strong>
+                      </div>
+                    )}
+                    {orderSavedVnd > 0 && (
+                      <div className="breakdown-row is-discount">
+                        <span>Voucher giảm giá đơn hàng</span>
+                        <strong className="num-val">-{money(orderSavedVnd)}</strong>
+                      </div>
+                    )}
+                    {totalAllSavedVnd > 0 && (
+                      <div className="breakdown-row is-discount" style={{ borderTop: '1px dashed #cbd5e1', paddingTop: '8px', marginTop: '4px' }}>
+                        <span><strong>Tổng tiền được giảm</strong></span>
+                        <strong className="num-val">-{money(totalAllSavedVnd)}</strong>
+                      </div>
+                    )}
+                  </>
+                );
+              })() : (
                 !requestError && <LoadingSpinner text="Đang tính cước & ưu đãi..." />
               )}
             </div>
 
             {/* Total Row */}
-            {quote && (
-              <div className="summary-total-row">
-                <span className="total-label">Tổng thanh toán</span>
-                <div className="total-price-wrap">
-                  <span className="total-num">{money(quote.totalVnd)}</span>
-                  {((quote.shippingDiscountVnd ?? 0) + (quote.orderDiscountVnd ?? 0)) > 0 ? (
-                    <small className="vat-hint is-saving">
-                      Đã tiết kiệm {money((quote.shippingDiscountVnd ?? 0) + (quote.orderDiscountVnd ?? 0))} bằng Voucher
-                    </small>
-                  ) : (
-                    <small className="vat-hint">(Đã gồm thuế &amp; phí)</small>
-                  )}
+            {quote && (() => {
+              const originalSubtotalVnd = cart.items.reduce((sum, item) => {
+                const prod = products.find(p => p.id === item.productId);
+                const baseUnit = prod?.publicPricePerKg ?? quote.items.find(q => q.productId === item.productId)?.unitPriceVnd ?? 0;
+                return sum + baseUnit * item.quantityKg;
+              }, 0);
+              const totalAllSavedVnd =
+                Math.max(0, originalSubtotalVnd - quote.subtotalVnd) +
+                (quote.shippingDiscountVnd ?? 0) +
+                (quote.orderDiscountVnd ?? 0);
+              return (
+                <div className="summary-total-row">
+                  <span className="total-label">Tổng thanh toán</span>
+                  <div className="total-price-wrap">
+                    <span className="total-num">{money(quote.totalVnd)}</span>
+                    {totalAllSavedVnd > 0 ? (
+                      <small className="vat-hint is-saving">
+                        Tổng tiết kiệm {money(totalAllSavedVnd)} (Giảm sỉ &amp; Voucher)
+                      </small>
+                    ) : (
+                      <small className="vat-hint">(Đã gồm thuế &amp; phí)</small>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Action Buttons */}
             <div className="summary-cta-group">

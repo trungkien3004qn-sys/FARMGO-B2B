@@ -12,24 +12,27 @@ import { AddProductPage } from './AddProductPage';
 import { DemandPage } from './DemandPage';
 import { SellerOverview } from './SellerOverview';
 import { SellerLayout } from './SellerLayout';
+import { RoleOrderHistoryPage } from '../RoleOrderHistoryPage';
 export function SupplierDashboard() {
   return (
     <SellerLayout>
       <Routes>
         <Route path="preorders" element={<HarvestPreorders seller />} />
         <Route path="orders" element={<SellerOrders />} />
+        <Route path="history" element={<RoleOrderHistoryPage role="SUPPLIER" />} />
         <Route path="wallet" element={<SupplierWalletPage />} />
         <Route path="reviews" element={<SellerReviews />} />
         <Route path="finance" element={<FinancePage />} />
         <Route path="claims" element={<SellerClaims />} />
         <Route path="profile" element={<SellerProfile />} />
         <Route path="quality" element={<QualityPage />} />
-        <Route index element={<SellerOverview />} />
+        <Route index element={<Navigate to="/supplier/orders" replace />} />
+        <Route path="overview" element={<SellerOverview />} />
         <Route path="products" element={<ListingsPage />} />
         <Route path="new" element={<AddProductPage />} />
         <Route path="products/:id/edit" element={<AddProductPage />} />
         <Route path="demand" element={<DemandPage />} />
-        <Route path="*" element={<Navigate to="/supplier" replace />} />
+        <Route path="*" element={<Navigate to="/supplier/orders" replace />} />
       </Routes>
     </SellerLayout>
   );

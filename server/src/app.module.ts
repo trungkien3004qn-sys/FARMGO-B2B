@@ -8,6 +8,8 @@ import { EscrowModule } from './modules/escrow/escrow.module';
 import { LogisticsModule } from './modules/logistics/logistics.module';
 import { GreenModule } from './modules/green/green.module';
 import { MarketPricesModule } from './modules/market-prices/market-prices.module';
+import { JourneyModule } from './modules/journey/journey.module';
+import { WalletsModule } from './modules/wallets/wallets.module';
 
 @Module({
   imports: [
@@ -19,6 +21,8 @@ import { MarketPricesModule } from './modules/market-prices/market-prices.module
     LogisticsModule,
     GreenModule,
     MarketPricesModule,
+    JourneyModule,
+    WalletsModule,
   ],
   controllers: [AppController],
 })

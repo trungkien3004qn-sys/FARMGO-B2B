@@ -13,6 +13,10 @@ import {
 } from '../../services/authService';
 import { AppIcon, type AppIconName } from '../../components/shared/AppIcon';
 import { SupplierOnboardingForm, type SupplierOnboardingSubmitPayload } from './SupplierOnboardingForm';
+import {
+  CarrierPartnerRegisterForm,
+  type CarrierPartnerRegisterPayload,
+} from './CarrierPartnerRegisterForm';
 
 export function UnifiedAuthPage({
   initialRole,
@@ -28,7 +32,6 @@ export function UnifiedAuthPage({
   const [accountRevision, setAccountRevision] = useState(0);
   const [accountsLoading, setAccountsLoading] = useState(true);
   const [accountsError, setAccountsError] = useState('');
-  const [dataSource, setDataSource] = useState<'backend' | 'simulation'>('simulation');
   const [currentUser, setCurrentUser] = useState<BackendUser | null>(getStoredUser());
   const [selectedRole, setSelectedRole] = useState<AppRole>(initialRole ?? 'BUYER');
   const [authMode, setAuthMode] = useState<'quick' | 'login' | 'register'>(
@@ -47,8 +50,8 @@ export function UnifiedAuthPage({
   const [regName, setRegName] = useState('');
   const [regCompanyName, setRegCompanyName] = useState('');
   const [regTaxCode, setRegTaxCode] = useState('');
-  const [regBusinessLicense, setRegBusinessLicense] = useState('');
-  const [regLiabilityAgreed, setRegLiabilityAgreed] = useState(true);
+  const [regBusinessLicense] = useState('');
+  const [regLiabilityAgreed] = useState(true);
   const [regEmail, setRegEmail] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regAddress, setRegAddress] = useState('');
@@ -67,7 +70,6 @@ export function UnifiedAuthPage({
       .then(res => {
         if (isMounted) {
           setAccounts(res.accounts);
-          setDataSource(res.source);
         }
       })
       .catch(err => {
@@ -87,9 +89,11 @@ export function UnifiedAuthPage({
       return;
     }
     if (user.role === 'SUPPLIER') {
-      navigate('/supplier/products', { replace: true });
+      navigate('/supplier/orders', { replace: true });
     } else if (user.role === 'BUYER') {
       navigate('/customer', { replace: true });
+    } else if (user.role === 'CARRIER') {
+      navigate('/carrier', { replace: true });
     } else if (user.role === 'DRIVER') {
       navigate('/transport/dashboard', { replace: true });
     } else if (user.role === 'ADMIN') {
@@ -213,9 +217,13 @@ export function UnifiedAuthPage({
       title: 'Nhà vườn & Hợp tác xã nông sản',
       desc: 'Đăng nhập tài khoản Nhà vườn hoặc hoàn tất đăng ký xác minh 4 lớp (Danh tính & vùng trồng, Sản xuất an toàn, Chờ Admin duyệt, Trần sản lượng).',
     },
+    CARRIER: {
+      title: 'Đơn vị vận chuyển (Điều phối & Gán tài xế)',
+      desc: 'Tiếp nhận đơn hàng mới trong thời gian chờ 30 phút, phân công tài xế chạy tuyến và chuyển đơn sang Nhà vườn đóng gói.',
+    },
     DRIVER: {
-      title: 'Đơn vị vận chuyển (Logistics B2B)',
-      desc: 'Nhận tuyến gom hàng từ nhà vườn, vận chuyển đến kho Hub và giao tận nơi cho các quán F&B.',
+      title: 'Tài xế giao nhận (Vận hành thực địa)',
+      desc: 'Thực hiện các chuyến đã được ĐVVC điều phối, xác nhận từng mốc kèm ảnh, video, GPS và đồng xác nhận OTP.',
     },
     ADMIN: {
       title: 'Ban điều hành hệ thống sàn FARMGO',
@@ -226,7 +234,8 @@ export function UnifiedAuthPage({
   const roles: { role: AppRole; icon: AppIconName; label: string; description: string }[] = [
     { role: 'BUYER', icon: 'building', label: 'Bên mua F&B', description: 'Đặt sỉ nông sản tươi' },
     { role: 'SUPPLIER', icon: 'leaf', label: 'Nhà vườn / HTX', description: 'Đăng bán & xác minh 4 lớp' },
-    { role: 'DRIVER', icon: 'truck', label: 'Vận chuyển', description: 'Giao nhận nông sản B2B' },
+    { role: 'CARRIER', icon: 'truck', label: 'Đơn vị vận chuyển', description: 'Nhận đơn & điều phối tài xế' },
+    { role: 'DRIVER', icon: 'truck', label: 'Tài xế', description: 'Chạy tuyến & xác nhận mốc' },
     { role: 'ADMIN', icon: 'shield', label: 'Quản trị sàn', description: 'Thẩm định & đối soát' },
   ];
 
@@ -319,11 +328,6 @@ export function UnifiedAuthPage({
           <div className="unified-panel-heading">
             <h2 id="auth-role-title">{roleInfo[selectedRole].title}</h2>
             <p>{roleInfo[selectedRole].desc}</p>
-            <small className="fg-auth-source-note">
-              {dataSource === 'backend'
-                ? 'Đang kết nối máy chủ API xác thực'
-                : 'Chế độ mô phỏng trong trình duyệt (offline/Vercel)'}
-            </small>
           </div>
 
           <div className="unified-auth-tabs" role="group" aria-label="Cách đăng nhập">
@@ -373,9 +377,9 @@ export function UnifiedAuthPage({
                   </button>
                 </div>
               ) : roleAccounts.length ? (
-                <div className="unified-account-grid">
+                <div className="unified-account-grid" key={selectedRole}>
                   {roleAccounts.map(acc => (
-                    <article className="unified-account" key={acc.id}>
+                    <article className="unified-account" key={`${acc.role}-${acc.id}-${acc.email}`}>
                       <h3>{acc.name}</h3>
                       {acc.companyName && <p>{acc.companyName}</p>}
                       <span>{acc.email}</span>
@@ -440,37 +444,44 @@ export function UnifiedAuthPage({
             />
           )}
 
-          {authMode === 'register' && (selectedRole === 'BUYER' || selectedRole === 'DRIVER') && (
+          {authMode === 'register' && (selectedRole === 'CARRIER' || selectedRole === 'DRIVER') && (
+            <CarrierPartnerRegisterForm
+              busy={loading}
+              error={error}
+              onSubmit={async (payload: CarrierPartnerRegisterPayload) => {
+                setLoading(true);
+                setError(null);
+                try {
+                  const res = await registerBasicAccount({
+                    name: payload.companyName,
+                    companyName: payload.companyName,
+                    taxCode: payload.taxCode || undefined,
+                    businessLicense: payload.businessLicenseFileName || undefined,
+                    email: payload.email,
+                    password: payload.password,
+                    phone: payload.phone,
+                    address: payload.address,
+                    role: selectedRole === 'CARRIER' ? 'CARRIER' : 'DRIVER',
+                  });
+                  setCurrentUser(res.user);
+                  setAccountRevision(v => v + 1);
+                  setSuccessMsg(`Đã gửi đăng ký đối tác vận chuyển: ${res.user.name}`);
+                  handleRedirectByRole(res.user);
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Đăng ký đối tác vận chuyển thất bại.');
+                } finally {
+                  setLoading(false);
+                }
+              }}
+            />
+          )}
+
+          {authMode === 'register' && selectedRole === 'BUYER' && (
             <form className="unified-auth-form" onSubmit={e => void handleBasicRegister(e)}>
               <p className="unified-required-note">Các trường có dấu * là bắt buộc.</p>
-              {selectedRole === 'DRIVER' && (
-                <div className="carrier-preset-block">
-                  <span className="carrier-preset-label">Chọn nhanh Hãng / Đơn vị vận chuyển</span>
-                  <div className="carrier-preset-grid">
-                    {[
-                      'Giao Hàng Nhanh (GHN Express)',
-                      'Giao Hàng Tiết Kiệm (GHTK)',
-                      'Viettel Post Logistics',
-                      'J&T Express Agriculture',
-                    ].map(name => (
-                      <button
-                        key={name}
-                        type="button"
-                        className={`carrier-preset-btn ${regCompanyName === name ? 'is-selected' : ''}`}
-                        onClick={() => {
-                          setRegCompanyName(name);
-                          if (!regName) setRegName(name);
-                        }}
-                      >
-                        {name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
               <div className="form-grid">
                 <label htmlFor="reg-name">
-                  {selectedRole === 'DRIVER' ? 'Người đại diện / Tài xế chính *' : 'Họ tên người đại diện *'}
+                  Họ tên người đại diện *
                   <input
                     id="reg-name"
                     autoComplete="name"
@@ -480,14 +491,13 @@ export function UnifiedAuthPage({
                   />
                 </label>
                 <label htmlFor="reg-company">
-                  {selectedRole === 'DRIVER' ? 'Tên Hãng / Đơn vị vận chuyển *' : 'Tên quán F&B / Doanh nghiệp'}
+                  Tên quán F&amp;B / Doanh nghiệp
                   <input
                     id="reg-company"
                     autoComplete="organization"
-                    required={selectedRole === 'DRIVER'}
                     value={regCompanyName}
                     onChange={e => setRegCompanyName(e.target.value)}
-                    placeholder={selectedRole === 'DRIVER' ? 'VD: Giao Hàng Nhanh (GHN Express)' : 'VD: The Coffee House'}
+                    placeholder="VD: The Coffee House"
                   />
                 </label>
                 <label htmlFor="reg-tax-code">
@@ -497,21 +507,9 @@ export function UnifiedAuthPage({
                     required
                     value={regTaxCode}
                     onChange={e => setRegTaxCode(e.target.value)}
-                    placeholder={selectedRole === 'DRIVER' ? 'VD: 0312984572' : 'VD: 0312867172'}
+                    placeholder="VD: 0312867172"
                   />
                 </label>
-                {selectedRole === 'DRIVER' && (
-                  <label htmlFor="reg-biz-license">
-                    Số Giấy Phép KD *
-                    <input
-                      id="reg-biz-license"
-                      required
-                      value={regBusinessLicense}
-                      onChange={e => setRegBusinessLicense(e.target.value)}
-                      placeholder="VD: GPKD-2026/TPHCM"
-                    />
-                  </label>
-                )}
                 <label htmlFor="reg-email">
                   Email đăng nhập *
                   <input
@@ -535,14 +533,13 @@ export function UnifiedAuthPage({
                 </label>
               </div>
               <label htmlFor="reg-address">
-                {selectedRole === 'DRIVER' ? 'Địa Chỉ Trụ Sở Cụ Thể (Gần vùng nông sản) *' : 'Địa chỉ'}
+                Địa chỉ
                 <input
                   id="reg-address"
                   autoComplete="street-address"
-                  required={selectedRole === 'DRIVER'}
                   value={regAddress}
                   onChange={e => setRegAddress(e.target.value)}
-                  placeholder={selectedRole === 'DRIVER' ? '212 Trần Thị Kỷ, Phường 10, Quận 10, TP.HCM' : 'Số nhà, đường, quận/huyện...'}
+                  placeholder="Số nhà, đường, quận/huyện..."
                 />
               </label>
               <label htmlFor="reg-password">
@@ -566,29 +563,8 @@ export function UnifiedAuthPage({
                   </button>
                 </div>
               </label>
-              {selectedRole === 'DRIVER' && (
-                <div className="carrier-liability-box">
-                  <strong>Quy Định Trách Nhiệm Vận Chuyển &amp; Cơ Chế Ví FarmGo</strong>
-                  <p>
-                    Khi hàng giao đến bị hư hỏng, Admin FarmGo sẽ tạm ứng hoàn tiền cho người mua và tiến hành truy xuất dữ liệu bàn giao. Nếu xác định lỗi phát sinh trong quá trình vận chuyển, số tiền bồi thường sẽ được <strong>truy thu trực tiếp từ Ví Nhà Xe</strong> (có quyền phản bác kèm bằng chứng trong 24h).
-                  </p>
-                  <label className="carrier-liability-check">
-                    <input
-                      type="checkbox"
-                      checked={regLiabilityAgreed}
-                      onChange={e => setRegLiabilityAgreed(e.target.checked)}
-                      required
-                    />
-                    <span>Tôi đồng ý với Quy chế Bồi thường &amp; Cơ chế Ví Điện Tử FarmGo.</span>
-                  </label>
-                </div>
-              )}
               <button type="submit" className="btn-primary" disabled={loading}>
-                {loading
-                  ? 'Đang tạo tài khoản...'
-                  : selectedRole === 'DRIVER'
-                    ? 'Đăng Ký & Kích Hoạt Ví Nhà Xe →'
-                    : 'Tạo tài khoản'}
+                {loading ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
               </button>
             </form>
           )}

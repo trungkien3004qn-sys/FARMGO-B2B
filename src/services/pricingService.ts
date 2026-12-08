@@ -120,28 +120,31 @@ export function calculateWholesaleUnitPrice(basePricePerKg: number, quantityKg: 
 
 export function buildDefaultWholesaleTiers(basePrice: number): T.WholesalePriceTier[] {
   const safeBase = Math.max(1000, Math.round(basePrice));
+  const save10 = safeBase - calculateWholesaleUnitPrice(safeBase, 10);
+  const save40 = safeBase - calculateWholesaleUnitPrice(safeBase, 40);
+  const save80 = safeBase - calculateWholesaleUnitPrice(safeBase, 80);
   return [
     {
       id: 'tier-1',
-      label: 'Từ 10 kg (+5kg -1%)',
+      label: 'Từ 10 kg',
       minKg: 10,
       maxKg: 39,
-      discountLabel: '-1% đến -6%',
+      discountLabel: `Giảm ${save10.toLocaleString('vi-VN')}đ/kg`,
       pricePerKg: calculateWholesaleUnitPrice(safeBase, 10),
     },
     {
       id: 'tier-2',
-      label: 'Từ 40 kg (+5kg -1%)',
+      label: 'Từ 40 kg',
       minKg: 40,
       maxKg: 79,
-      discountLabel: '-7% đến -14%',
+      discountLabel: `Giảm ${save40.toLocaleString('vi-VN')}đ/kg`,
       pricePerKg: calculateWholesaleUnitPrice(safeBase, 40),
     },
     {
       id: 'tier-3',
       label: 'Từ 80 kg trở lên',
       minKg: 80,
-      discountLabel: '-15% tối đa',
+      discountLabel: `Giảm ${save80.toLocaleString('vi-VN')}đ/kg`,
       pricePerKg: calculateWholesaleUnitPrice(safeBase, 80),
     },
   ];

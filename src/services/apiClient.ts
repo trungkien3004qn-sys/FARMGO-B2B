@@ -3,7 +3,13 @@
  * Kết nối trực tiếp giữa Frontend (cổng 5173) và Backend NestJS (cổng 3000)
  */
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+export const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ||
+  (isLocalHost ? 'http://localhost:3000/api' : 'https://farmgo-b2b.onrender.com/api');
 
 const TOKEN_KEY = 'farmgo_jwt_token';
 const USER_KEY = 'farmgo_current_user';
@@ -12,7 +18,7 @@ export interface BackendUser {
   id: string;
   email: string;
   name: string;
-  role: 'BUYER' | 'SUPPLIER' | 'ADMIN' | 'DRIVER' | 'FERTILIZER';
+  role: 'BUYER' | 'SUPPLIER' | 'ADMIN' | 'DRIVER' | 'CARRIER' | 'FERTILIZER';
   companyName?: string;
   taxCode?: string;
   businessLicense?: string;
@@ -127,7 +133,7 @@ export const api = {
     email: string;
     password?: string;
     name: string;
-    role: 'BUYER' | 'SUPPLIER' | 'ADMIN' | 'DRIVER' | 'FERTILIZER';
+    role: 'BUYER' | 'SUPPLIER' | 'ADMIN' | 'DRIVER' | 'CARRIER' | 'FERTILIZER';
     companyName?: string;
     phone?: string;
     address?: string;

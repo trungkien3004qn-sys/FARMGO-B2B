@@ -29,6 +29,7 @@ model User {
   withdrawals          Withdrawal[]
   wallet               Wallet?
   bioFertilizerOrders  BioFertilizerOrder[]
+  supplierProfile      SupplierProfileRecord?
 }
 
 // 2. SẢN PHẨM & TỒN KHO
@@ -47,6 +48,7 @@ model Product {
   isActive      Boolean     @default(true)
 
   orderItems    OrderItem[]
+  reviews       ProductReview[]
 }
 
 // 3. ĐƠN HÀNG (Idempotent với requestKey)
@@ -71,6 +73,7 @@ model Order {
   escrowAllocations EscrowAllocation[]
   claims            Claim[]
   shipmentOrder     ShipmentOrder?
+  journey           OrderJourney?
 }
 
 model OrderItem {
@@ -272,6 +275,104 @@ model AutoPricingConfig {
   autoApplyEnabled      Boolean   @default(false)
   lastSyncedAt          DateTime?
   updatedAt             DateTime  @updatedAt
+}
+
+// 11. HÀNH TRÌNH ĐƠN HÀNG 7 MỐC, ĐIỀU PHỐI ĐVVC/TÀI XẾ, OTP, GPS & BẰNG CHỨNG ẢNH/VIDEO
+model OrderJourney {
+  id                   String           @id @default(uuid())
+  orderCode            String           @unique
+  placedAt             DateTime         @default(now())
+  carrierWaitExpiresAt DateTime
+  carrierId            String?
+  carrierName          String?
+  assignedDriverId     String?
+  assignedDriverEmail  String?
+  assignedDriverName   String?
+  assignedVehiclePlate String?
+  cancelledByTimeout   Boolean          @default(false)
+  cancelledAt          DateTime?
+  cancelReason         String?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  order      Order            @relation(fields: [orderCode], references: [orderCode])
+  milestones OrderMilestone[]
+}
+
+model OrderMilestone {
+  id              String           @id @default(uuid())
+  journeyId       String
+  milestoneKey    String
+  stepNumber      Int
+  completed       Boolean          @default(false)
+  completedAt     DateTime?
+  completedBy     String?
+  note            String?
+  missingEvidence Boolean          @default(false)
+  gpsLat          Float?
+  gpsLng          Float?
+  gpsAccuracy     Int?
+  gpsLabel        String?
+  googleMapsUrl   String?
+  coConfirmed     Boolean          @default(false)
+  coConfirmedBy   String?
+  coConfirmedAt   DateTime?
+  otpCode         String?
+  verifiedOtp     String?
+  updatedAt       DateTime         @updatedAt
+
+  journey OrderJourney     @relation(fields: [journeyId], references: [id])
+  media   MilestoneMedia[]
+
+  @@unique([journeyId, milestoneKey])
+}
+
+model MilestoneMedia {
+  id          String   @id @default(uuid())
+  milestoneId String
+  kind        String
+  fileName    String
+  mimeType    String
+  sizeBytes   Int      @default(0)
+  url         String
+  uploadedAt  DateTime @default(now())
+
+  milestone OrderMilestone @relation(fields: [milestoneId], references: [id])
+}
+
+// 12. ĐÁNH GIÁ SẢN PHẨM & HỒ SƠ NHÀ VƯỜN 4 LỚP
+model ProductReview {
+  id           String   @id @default(uuid())
+  productId    String
+  reviewerName String
+  rating       Int      @default(5)
+  comment      String
+  createdAt    DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
+}
+
+model SupplierProfileRecord {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  businessName String
+  contactName  String?
+  phone        String?
+  taxCode      String?
+  address      String?
+  regionLabel  String?
+  cccd         String?
+  farmAreaHa   Float?
+  capacityKg   Int?
+  mapLat       Float?
+  mapLng       Float?
+  layer1Status String   @default("APPROVED")
+  layer2Status String   @default("APPROVED")
+  status       String   @default("APPROVED")
+  description  String?
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
 }
 
 

@@ -209,7 +209,7 @@ export function MarketPriceMonitorPanel({
         <div className="fg-filter-row">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span className={`fg-status-badge ${backendConnected ? 'tone-green' : 'tone-amber'}`}>
-              ● {backendConnected ? 'Backend NestJS + SQLite đang kết nối' : 'Chế độ cục bộ (chưa bật Backend)'}
+              ● {backendConnected ? 'Đang cập nhật giá thị trường' : 'Đang dùng bảng giá lưu sẵn'}
             </span>
             <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
               Nguồn chuẩn: <strong>thitruongnongsan.gov.vn</strong>
@@ -253,7 +253,7 @@ export function MarketPriceMonitorPanel({
               onClick={() => void handleSync()}
             >
               <LucideIcon name="refreshCw" size={14} />
-              {syncing ? 'Đang đồng bộ...' : 'Đồng bộ qua Backend'}
+              {syncing ? 'Đang đồng bộ...' : 'Đồng bộ giá thị trường'}
             </button>
           </div>
         </div>

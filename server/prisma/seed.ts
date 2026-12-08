@@ -6,7 +6,12 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('🌱 Bắt đầu thiết lập cơ sở dữ liệu thực tế cho FARMGO B2B Enterprise...');
 
-  // 1. Xóa toàn bộ đơn hàng và giao dịch cũ theo yêu cầu: "Hủy tất cả order để test từ đầu"
+  // 1. Xóa toàn bộ đơn hàng, lịch sử hành trình, đánh giá, hồ sơ và tài khoản cũ
+  await prisma.milestoneMedia.deleteMany();
+  await prisma.orderMilestone.deleteMany();
+  await prisma.orderJourney.deleteMany();
+  await prisma.productReview.deleteMany();
+  await prisma.supplierProfileRecord.deleteMany();
   await prisma.bioFertilizerOrder.deleteMany();
   await prisma.bioFertilizerProduct.deleteMany();
   await prisma.walletTransaction.deleteMany();
@@ -28,33 +33,47 @@ async function main() {
 
   const passwordHash = bcrypt.hashSync('123456', 10);
 
-  // 2. Tạo các tài khoản người dùng: ADMIN, DRIVER, BUYERS, và các NHÀ VƯỜN thực tế gắn với nông sản
-  const admin = await prisma.user.create({
+  // 2. Tạo đúng 5 tài khoản demo (mỗi vai trò 1 tài khoản, toàn bộ hoạt động tại Gia Lai)
+  await prisma.user.create({
     data: {
       id: 'usr-admin-01',
       email: 'admin@farmgo.vn',
       passwordHash,
-      name: 'Ban Điều Hành Kho Hub Trung Tâm',
+      name: 'Ban Điều Hành Kho Hub Gia Lai',
       role: 'ADMIN',
-      companyName: 'FARMGO HQ Logistics & Điều Phối',
-      phone: '0909000999',
-      address: 'Kho Hub Trung Tâm, KCN Tân Bình, TP.HCM',
+      companyName: 'FARMGO HQ Logistics & Điều Phối Gia Lai',
+      phone: '02693899999',
+      address: 'Khu Công Nghiệp Trà Đa, TP. Pleiku, Gia Lai',
     },
   });
 
-  const driver = await prisma.user.create({
+  await prisma.user.create({
     data: {
       id: 'usr-driver-01',
       email: 'driver@farmgo.vn',
       passwordHash,
-      name: 'Tài xế Nguyễn Văn Minh (Đội xe 1)',
+      name: 'Tài xế Nguyễn Văn Minh',
       role: 'DRIVER',
+      companyName: 'Xe tải lạnh 81C-128.92',
       phone: '0908246888',
-      address: 'Đội xe tải lạnh 1.5 tấn - Kho Hub Tân Bình',
+      address: 'Bến xe Đức Long Gia Lai, 43 Lý Nam Đế, P. Trà Bá, TP. Pleiku, Gia Lai',
     },
   });
 
-  // Nhà vườn 1: Nhà Vườn Chú Sáu (Đức Trọng, Lâm Đồng)
+  await prisma.user.create({
+    data: {
+      id: 'carrier-2',
+      email: 'gialai.carrier@farmgo.vn',
+      passwordHash,
+      name: 'Đội Xe Lạnh Cao Nguyên Gia Lai',
+      role: 'CARRIER',
+      companyName: 'HTX Vận Tải Lạnh Cao Nguyên Gia Lai',
+      phone: '02693888999',
+      address: '456 Phạm Văn Đồng, P. Thống Nhất, TP. Pleiku, Gia Lai',
+    },
+  });
+
+  // Nhà vườn duy nhất: Nhà Vườn Chú Sáu (Đak Đoa, Gia Lai)
   const supplier1 = await prisma.user.create({
     data: {
       id: 'supplier-1',
@@ -62,102 +81,34 @@ async function main() {
       passwordHash,
       name: 'Nhà Vườn Chú Sáu',
       role: 'SUPPLIER',
-      companyName: 'Nông Trại Bơ & Nông Sản Chú Sáu',
+      companyName: 'Nông Trại Trái Cây & Rau Củ Gia Lai – Chú Sáu',
       phone: '0918234567',
-      address: 'Thôn Tân Hiệp, Xã Liên Hiệp, Đức Trọng, Lâm Đồng',
+      address: 'Thôn 2, Xã Ia Băng, Huyện Đak Đoa, Gia Lai',
     },
   });
 
-  // Nhà vườn 2: HTX Trái Cây Cái Bè (Tiền Giang)
-  const supplier2 = await prisma.user.create({
-    data: {
-      id: 'supplier-2',
-      email: 'htxcaibe@farmgo.vn',
-      passwordHash,
-      name: 'HTX Trái Cây Cái Bè',
-      role: 'SUPPLIER',
-      companyName: 'Hợp Tác Xã Trái Cây Xuất Khẩu Cái Bè',
-      phone: '0903889922',
-      address: 'Xã Hòa Hưng, Huyện Cái Bè, Tiền Giang',
-    },
-  });
-
-  // Nhà vườn 3: HTX Nông Sản Sạch Đà Lạt (Xuân Thọ, Đà Lạt)
-  const supplier3 = await prisma.user.create({
-    data: {
-      id: 'supplier-3',
-      email: 'htxdalat@farmgo.vn',
-      passwordHash,
-      name: 'HTX Nông Sản Sạch Đà Lạt',
-      role: 'SUPPLIER',
-      companyName: 'Hợp Tác Xã Nông Sản Sạch Đà Lạt',
-      phone: '0937654321',
-      address: 'Thôn Đa Lộc, Xã Xuân Thọ, TP. Đà Lạt, Lâm Đồng',
-    },
-  });
-
-  // Khách hàng F&B
+  // Khách hàng F&B duy nhất tại Gia Lai
   const buyer1 = await prisma.user.create({
     data: {
       id: 'customer-1',
       email: 'buyer1@farmgo.vn',
       passwordHash,
-      name: 'The Coffee House (Flagship Cao Thắng)',
+      name: 'Highlands Coffee – Vincom Plaza Pleiku',
       role: 'BUYER',
-      companyName: 'Công ty CP Seedcom F&B (The Coffee House)',
-      phone: '02871082828',
-      address: '86-88 Cao Thắng, Phường 4, Quận 3, TP.HCM',
+      companyName: 'Chi nhánh Highlands Coffee Gia Lai',
+      phone: '02693882828',
+      address: '302 Nguyễn Tất Thành, P. Phù Đổng, TP. Pleiku, Gia Lai',
     },
   });
 
-  const buyer2 = await prisma.user.create({
-    data: {
-      id: 'customer-2',
-      email: 'buyer2@farmgo.vn',
-      passwordHash,
-      name: 'Chuỗi Lẩu Haidilao Hotpot',
-      role: 'BUYER',
-      companyName: 'Công ty TNHH Haidilao Việt Nam',
-      phone: '02836228888',
-      address: 'Tầng 3, Vincom Center, 72 Lê Thánh Tôn, Bến Nghé, Quận 1, TP.HCM',
-    },
-  });
-
-  const buyer3 = await prisma.user.create({
-    data: {
-      id: 'customer-3',
-      email: 'buyer3@farmgo.vn',
-      passwordHash,
-      name: 'Phúc Long Coffee & Tea',
-      role: 'BUYER',
-      companyName: 'Công ty CP Phúc Long Heritage',
-      phone: '02838228333',
-      address: '42 Ngô Đức Kế, Bến Nghé, Quận 1, TP.HCM',
-    },
-  });
-
-  // Nhà Sản Xuất Phân Bón Vi Sinh & Thu Mua Bã Hữu Cơ (Đối tác hữu cơ)
-  const fertilizerProducer = await prisma.user.create({
-    data: {
-      id: 'usr-fertilizer-01',
-      email: 'phanbon@farmgo.vn',
-      passwordHash,
-      name: 'Nhà Máy Phân Bón Vi Sinh FARMGO Bio',
-      role: 'FERTILIZER',
-      companyName: 'HTX Chế Biến Bã Hữu Cơ & Phân Bón Sinh Học',
-      phone: '0988776655',
-      address: 'Khu Nông Nghiệp Công Nghệ Cao, Củ Chi, TP.HCM',
-    },
-  });
-
-  console.log('✅ Đã tạo các tài khoản người dùng thực tế (Nhà vườn Chú Sáu, HTX Cái Bè, HTX Đà Lạt, F&B Buyers, Nhà SX Phân bón FARMGO Bio)');
+  console.log('✅ Đã tạo đúng 5 tài khoản demo (1 tài khoản / vai trò, khu vực Gia Lai).');
 
   // 3. DANH MỤC NÔNG SẢN VÙNG TRỒNG TẠI GIA LAI (12 RAU, CỦ + 20 TRÁI CÂY = 32 SẢN PHẨM)
   const realProducts = [
     // === 1. Danh mục vùng trồng rau, củ tại Gia Lai (12 sản phẩm) ===
     {
       id: 'xa-lach-gia-lai',
-      supplierId: supplier3.id,
+      supplierId: supplier1.id,
       name: 'Xà lách',
       category: 'RAU_CU',
       unit: 'kg',
@@ -171,7 +122,7 @@ async function main() {
     },
     {
       id: 'rau-cai-cac-loai-gia-lai',
-      supplierId: supplier3.id,
+      supplierId: supplier1.id,
       name: 'Rau cải các loại',
       category: 'RAU_CU',
       unit: 'kg',
@@ -185,7 +136,7 @@ async function main() {
     },
     {
       id: 'ca-chua-gia-lai',
-      supplierId: supplier3.id,
+      supplierId: supplier1.id,
       name: 'Cà chua',
       category: 'RAU_CU',
       unit: 'kg',
@@ -199,7 +150,7 @@ async function main() {
     },
     {
       id: 'dua-leo-gia-lai',
-      supplierId: supplier3.id,
+      supplierId: supplier1.id,
       name: 'Dưa leo',
       category: 'RAU_CU',
       unit: 'kg',
@@ -209,34 +160,6 @@ async function main() {
       storageTemp: '8-12°C',
       shelfLifeDays: 6,
       imageUrl: '/product-photos/cucumber.webp',
-      isActive: true,
-    },
-    {
-      id: 'ot-gia-lai',
-      supplierId: supplier1.id,
-      name: 'Ớt',
-      category: 'RAU_CU',
-      unit: 'kg',
-      priceVnd: 42000,
-      stockKg: 200,
-      origin: 'Chư Sê, Chư Prông, Đak Pơ; Phù Cát, Tây Sơn, Phù Mỹ',
-      storageTemp: '8-12°C',
-      shelfLifeDays: 10,
-      imageUrl: '',
-      isActive: true,
-    },
-    {
-      id: 'hanh-toi-gia-lai',
-      supplierId: supplier1.id,
-      name: 'Hành, tỏi',
-      category: 'RAU_CU',
-      unit: 'kg',
-      priceVnd: 38000,
-      stockKg: 300,
-      origin: 'An Nhơn, Phù Cát, Phù Mỹ; một số vùng sản xuất rau màu ở Tuy Phước',
-      storageTemp: '18-25°C',
-      shelfLifeDays: 30,
-      imageUrl: '',
       isActive: true,
     },
     {
@@ -255,7 +178,7 @@ async function main() {
     },
     {
       id: 'khoai-tay-gia-lai',
-      supplierId: supplier3.id,
+      supplierId: supplier1.id,
       name: 'Khoai tây',
       category: 'RAU_CU',
       unit: 'kg',
@@ -268,36 +191,8 @@ async function main() {
       isActive: true,
     },
     {
-      id: 'bap-ngo-gia-lai',
-      supplierId: supplier1.id,
-      name: 'Bắp (ngô)',
-      category: 'RAU_CU',
-      unit: 'kg',
-      priceVnd: 15000,
-      stockKg: 700,
-      origin: 'Chư Prông, Đức Cơ, Ia Grai, Kông Chro; Phù Cát, Tây Sơn',
-      storageTemp: '4-8°C',
-      shelfLifeDays: 7,
-      imageUrl: '',
-      isActive: true,
-    },
-    {
-      id: 'dau-phung-lac-gia-lai',
-      supplierId: supplier1.id,
-      name: 'Đậu phụng (lạc)',
-      category: 'RAU_CU',
-      unit: 'kg',
-      priceVnd: 48000,
-      stockKg: 350,
-      origin: 'Phù Cát, Tây Sơn, Phù Mỹ, Hoài Nhơn; Kông Chro, Ia Pa',
-      storageTemp: '18-24°C',
-      shelfLifeDays: 45,
-      imageUrl: '',
-      isActive: true,
-    },
-    {
       id: 'bi-do-bi-xanh-gia-lai',
-      supplierId: supplier3.id,
+      supplierId: supplier1.id,
       name: 'Bí đỏ, bí xanh',
       category: 'RAU_CU',
       unit: 'kg',
@@ -309,25 +204,10 @@ async function main() {
       imageUrl: '/product-photos/pumpkin.webp',
       isActive: true,
     },
-    {
-      id: 'dau-co-ve-dau-do-gia-lai',
-      supplierId: supplier3.id,
-      name: 'Đậu cô ve, đậu đỗ',
-      category: 'RAU_CU',
-      unit: 'kg',
-      priceVnd: 28000,
-      stockKg: 320,
-      origin: 'Pleiku, Đak Đoa, Mang Yang; Hoài Ân, An Lão, Vĩnh Thạnh',
-      storageTemp: '5-8°C',
-      shelfLifeDays: 6,
-      imageUrl: '',
-      isActive: true,
-    },
-
     // === 2. Danh mục vùng trồng trái cây tại Gia Lai (20 sản phẩm) ===
     {
       id: 'chuoi-gia-lai',
-      supplierId: supplier2.id,
+      supplierId: supplier1.id,
       name: 'Chuối',
       category: 'TRAI_CAY',
       unit: 'kg',
@@ -355,7 +235,7 @@ async function main() {
     },
     {
       id: 'sau-rieng-gia-lai',
-      supplierId: supplier2.id,
+      supplierId: supplier1.id,
       name: 'Sầu riêng',
       category: 'TRAI_CAY',
       unit: 'kg',
@@ -364,7 +244,7 @@ async function main() {
       origin: 'Chư Sê, Đak Đoa, Mang Yang, Chư Păh, Đức Cơ, Hoài Ân, Vân Canh',
       storageTemp: '15-18°C',
       shelfLifeDays: 5,
-      imageUrl: '',
+      imageUrl: '/product-photos/durian.jpg',
       isActive: true,
     },
     {
@@ -383,7 +263,7 @@ async function main() {
     },
     {
       id: 'xoai-gia-lai',
-      supplierId: supplier2.id,
+      supplierId: supplier1.id,
       name: 'Xoài',
       category: 'TRAI_CAY',
       unit: 'kg',
@@ -397,7 +277,7 @@ async function main() {
     },
     {
       id: 'mit-gia-lai',
-      supplierId: supplier2.id,
+      supplierId: supplier1.id,
       name: 'Mít',
       category: 'TRAI_CAY',
       unit: 'kg',
@@ -406,12 +286,12 @@ async function main() {
       origin: 'Chư Sê, Đak Đoa, Mang Yang, Kông Chro, Hoài Ân, Tây Sơn',
       storageTemp: '12-16°C',
       shelfLifeDays: 6,
-      imageUrl: '',
+      imageUrl: '/product-photos/jackfruit.jpg',
       isActive: true,
     },
     {
       id: 'thanh-long-gia-lai',
-      supplierId: supplier2.id,
+      supplierId: supplier1.id,
       name: 'Thanh long',
       category: 'TRAI_CAY',
       unit: 'kg',
@@ -425,7 +305,7 @@ async function main() {
     },
     {
       id: 'cam-gia-lai',
-      supplierId: supplier2.id,
+      supplierId: supplier1.id,
       name: 'Cam',
       category: 'TRAI_CAY',
       unit: 'kg',
@@ -439,7 +319,7 @@ async function main() {
     },
     {
       id: 'buoi-gia-lai',
-      supplierId: supplier2.id,
+      supplierId: supplier1.id,
       name: 'Bưởi',
       category: 'TRAI_CAY',
       unit: 'kg',
@@ -453,7 +333,7 @@ async function main() {
     },
     {
       id: 'dua-xiem-gia-lai',
-      supplierId: supplier2.id,
+      supplierId: supplier1.id,
       name: 'Dừa xiêm, dừa lấy nước',
       category: 'TRAI_CAY',
       unit: 'kg',
@@ -462,12 +342,12 @@ async function main() {
       origin: 'Hoài Nhơn, Phù Mỹ, Hoài Ân, Phù Cát',
       storageTemp: '8-12°C',
       shelfLifeDays: 14,
-      imageUrl: '',
+      imageUrl: '/product-photos/green-coconut.jpg',
       isActive: true,
     },
     {
       id: 'chom-chom-gia-lai',
-      supplierId: supplier2.id,
+      supplierId: supplier1.id,
       name: 'Chôm chôm',
       category: 'TRAI_CAY',
       unit: 'kg',
@@ -476,12 +356,12 @@ async function main() {
       origin: 'Ia Grai, Kbang và một số vùng vườn cây ăn quả',
       storageTemp: '10-12°C',
       shelfLifeDays: 4,
-      imageUrl: '',
+      imageUrl: '/product-photos/rambutan.jpg',
       isActive: true,
     },
     {
       id: 'nhan-gia-lai',
-      supplierId: supplier2.id,
+      supplierId: supplier1.id,
       name: 'Nhãn',
       category: 'TRAI_CAY',
       unit: 'kg',
@@ -490,12 +370,12 @@ async function main() {
       origin: 'Kông Chro, Kbang, Ia Grai',
       storageTemp: '8-12°C',
       shelfLifeDays: 5,
-      imageUrl: '',
+      imageUrl: '/product-photos/longan.jpg',
       isActive: true,
     },
     {
       id: 'dua-thom-gia-lai',
-      supplierId: supplier2.id,
+      supplierId: supplier1.id,
       name: 'Dứa (thơm)',
       category: 'TRAI_CAY',
       unit: 'kg',
@@ -518,12 +398,12 @@ async function main() {
       origin: 'Kông Chro, Kbang, Chư Sê, Phù Mỹ',
       storageTemp: '10-14°C',
       shelfLifeDays: 4,
-      imageUrl: '',
+      imageUrl: '/product-photos/sugar-apple.jpg',
       isActive: true,
     },
     {
       id: 'quyt-gia-lai',
-      supplierId: supplier2.id,
+      supplierId: supplier1.id,
       name: 'Quýt',
       category: 'TRAI_CAY',
       unit: 'kg',
@@ -588,12 +468,12 @@ async function main() {
       origin: 'Hoài Ân, An Lão, Chư Pưh',
       storageTemp: '2-5°C',
       shelfLifeDays: 3,
-      imageUrl: '',
+      imageUrl: '/product-photos/mulberry.jpg',
       isActive: true,
     },
     {
       id: 'vai-gia-lai',
-      supplierId: supplier2.id,
+      supplierId: supplier1.id,
       name: 'Vải',
       category: 'TRAI_CAY',
       unit: 'kg',
@@ -602,7 +482,7 @@ async function main() {
       origin: 'Kông Chro',
       storageTemp: '4-8°C',
       shelfLifeDays: 5,
-      imageUrl: '',
+      imageUrl: '/product-photos/lychee.jpg',
       isActive: true,
     },
   ];
@@ -624,7 +504,7 @@ async function main() {
           {
             type: 'TOPUP',
             amountVnd: 25000000,
-            description: 'Nạp quỹ thanh toán B2B vào tài khoản Escrow (The Coffee House)',
+            description: 'Nạp quỹ thanh toán B2B vào tài khoản ký quỹ (Highlands Coffee Pleiku)',
             status: 'SUCCESS',
           },
         ],
@@ -634,31 +514,7 @@ async function main() {
 
   await prisma.wallet.create({
     data: {
-      userId: buyer2.id,
-      availableBalanceVnd: 50000000,
-      pendingEscrowVnd: 0,
-    },
-  });
-
-  await prisma.wallet.create({
-    data: {
       userId: supplier1.id,
-      availableBalanceVnd: 0,
-      pendingEscrowVnd: 0,
-    },
-  });
-
-  await prisma.wallet.create({
-    data: {
-      userId: supplier2.id,
-      availableBalanceVnd: 0,
-      pendingEscrowVnd: 0,
-    },
-  });
-
-  await prisma.wallet.create({
-    data: {
-      userId: supplier3.id,
       availableBalanceVnd: 0,
       pendingEscrowVnd: 0,
     },

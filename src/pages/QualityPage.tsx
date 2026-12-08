@@ -107,10 +107,10 @@ export function QualityPage() {
     return rank(a) - rank(b) || a.name.localeCompare(b.name, 'vi');
   }) : [];
 
-  if (admin && s.data) return <><div className="page-heading"><div><h1>Kiểm duyệt nhà cung cấp</h1><p>Hồ sơ, chứng nhận và chất lượng nguồn cung trong dữ liệu mô phỏng.</p></div></div>{s.error && <ErrorMessage message={s.error} />}<AdminSupplierQuality suppliers={s.data.suppliers} profiles={s.data.profiles} reviews={s.data.reviews} products={s.data.products} busy={s.busy} run={s.run} /></>;
+  if (admin && s.data) return <><div className="page-heading"><div><h1>Kiểm duyệt nhà cung cấp</h1><p>Hồ sơ, chứng nhận và chất lượng nguồn cung của các nhà vườn trên hệ thống.</p></div></div>{s.error && <ErrorMessage message={s.error} />}<AdminSupplierQuality suppliers={s.data.suppliers} profiles={s.data.profiles} reviews={s.data.reviews} products={s.data.products} busy={s.busy} run={s.run} /></>;
 
   const { data } = s;
-  return <><div className="page-heading"><div><h1>Chất lượng & QC</h1><p>Phân hạng, Yield và Brix do NCC khai; Admin xét duyệt mô phỏng.</p></div></div>{s.error && <ErrorMessage message={s.error} />}
+  return <><div className="page-heading"><div><h1>Chất lượng & QC</h1><p>Phân hạng, Yield và Brix do nhà vườn khai báo và Admin xét duyệt.</p></div></div>{s.error && <ErrorMessage message={s.error} />}
     {!s.data && !s.error && <LoadingSpinner />}
     {data && <section className="seller-quality" aria-label="Danh mục kiểm định chất lượng">
       <p className="seller-quality-count">{products.length} mặt hàng</p>

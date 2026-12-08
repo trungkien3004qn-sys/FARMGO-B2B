@@ -41,8 +41,9 @@ export function FarmBioPage() {
 
   const { products, loading, error } = useCatalog();
 
-  const targetId = supplierId || 'sup-dalat-clean';
+  const targetId = supplierId || 'supplier-1';
   const supplier = state.data?.suppliers.find(s => s.id === targetId) || state.data?.suppliers[0];
+  const profile = state.data?.profiles.find(p => p.id === (supplier?.id || targetId));
 
   // Load custom profile if saved by seller
   const storageKey = `farmgo-seller-profile-${supplier?.id || 'default'}`;
@@ -54,44 +55,25 @@ export function FarmBioPage() {
       /* ignore */
     }
 
-    // Default rich bio data tailored for Dalat Clean Farm
-    if (supplier?.id === 'sup-mekong-fruit') {
-      return {
-        farmName: 'HTX Trái Cây Hữu Cơ Hòa Lộc & Chợ Lách',
-        tagline: 'Vùng trồng Xoài Cát Hòa Lộc & Sầu Riêng OCOP 4 Sao đạt chuẩn xuất khẩu F&B',
-        ownerName: 'Võ Thành Long (Bảy Long)',
-        phone: '0939 888 999',
-        gardenAddress: 'Ấp Hòa Lộc, Xã Xuân Hòa, Huyện Kế Sách, Tỉnh Sóc Trăng (Vựa Cái Mơn, Bến Tre)',
-        farmScale: '28 Hecta',
-        altitude: 'Phù sa ven sông Tiền',
-        foundedYear: '2016',
-        vietGapCode: 'VietGAP-MK-2023-4412',
-        story: 'Với 28 hecta đất phù sa cổ màu mỡ ven sông Tiền, Hợp tác xã duy trì phương pháp bao trái sinh học 100%, không sử dụng thuốc kích chín và đảm bảo độ brix (độ ngọt tự nhiên) đạt chuẩn trước ngày thu hoạch.',
-        facebookUrl: 'https://facebook.com/traicayhoaloc.farmgo',
-        zaloUrl: 'https://zalo.me/0939888999',
-        tiktokUrl: 'https://tiktok.com/@nongdanhoaloc',
-      };
-    }
-
     return {
-      farmName: supplier?.name || 'HTX Nông Sản Sạch Đà Lạt (Xuân Thọ)',
-      tagline: 'Chuyên canh Bơ sáp 034, Cà chua bi & Rau củ ôn đới chuẩn VietGAP cho chuỗi F&B',
-      ownerName: 'Nguyễn Văn Năm (Chú Năm)',
-      phone: supplier?.phone || '0918 234 567',
-      gardenAddress: supplier?.gardenAddress || 'Tổ 5, Thôn Lạc Trường, Xã Xuân Thọ, TP. Đà Lạt, Tỉnh Lâm Đồng',
-      farmScale: '15 Hecta',
-      altitude: '1.500m so với mực nước biển',
+      farmName: supplier?.name || profile?.businessName || 'Nhà Vườn Chú Sáu',
+      tagline: 'Chuyên canh nông sản cao nguyên Gia Lai đạt chuẩn VietGAP cho chuỗi F&B',
+      ownerName: profile?.contactName || supplier?.name || 'Chủ vườn FARMGO',
+      phone: supplier?.phone || profile?.phone || '0918 234 567',
+      gardenAddress: supplier?.gardenAddress || profile?.address || 'Gia Lai, Việt Nam',
+      farmScale: profile?.farmAreaHa ? `${profile.farmAreaHa} Hecta` : '5 Hecta',
+      altitude: 'Cao nguyên Gia Lai (700m – 900m)',
       foundedYear: '2018',
-      vietGapCode: 'VietGAP-BDL-2024-8839',
-      story: 'Tọa lạc tại vùng cao nguyên Xuân Thọ quanh năm sương mù mát lạnh, nông trại tận dụng nguồn nước suối đầu nguồn tự nhiên và phân bón hữu cơ vi sinh tuần hoàn từ bã cà phê FarmGo Xanh. Mỗi quả bơ, trái cà chua đều được tuyển chọn kỹ lưỡng để đạt tỷ lệ phần dùng được (Yield) cao nhất cho quán.',
-      facebookUrl: 'https://facebook.com/nongsandalat.farmgo',
-      zaloUrl: 'https://zalo.me/0918234567',
-      tiktokUrl: 'https://tiktok.com/@vuonbodalat034',
+      vietGapCode: 'VietGAP-GL-2024-8839',
+      story: 'Nông trại canh tác theo quy trình nông nghiệp sạch tại vùng cao nguyên Gia Lai, thu hoạch tươi mỗi sáng và đóng gói tiêu chuẩn B2B cho các chuỗi F&B trên toàn quốc.',
+      facebookUrl: 'https://facebook.com/farmgo.gialai',
+      zaloUrl: `https://zalo.me/${(supplier?.phone || profile?.phone || '0918234567').replace(/\D/g, '')}`,
+      tiktokUrl: 'https://tiktok.com/@farmgo.gialai',
     };
-  }, [storageKey, supplier]);
+  }, [storageKey, supplier, profile]);
 
   const farmProducts = useMemo(() => {
-    return products.filter(p => p.supplierId === (supplier?.id || 'sup-dalat-clean'));
+    return products.filter(p => p.supplierId === (supplier?.id || 'supplier-1'));
   }, [products, supplier]);
 
   const currentUrl = typeof window !== 'undefined' ? window.location.href : '';

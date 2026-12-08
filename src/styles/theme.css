@@ -608,7 +608,7 @@ h1,h2,h3,h4 { color: var(--text-primary); }
 a { color: #06643b; }
 button,input,select { font: inherit; }
 button { cursor: pointer; }
-.btn-primary,.btn-secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px; text-decoration: none; font-size: .875rem; }
+.btn-primary,.btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 16px; text-decoration: none; font-size: .875rem; line-height: 1.25; white-space: nowrap; }
 .btn-primary { background: var(--green-main); }
 .btn-primary:hover { background: var(--green-dark); }
 .btn-secondary { color: var(--text-primary); }

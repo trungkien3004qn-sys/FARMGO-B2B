@@ -4,13 +4,13 @@ import { signInDemoPortal, signOutDemoPortal } from './portalSessionService';
 import { readState } from '../store/demoStore';
 import type { MapPin, SeasonalCropPlan, SurveyMethod } from '../types/governance';
 
-export type AppRole = 'BUYER' | 'SUPPLIER' | 'DRIVER' | 'ADMIN';
+export type AppRole = 'BUYER' | 'SUPPLIER' | 'CARRIER' | 'DRIVER' | 'ADMIN';
 
 interface StoredLocalAccount extends BackendUser {
   password: string;
 }
 
-const LOCAL_ACCOUNTS_KEY = 'farmgo_local_accounts_v1';
+const LOCAL_ACCOUNTS_KEY = 'farmgo_local_accounts_v2';
 const AUTH_EVENT = 'farmgo-auth-changed';
 
 const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
@@ -18,34 +18,12 @@ const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
     id: 'customer-1',
     email: 'buyer1@farmgo.vn',
     password: '123456',
-    name: 'The Coffee House (Flagship Cao Thắng)',
+    name: 'Highlands Coffee – Vincom Plaza Pleiku',
     role: 'BUYER',
-    companyName: 'Công ty CP Seedcom F&B (The Coffee House)',
-    taxCode: '0312867172',
-    phone: '02871082828',
-    address: '86-88 Cao Thắng, Phường 4, Quận 3, TP.HCM',
-  },
-  {
-    id: 'customer-2',
-    email: 'buyer2@farmgo.vn',
-    password: '123456',
-    name: 'Chuỗi Lẩu Haidilao Hotpot',
-    role: 'BUYER',
-    companyName: 'Công ty TNHH Haidilao Việt Nam',
-    taxCode: '0315239841',
-    phone: '02836228888',
-    address: '72 Lê Thánh Tôn, Bến Nghé, Quận 1, TP.HCM',
-  },
-  {
-    id: 'customer-3',
-    email: 'buyer3@farmgo.vn',
-    password: '123456',
-    name: 'Phúc Long Coffee & Tea',
-    role: 'BUYER',
-    companyName: 'Công ty CP Phúc Long Heritage',
-    taxCode: '0316871719',
-    phone: '02838228333',
-    address: '42 Ngô Đức Kế, Bến Nghé, Quận 1, TP.HCM',
+    companyName: 'Chi nhánh Highlands Coffee Gia Lai',
+    taxCode: '5901286717',
+    phone: '02693882828',
+    address: '302 Nguyễn Tất Thành, P. Phù Đổng, TP. Pleiku, Gia Lai',
   },
   {
     id: 'supplier-1',
@@ -53,59 +31,40 @@ const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
     password: '123456',
     name: 'Nhà Vườn Chú Sáu',
     role: 'SUPPLIER',
-    companyName: 'Nông Trại Bơ & Nông Sản Gia Lai - Chú Sáu',
+    companyName: 'Nông Trại Trái Cây & Rau Củ Gia Lai – Chú Sáu',
     phone: '0918234567',
-    address: 'Xã Ia Băng, Huyện Đak Đoa, Gia Lai',
+    address: 'Thôn 2, Xã Ia Băng, Huyện Đak Đoa, Gia Lai',
   },
   {
-    id: 'supplier-2',
-    email: 'htxcaibe@farmgo.vn',
+    id: 'carrier-2',
+    email: 'gialai.carrier@farmgo.vn',
     password: '123456',
-    name: 'HTX Trái Cây Cao Nguyên Chư Sê',
-    role: 'SUPPLIER',
-    companyName: 'Hợp Tác Xã Trái Cây Chư Sê',
-    phone: '0903889922',
-    address: 'Thị trấn Chư Sê, Huyện Chư Sê, Gia Lai',
-  },
-  {
-    id: 'supplier-3',
-    email: 'htxdalat@farmgo.vn',
-    password: '123456',
-    name: 'HTX Rau Củ Sạch Pleiku',
-    role: 'SUPPLIER',
-    companyName: 'Hợp Tác Xã Nông Sản Sạch Pleiku',
-    phone: '0937654321',
-    address: 'Xã An Phú, TP. Pleiku, Gia Lai',
-  },
-  {
-    id: 'supplier-pending-1',
-    email: 'trangtraimangyang@farmgo.vn',
-    password: '123456',
-    name: 'Vườn Chanh Dây Mang Yang (Chờ duyệt)',
-    role: 'SUPPLIER',
-    companyName: 'Hộ kinh doanh Nguyễn Thanh Tùng',
-    phone: '0945112233',
-    address: 'Xã Kon Thụp, Huyện Mang Yang, Gia Lai',
+    name: 'Đội Xe Lạnh Cao Nguyên Gia Lai',
+    role: 'CARRIER',
+    companyName: 'HTX Vận Tải Lạnh Cao Nguyên Gia Lai',
+    taxCode: '5901122334',
+    phone: '02693888999',
+    address: '456 Phạm Văn Đồng, P. Thống Nhất, TP. Pleiku, Gia Lai',
   },
   {
     id: 'usr-driver-01',
     email: 'driver@farmgo.vn',
     password: '123456',
-    name: 'Tài xế Nguyễn Văn Minh (Đội xe 1)',
+    name: 'Tài xế Nguyễn Văn Minh',
     role: 'DRIVER',
-    companyName: 'Đội xe tải lạnh FARMGO Express',
+    companyName: 'Xe tải lạnh 81C-128.92',
     phone: '0908246888',
-    address: 'Kho trung chuyển Pleiku - TP.HCM',
+    address: 'Bến xe Đức Long Gia Lai, 43 Lý Nam Đế, P. Trà Bá, TP. Pleiku, Gia Lai',
   },
   {
     id: 'usr-admin-01',
     email: 'admin@farmgo.vn',
     password: '123456',
-    name: 'Ban Điều Hành Kho Hub Trung Tâm',
+    name: 'Ban Điều Hành Kho Hub Gia Lai',
     role: 'ADMIN',
-    companyName: 'FARMGO HQ Logistics & Điều Phối',
-    phone: '0909000999',
-    address: 'Trung tâm Điều phối FARMGO',
+    companyName: 'FARMGO HQ Logistics & Điều Phối Gia Lai',
+    phone: '02693899999',
+    address: 'Khu Công Nghiệp Trà Đa, TP. Pleiku, Gia Lai',
   },
 ];
 
@@ -119,14 +78,18 @@ function readLocalAccounts(): StoredLocalAccount[] {
     }
     const parsed = JSON.parse(raw) as StoredLocalAccount[];
     if (!Array.isArray(parsed) || parsed.length === 0) return [...DEFAULT_DEMO_ACCOUNTS];
-    // Merge missing default accounts without overwriting newly registered users
-    const byEmail = new Map(parsed.map(acc => [acc.email.toLowerCase(), acc]));
-    for (const def of DEFAULT_DEMO_ACCOUNTS) {
-      if (!byEmail.has(def.email.toLowerCase())) {
-        byEmail.set(def.email.toLowerCase(), def);
-      }
+    // Deduplicate strictly by ID first (always prefer latest DEFAULT_DEMO_ACCOUNTS for built-in IDs),
+    // then keep any custom newly registered user accounts.
+    const defaultById = new Map(DEFAULT_DEMO_ACCOUNTS.map(acc => [acc.id, acc]));
+    const defaultEmails = new Set(DEFAULT_DEMO_ACCOUNTS.map(acc => acc.email.toLowerCase()));
+    const result: StoredLocalAccount[] = [...DEFAULT_DEMO_ACCOUNTS];
+    for (const acc of parsed) {
+      if (!acc?.id || !acc?.email) continue;
+      if (defaultById.has(acc.id)) continue;
+      if (defaultEmails.has(acc.email.toLowerCase())) continue;
+      result.push(acc);
     }
-    return [...byEmail.values()];
+    return result;
   } catch {
     return [...DEFAULT_DEMO_ACCOUNTS];
   }
@@ -165,6 +128,8 @@ export async function syncRoleSession(user: BackendUser): Promise<void> {
     await setDemoSession({ role: 'SUPPLIER', activeSupplierId: user.id });
   } else if (user.role === 'DRIVER') {
     signInDemoPortal('transport', user.email, '123456');
+  } else if (user.role === 'CARRIER') {
+    signInDemoPortal('carrier', user.email, '123456');
   } else if (user.role === 'ADMIN') {
     signInDemoPortal('admin', user.email, '123456');
     await setDemoSession({ role: 'ADMIN' });
@@ -177,32 +142,60 @@ export function getActiveUserForRole(role: AppRole): BackendUser | null {
   return current;
 }
 
+const REMOVED_LEGACY_IDS = new Set([
+  'customer-2',
+  'customer-3',
+  'supplier-2',
+  'supplier-3',
+  'supplier-pending-1',
+  'carrier-1',
+  'usr-driver-02',
+  'usr-driver-03',
+  'usr-fertilizer-01',
+  'sup-dalat-clean',
+  'sup-mekong-fruit',
+]);
+
 export async function getAvailableAccounts(role?: AppRole): Promise<{ accounts: BackendUser[]; source: 'backend' | 'simulation' }> {
   const local = readLocalAccounts();
-  let accounts: BackendUser[] = local.map(({ password: _password, ...rest }) => rest);
+  let accounts: BackendUser[] = local
+    .filter(a => !REMOVED_LEGACY_IDS.has(a.id))
+    .map(({ password: _password, ...rest }) => rest);
   let source: 'backend' | 'simulation' = 'simulation';
 
   try {
     const remote = await api.getAccounts();
     if (Array.isArray(remote) && remote.length > 0) {
-      const merged = new Map<string, BackendUser>(remote.map(u => [u.email.toLowerCase(), u]));
+      const mergedById = new Map<string, BackendUser>();
+      const seenEmails = new Set<string>();
+      for (const u of remote) {
+        if (REMOVED_LEGACY_IDS.has(u.id)) continue;
+        mergedById.set(u.id, u);
+        seenEmails.add(u.email.toLowerCase());
+      }
       for (const acc of accounts) {
-        if (!merged.has(acc.email.toLowerCase())) {
-          merged.set(acc.email.toLowerCase(), acc);
+        if (REMOVED_LEGACY_IDS.has(acc.id)) continue;
+        if (!mergedById.has(acc.id) && !seenEmails.has(acc.email.toLowerCase())) {
+          mergedById.set(acc.id, acc);
+          seenEmails.add(acc.email.toLowerCase());
         }
       }
-      accounts = [...merged.values()];
+      accounts = [...mergedById.values()];
       source = 'backend';
     }
   } catch {
     /* Offline / Vercel fallback uses local simulated accounts */
   }
 
-  // Also ensure any suppliers registered in DemoState profiles appear seamlessly
+  // Only include brand-new custom suppliers registered in DemoState (never re-add removed legacy accounts)
   try {
     const state = readState();
     for (const p of state.profiles) {
-      if (p.role === 'SUPPLIER' && !accounts.some(a => a.id === p.id)) {
+      if (
+        p.role === 'SUPPLIER' &&
+        !REMOVED_LEGACY_IDS.has(p.id) &&
+        !accounts.some(a => a.id === p.id)
+      ) {
         accounts.push({
           id: p.id,
           email: `${p.id}@farmgo.vn`,
@@ -271,7 +264,7 @@ export async function registerBasicAccount(input: {
   email: string;
   password: string;
   name: string;
-  role: 'BUYER' | 'DRIVER';
+  role: 'BUYER' | 'DRIVER' | 'CARRIER';
   companyName?: string;
   taxCode?: string;
   businessLicense?: string;

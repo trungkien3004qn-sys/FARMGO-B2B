@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useDemoData } from '../../components/shared/useDemoData';
 import * as api from '../../services/demoService';
-import { signOutAll } from '../../services/authService';
+import { getActiveUserForRole, signOutAll } from '../../services/authService';
 import './seller.css';
 import { AppIcon, type AppIconName } from '../../components/shared/AppIcon';
 import { LucideIcon } from '../../components/shared/LucideIcon';
@@ -17,19 +17,23 @@ export function SellerLayout({ children }: { children: ReactNode }) {
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
   const navigate = useNavigate();
-  const activeSupplierId = state.data?.session.activeSupplierId;
+  const activeSellerUser = getActiveUserForRole('SUPPLIER');
+  const activeSupplierId = activeSellerUser?.id || state.data?.session.activeSupplierId;
   const supplier = state.data?.suppliers.find(item => item.id === activeSupplierId);
+  const displaySupplierName = activeSellerUser?.name || supplier?.name || 'Nhà cung cấp';
+  const displaySupplierRegion = activeSellerUser?.address || supplier?.regionLabel || 'Gia Lai';
   const profile = state.data?.profiles.find(item => item.id === activeSupplierId && item.role === 'SUPPLIER');
   const isLayerApproved =
     profile?.status === 'APPROVED' &&
     (!profile.layer1Status || profile.layer1Status === 'APPROVED') &&
     (!profile.layer2Status || profile.layer2Status === 'APPROVED');
   const links = [
-    ['/supplier', 'clock', 'Tổng quan & tài chính'],
+    ['/supplier/orders', 'clipboardList', 'Xử lý đơn hàng'],
+    ['/supplier/history', 'clock', 'Lịch sử đơn hàng'],
+    ['/supplier/overview', 'barChart', 'Tổng quan & tài chính'],
     ['/supplier/wallet', 'creditCard', 'Ví FarmGoPay'],
     ['/supplier/products', 'package', 'Sản phẩm & báo giá'],
     ['/supplier/preorders', 'sprout', 'Đăng bán trước thu hoạch'],
-    ['/supplier/orders', 'clipboardList', 'Xử lý đơn hàng'],
     ['/supplier/quality', 'shieldCheck', 'Chất lượng & QC'],
     ['/supplier/claims', 'alertTriangle', 'Khiếu nại & bồi thường'],
     ['/supplier/reviews', 'star', 'Đánh giá & phản hồi'],
@@ -47,8 +51,8 @@ export function SellerLayout({ children }: { children: ReactNode }) {
         {menuOpen ? 'Đóng menu' : 'Điều hướng'}
       </button>
       <div className="seller-identity">
-        <span>{supplier?.name.charAt(0) || 'N'}</span>
-        <div><strong>{supplier?.name || 'Nhà cung cấp'}</strong><small>● Tài khoản mô phỏng</small></div>
+        <span>{displaySupplierName.charAt(0) || 'N'}</span>
+        <div><strong>{displaySupplierName}</strong><small>● Tài khoản Nhà vườn</small></div>
       </div>
       <nav aria-label="Điều hướng seller" id="seller-navigation">
         {links.map(([to,icon,label]) => (
@@ -58,10 +62,7 @@ export function SellerLayout({ children }: { children: ReactNode }) {
           </NavLink>
         ))}
       </nav>
-      <div className="seller-side-extra">
-        <Link to="/customer">Xem cửa hàng</Link>
-      </div>
-      <footer>Hệ thống FARMGO B2B<small>Dữ liệu và thao tác mô phỏng</small></footer>
+      <footer>Hệ thống FARMGO B2B<small>Nền tảng cung ứng nông sản</small></footer>
     </aside>
     <div className="seller-workspace">
       <header className="seller-topbar">
@@ -70,18 +71,18 @@ export function SellerLayout({ children }: { children: ReactNode }) {
           <input id="seller-search" placeholder="Tìm sản phẩm, mã SKU, báo giá…" value={query} onChange={event => setQuery(event.target.value)}/>
           <button aria-label="Tìm kiếm"><LucideIcon name="search" size={16}/></button>
         </form>
-        <button className="seller-notify" onClick={() => setNotice('Thông báo mô phỏng: có yêu cầu đặt nông sản mới. Không gửi SMS và không tạo đơn hàng.')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-          <LucideIcon name="bell" size={15}/> Giả lập thông báo đơn mới
+        <button className="seller-notify" onClick={() => setNotice('Bạn có thông báo cập nhật đơn hàng nông sản mới trên hệ thống.')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <LucideIcon name="bell" size={15}/> Thông báo đơn mới
         </button>
         <Link className="seller-user" to="/supplier/profile">
-          <span>{supplier?.name.charAt(0) || 'N'}</span>
-          <div><strong>{supplier?.name || 'Nhà cung cấp'}</strong><small>{supplier?.regionLabel || 'Hồ sơ doanh nghiệp'}</small></div>
+          <span>{displaySupplierName.charAt(0) || 'N'}</span>
+          <div><strong>{displaySupplierName}</strong><small>{displaySupplierRegion}</small></div>
         </Link>
         <button
           type="button"
           className="btn-secondary"
           onClick={() => {
-            void signOutAll().then(() => navigate('/supplier', { replace: true }));
+            void signOutAll().then(() => navigate('/login', { replace: true }));
           }}
         >
           Đăng xuất
@@ -112,11 +113,8 @@ export function SellerLayout({ children }: { children: ReactNode }) {
       {state.error && <p role="alert">{state.error}</p>}
       <div className="seller-content" id="seller-main" tabIndex={-1}>{children}</div>
       <footer className="seller-footer">
-        <div><strong>FARMGO Seller</strong><span>Cổng quản lý nhà cung cấp · Dữ liệu mô phỏng</span></div>
-        <Link to="/customer" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-          Mở cửa hàng FARMGO <LucideIcon name="arrowUpRight" size={14}/>
-        </Link>
-        <small>© {new Date().getFullYear()} FARMGO · Giao diện demo</small>
+        <div><strong>FARMGO Seller</strong><span>Cổng quản lý nhà cung cấp</span></div>
+        <small>© {new Date().getFullYear()} FARMGO B2B Gia Lai</small>
       </footer>
     </div>
   </div>;

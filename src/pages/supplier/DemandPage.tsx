@@ -10,14 +10,19 @@ import {
 } from '../../services/demoService';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
 import { EmptyState } from '../../components/shared/EmptyState';
+import { getActiveUserForRole } from '../../services/authService';
 
 export function DemandPage() {
   const [demand, setDemand] = useState<DemandLine[]>([]);
   const [confirmations, setConfirmations] = useState<SupplierConfirmation[]>([]);
-  const [supplierName, setSupplierName] = useState<string>('Nhà vườn Chú Sáu');
+  const [supplierName, setSupplierName] = useState<string>(
+    () => getActiveUserForRole('SUPPLIER')?.name || 'Nhà Vườn Chú Sáu'
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeSupplierId, setActiveSupplierId] = useState<string>('supplier-1');
+  const [activeSupplierId, setActiveSupplierId] = useState<string>(
+    () => getActiveUserForRole('SUPPLIER')?.id || 'supplier-1'
+  );
 
   // Form confirmation state
   const [vehiclePlate, setVehiclePlate] = useState('');
@@ -30,7 +35,8 @@ export function DemandPage() {
       setLoading(true);
       setError(null);
       const session = await getDemoSession();
-      const sId = session.activeSupplierId || 'supplier-1';
+      const activeSeller = getActiveUserForRole('SUPPLIER');
+      const sId = activeSeller?.id || session.activeSupplierId || 'supplier-1';
       setActiveSupplierId(sId);
 
       const [demData, confData, supList] = await Promise.all([
@@ -42,7 +48,9 @@ export function DemandPage() {
       setConfirmations(confData.filter((c) => c.supplierId === sId));
 
       const foundSupplier = supList.find((s: Supplier) => s.id === sId);
-      if (foundSupplier) {
+      if (activeSeller?.name) {
+        setSupplierName(activeSeller.name);
+      } else if (foundSupplier) {
         setSupplierName(foundSupplier.name);
       }
     } catch (err: unknown) {

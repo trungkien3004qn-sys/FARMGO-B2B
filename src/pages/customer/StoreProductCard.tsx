@@ -142,17 +142,22 @@ export function StoreProductCard({ product, compareCount }: StoreProductCardProp
               const effectivePrice = calculateWholesaleUnitPrice(product.publicPricePerKg, quantity);
               return (
                 <>
-                  <div className="market-price">
+                  <div className="market-price" style={{ display: 'flex', alignItems: 'baseline', gap: '6px', flexWrap: 'wrap' }}>
                     <span className="price-num">{money(effectivePrice)}</span>
                     <small className="price-unit">/kg</small>
+                    {discountPct > 0 && effectivePrice < product.publicPricePerKg && (
+                      <del style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: 500 }}>
+                        {money(product.publicPricePerKg)}
+                      </del>
+                    )}
                   </div>
                   {discountPct > 0 ? (
                     <span style={{ display: 'inline-block', marginTop: '2px', fontSize: '0.72rem', fontWeight: 700, color: '#15803d', background: '#dcfce7', padding: '1px 6px', borderRadius: '5px' }}>
-                      Giảm sỉ -{discountPct}% ({quantity}kg)
+                      Giảm sỉ -{money((product.publicPricePerKg - effectivePrice) * quantity)} ({quantity}kg)
                     </span>
                   ) : (
                     <span style={{ display: 'block', marginTop: '2px', fontSize: '0.7rem', color: '#64748b' }}>
-                      Từ 10kg giảm 1% (+5kg -1%, max 15%)
+                      Mua từ 10kg giảm {money(Math.max(100, Math.round(product.publicPricePerKg * 0.01)))}/kg
                     </span>
                   )}
                 </>

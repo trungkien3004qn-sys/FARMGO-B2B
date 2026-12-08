@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useDemoData } from '../../components/shared/useDemoData';
 import * as api from '../../services/demoService';
+import { getActiveUserForRole } from '../../services/authService';
+import { API_BASE_URL } from '../../services/apiClient';
 import { getSupplierYieldSummary, submitSupplierOnboarding } from '../../services/governanceService';
 import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 import { SmartQrCode } from '../../components/shared/SmartQrCode';
@@ -29,25 +31,28 @@ interface FormState {
 
 export function SellerProfile() {
   const [activeTab, setActiveTab] = useState<'onboarding' | 'legal' | 'bio'>('onboarding');
+  const [editingOnboarding, setEditingOnboarding] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
+  const activeSellerUser = getActiveUserForRole('SUPPLIER');
   const s = useDemoData(async () => {
     const session = await api.getDemoSession();
-    const activeId = session.activeSupplierId || 'supplier-1';
+    const activeId = activeSellerUser?.id || session.activeSupplierId || 'supplier-1';
     const [profiles, suppliers, yieldSummary] = await Promise.all([
       api.getBusinessProfiles(),
       api.getSuppliers(),
       getSupplierYieldSummary(activeId),
     ]);
-    return { session, profiles, suppliers, yieldSummary };
+    return { session, activeId, profiles, suppliers, yieldSummary };
   });
 
-  const supplier = s.data?.suppliers.find(p => p.id === s.data?.session.activeSupplierId);
-  const profile = s.data?.profiles.find(p => p.id === s.data?.session.activeSupplierId);
+  const resolvedSupplierId = s.data?.activeId || activeSellerUser?.id || 'supplier-1';
+  const supplier = s.data?.suppliers.find(p => p.id === resolvedSupplierId);
+  const profile = s.data?.profiles.find(p => p.id === resolvedSupplierId);
   const yieldSummary = s.data?.yieldSummary;
 
-  const storageKey = `farmgo-seller-profile-${s.data?.session.activeSupplierId || 'default'}`;
+  const storageKey = `farmgo-seller-profile-${resolvedSupplierId}`;
   const [form, setForm] = useState<FormState | null>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
@@ -60,26 +65,30 @@ export function SellerProfile() {
 
   const defaults: FormState = {
     farmName:
-      supplier && supplier.name !== 'Nhà vườn Chú Sáu'
-        ? supplier.name
-        : 'HTX Nông Sản Sạch Đà Lạt (Xuân Thọ)',
-    tagline: 'Chuyên canh Bơ sáp 034, Cà chua bi & Rau củ ôn đới chuẩn VietGAP cho chuỗi F&B',
+      activeSellerUser?.name ||
+      supplier?.name ||
+      profile?.businessName ||
+      'Nhà Vườn Chú Sáu',
+    tagline: 'Chuyên canh nông sản cao nguyên Gia Lai đạt chuẩn VietGAP cho chuỗi F&B',
     ownerName:
-      profile && profile.contactName && profile.contactName !== 'Chú Sáu'
-        ? profile.contactName
-        : 'Nguyễn Văn Năm (Chú Năm)',
+      profile?.contactName ||
+      activeSellerUser?.name ||
+      supplier?.name ||
+      'Chủ vườn FARMGO',
     phone:
-      supplier && supplier.phone && supplier.phone !== '0900000001'
-        ? supplier.phone
-        : '0918 234 567',
+      activeSellerUser?.phone ||
+      supplier?.phone ||
+      profile?.phone ||
+      '0918 234 567',
     taxCode:
-      supplier && supplier.taxCode && supplier.taxCode !== 'DEMO-MST-NCC-01'
-        ? supplier.taxCode
-        : '5801234567',
+      supplier?.taxCode ||
+      profile?.taxCode ||
+      'MST-5801456789',
     gardenAddress:
-      supplier && supplier.gardenAddress && supplier.gardenAddress !== 'Vườn demo, Lâm Đồng'
-        ? supplier.gardenAddress
-        : 'Tổ 5, Thôn Lạc Trường, Xã Xuân Thọ, TP. Đà Lạt, Tỉnh Lâm Đồng (Kho tiếp vận Pleiku, Tỉnh Gia Lai)',
+      activeSellerUser?.address ||
+      supplier?.gardenAddress ||
+      profile?.address ||
+      'Gia Lai, Việt Nam',
     vietGapCode: 'VietGAP-BDL-2024-8839',
     vietGapExpiry: '2027',
     hasVatInvoice: true,
@@ -98,6 +107,18 @@ export function SellerProfile() {
   const handleSave = () => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(f));
+      void fetch(`${API_BASE_URL}/supplier-profiles/${encodeURIComponent(supplier?.id || 'supplier-1')}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          businessName: f.farmName,
+          contactName: f.ownerName,
+          phone: f.phone,
+          taxCode: f.taxCode,
+          address: f.gardenAddress,
+          description: f.story,
+        }),
+      }).catch(() => {});
       setMessage('Đã lưu cập nhật hồ sơ trang trại & mã QR thành công!');
       setTimeout(() => setMessage(''), 4000);
     } catch {
@@ -142,7 +163,7 @@ export function SellerProfile() {
             className={`profile-tab-btn ${activeTab === 'onboarding' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('onboarding')}
           >
-            <LucideIcon name="shieldCheck" size={14} /> Xác minh 4 lớp &amp; Trần sản lượng
+            <LucideIcon name="shieldCheck" size={14} /> Thông tin đã đăng ký
           </button>
           <button
             type="button"
@@ -200,43 +221,122 @@ export function SellerProfile() {
               </article>
             </div>
 
-            <SupplierOnboardingForm
-              mode="resubmit"
-              initialProfile={profile}
-              busy={submitting}
-              error={submitError}
-              onSubmit={async (payload: SupplierOnboardingSubmitPayload) => {
-                setSubmitting(true);
-                setSubmitError('');
-                try {
-                  await submitSupplierOnboarding({
-                    id: s.data!.session.activeSupplierId || 'supplier-1',
-                    businessName: payload.businessName,
-                    contactName: payload.contactName,
-                    phone: payload.phone,
-                    cccd: payload.cccd,
-                    taxCode: payload.taxCode,
-                    address: payload.address,
-                    mapPin: payload.mapPin,
-                    farmAreaHa: payload.farmAreaHa,
-                    mainCrops: payload.mainCrops,
-                    seasonalPlans: payload.seasonalPlans,
-                    farmPhotos: payload.farmPhotos,
-                    landUseDocImage: payload.landUseDocImage,
-                    surveyMethod: payload.surveyMethod,
-                    surveyDate: payload.surveyDate,
-                    surveyTimeSlot: payload.surveyTimeSlot,
-                    safetyCommitmentImage: payload.safetyCommitmentImage,
-                    safetyPledgeAccepted: payload.safetyPledgeAccepted,
-                  });
-                  setMessage('Đã cập nhật hồ sơ Lớp 1 & Lớp 2 và gửi Admin xét duyệt.');
-                } catch (err) {
-                  setSubmitError(err instanceof Error ? err.message : 'Không cập nhật được hồ sơ.');
-                } finally {
-                  setSubmitting(false);
-                }
-              }}
-            />
+            {!editingOnboarding ? (
+              <div
+                style={{
+                  background: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '14px',
+                  padding: '20px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '16px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>Hồ sơ Nhà vườn đã đăng ký</h3>
+                    <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#64748b' }}>
+                      Thông tin hồ sơ bạn đã nộp khi đăng ký đối tác cung ứng nông sản trên FARMGO.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => setEditingOnboarding(true)}
+                  >
+                    <LucideIcon name="clipboardList" size={14} /> Chỉnh sửa &amp; Nộp lại hồ sơ
+                  </button>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
+                  <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                    <small style={{ color: '#64748b', display: 'block' }}>Tên Nhà vườn / HTX</small>
+                    <strong>{profile?.businessName || f.farmName}</strong>
+                  </div>
+                  <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                    <small style={{ color: '#64748b', display: 'block' }}>Người đại diện</small>
+                    <strong>{profile?.contactName || f.ownerName}</strong>
+                  </div>
+                  <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                    <small style={{ color: '#64748b', display: 'block' }}>Số điện thoại</small>
+                    <strong>{profile?.phone || f.phone}</strong>
+                  </div>
+                  <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                    <small style={{ color: '#64748b', display: 'block' }}>CCCD / Mã số thuế</small>
+                    <strong>{profile?.cccd || '—'} · {profile?.taxCode || f.taxCode}</strong>
+                  </div>
+                  <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0', gridColumn: '1 / -1' }}>
+                    <small style={{ color: '#64748b', display: 'block' }}>Địa chỉ vùng trồng</small>
+                    <strong>{profile?.address || f.gardenAddress}</strong>
+                  </div>
+                  <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                    <small style={{ color: '#64748b', display: 'block' }}>Diện tích &amp; Sản lượng dự kiến</small>
+                    <strong>
+                      {profile?.farmAreaHa ? `${profile.farmAreaHa} ha` : f.farmScale} ·{' '}
+                      {profile?.capacityKg ? `${profile.capacityKg.toLocaleString('vi-VN')} kg/năm` : '35.000 kg/năm'}
+                    </strong>
+                  </div>
+                  <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                    <small style={{ color: '#64748b', display: 'block' }}>Hình thức khảo sát</small>
+                    <strong>
+                      {profile?.surveyMethod === 'PHONE_VERIFY' ? 'Xác minh qua điện thoại' : 'Khảo sát trực tiếp tại vườn'}
+                      {profile?.surveyDate ? ` (${profile.surveyDate})` : ''}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => setEditingOnboarding(false)}
+                  >
+                    ← Hủy chỉnh sửa
+                  </button>
+                </div>
+                <SupplierOnboardingForm
+                  mode="resubmit"
+                  initialProfile={profile}
+                  busy={submitting}
+                  error={submitError}
+                  onSubmit={async (payload: SupplierOnboardingSubmitPayload) => {
+                    setSubmitting(true);
+                    setSubmitError('');
+                    try {
+                      await submitSupplierOnboarding({
+                        id: resolvedSupplierId,
+                        businessName: payload.businessName,
+                        contactName: payload.contactName,
+                        phone: payload.phone,
+                        cccd: payload.cccd,
+                        taxCode: payload.taxCode,
+                        address: payload.address,
+                        mapPin: payload.mapPin,
+                        farmAreaHa: payload.farmAreaHa,
+                        mainCrops: payload.mainCrops,
+                        seasonalPlans: payload.seasonalPlans,
+                        farmPhotos: payload.farmPhotos,
+                        landUseDocImage: payload.landUseDocImage,
+                        surveyMethod: payload.surveyMethod,
+                        surveyDate: payload.surveyDate,
+                        surveyTimeSlot: payload.surveyTimeSlot,
+                        safetyCommitmentImage: payload.safetyCommitmentImage,
+                        safetyPledgeAccepted: payload.safetyPledgeAccepted,
+                      });
+                      setEditingOnboarding(false);
+                      setMessage('Đã cập nhật hồ sơ và nộp lại cho Admin xét duyệt thành công.');
+                    } catch (err) {
+                      setSubmitError(err instanceof Error ? err.message : 'Không cập nhật được hồ sơ.');
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
 

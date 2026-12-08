@@ -160,7 +160,7 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
       <h1>{seller ? 'Đăng bán trước thu hoạch' : 'Lô hàng đặt trước từ nhà vườn'}</h1>
       <p>{seller ? 'Quản lý sản lượng dự kiến, hao hụt và đơn đặt cọc theo từng lô.' : 'Chọn lô sắp thu hoạch và ký quỹ 10% sau khi xác nhận đơn.'}</p>
     </div><button type="button" onClick={() => show({ kind: seller ? 'new' : 'request' })}>{seller ? '+ Thêm lô mới' : '+ Yêu cầu riêng'}</button></header>
-    <p className="harvest-caption">Hợp đồng bao tiêu nông sản &amp; Ký quỹ Escrow bảo đảm</p>
+    <p className="harvest-caption">Hợp đồng bao tiêu nông sản &amp; Tiền ký quỹ bảo đảm</p>
     {error && <ErrorMessage message={error} />}
     {notice && <p role="status">{notice}</p>}
     <div className="harvest-section-head"><h2>{seller ? 'Lô của nhà vườn' : 'Lô đang mở đặt trước'}</h2>
@@ -221,7 +221,7 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
       {panel.kind === 'new' && <form onSubmit={submitLot}>
         <fieldset disabled={busy} className="harvest-form">
           <label>Tên lô<input name="title" required /></label>
-          <label>Sản phẩm<select name="product" required><option value="">Chọn sản phẩm</option>{data.products.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+          <label>Tên sản phẩm<input name="product" type="text" placeholder="Nhập tên trái cây / rau củ (VD: Bơ sáp 034, Chanh dây...)" required /></label>
           <label>Vùng trồng<input name="region" required /></label>
           <label>Ngày dự kiến thu hoạch<input name="date" type="date" min={data.today} required /></label>
           <label>Sản lượng dự kiến (kg)<input name="kg" type="number" min="1" required /></label>
@@ -299,7 +299,7 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
               <ol>
                 <li><strong>Lô hàng và thời điểm thu hoạch.</strong> Đơn đặt trước áp dụng cho lô hàng ghi trên hợp đồng. Khối lượng đặt được tính theo kg. Ngày thu hoạch là ngày dự kiến do nhà vườn công bố khi đăng lô.</li>
                 <li><strong>Đơn giá và giá trị đơn.</strong> Đơn giá cơ sở được ghi nhận tại thời điểm tạo đơn. Giá trị đơn bằng khối lượng đặt nhân với đơn giá này. Khoản ký quỹ bằng 10% giá trị đơn, làm tròn đến đồng Việt Nam.</li>
-                <li><strong>Xác nhận đơn đặt trước.</strong> Sau khi đọc và đồng ý với các điều khoản, bên mua xác nhận đơn bằng OTP hoặc QR mô phỏng. Đơn đã xác nhận được chuyển sang trạng thái chờ ký quỹ.</li>
+                <li><strong>Xác nhận đơn đặt trước.</strong> Sau khi đọc và đồng ý với các điều khoản, bên mua xác nhận đơn bằng mã OTP hoặc QR. Đơn đã xác nhận được chuyển sang trạng thái chờ ký quỹ.</li>
                 <li><strong>Điều kiện giữ hàng.</strong> FARMGO đối chiếu khối lượng yêu cầu với lượng còn nhận đặt tại thời điểm ký quỹ. Khối lượng chỉ được giữ sau khi khoản ký quỹ được ghi nhận thành công. Nếu lượng còn lại không đủ, yêu cầu ký quỹ không được ghi nhận.</li>
                 <li><strong>Kết thúc nhận đặt trước.</strong> Khi nhà vườn hoàn tất lô, FARMGO dừng nhận đơn, xác nhận và ký quỹ mới cho lô đó. Bên mua có thể tra cứu khoản ký quỹ đã ghi nhận trong mục Đơn đặt trước của tôi.</li>
               </ol>
@@ -314,7 +314,7 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
         </form>}
         {order.verification && <p>Đã xác nhận bằng {order.verification}</p>}
         {!lot.completedAt && order.status === 'CONFIRMED' && <section className="harvest-payment">
-          <h3>Ký quỹ bảo đảm 10% (Escrow Deposit)</h3>
+          <h3>Ký quỹ bảo đảm 10%</h3>
           <div className="harvest-payment-details">
             <div className="harvest-qr"><svg aria-hidden="true" viewBox="0 0 24 24" width="52" height="52" fill="currentColor"><path d="M2 2h8v8H2zm2 2v4h4V4zm10-2h8v8h-8zm2 2v4h4V4zM2 14h8v8H2zm2 2v4h4v-4zm10-2h4v4h-4zm4 4h4v4h-4zm2-4h2v2h-2zm-6 6h2v2h-2z" /></svg><span>VietQR Chuẩn</span></div>
             <div><p>Số tiền ký quỹ (10%) <strong>{money(order.depositVnd)}</strong></p>
@@ -329,7 +329,7 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
           <button className="harvest-primary" disabled={busy}
             onClick={() => void run(() => api.depositPreorder(order.id), () => {})}>Thanh toán ký quỹ 10% qua Ví FarmGoPay</button>
         </section>}
-        {order.status === 'DEPOSITED' && <p className="harvest-checkout-context" role="status">✅ Đã hoàn tất ký quỹ Escrow bảo đảm <b>{money(order.depositVnd)}</b>. Lượng nông sản đã được khóa giữ cho quán khi vào vụ thu hoạch.</p>}
+        {order.status === 'DEPOSITED' && <p className="harvest-checkout-context" role="status">✅ Đã hoàn tất tiền ký quỹ bảo đảm <b>{money(order.depositVnd)}</b>. Lượng nông sản đã được khóa giữ cho quán khi vào vụ thu hoạch.</p>}
       </div>}
     </Dialog>}
     <BuyerAuthModal

@@ -129,6 +129,16 @@ export function saveBuyerWallet(wallet: BuyerWallet): void {
   }
 }
 
+import { API_BASE_URL } from './apiClient';
+
+function syncWalletApi(path: string, body: unknown) {
+  void fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => {});
+}
+
 // Nạp tiền vào ví FarmGoPay
 export function topUpBuyerWallet(customerId: string, amountVnd: number, methodTitle: string = 'Chuyển khoản VietQR'): BuyerWallet {
   const wallet = getBuyerWallet(customerId);
@@ -142,6 +152,10 @@ export function topUpBuyerWallet(customerId: string, amountVnd: number, methodTi
     status: 'SUCCESS',
   });
   saveBuyerWallet(wallet);
+  syncWalletApi(`/wallets/${encodeURIComponent(customerId || 'customer-1')}/topup`, {
+    amountVnd,
+    description: `Nạp tiền vào ví qua ${methodTitle}`,
+  });
   return wallet;
 }
 
@@ -173,6 +187,14 @@ export function payWithBuyerWallet(customerId: string, orderId: string, amountVn
     orderId,
   });
   saveBuyerWallet(wallet);
+  syncWalletApi(`/wallets/${encodeURIComponent(customerId || 'customer-1')}/transaction`, {
+    type: 'PAYMENT',
+    amountVnd: -amountVnd,
+    deltaAvailableVnd: -amountVnd,
+    deltaPendingVnd: amountVnd,
+    description: `Thanh toán 1-chạm đơn hàng FARMGO #${orderId} (Đã giữ ký quỹ Escrow)`,
+    referenceId: orderId,
+  });
   return { success: true };
 }
 
@@ -190,6 +212,13 @@ export function refundBuyerWallet(customerId: string, orderId: string, amountVnd
     orderId,
   });
   saveBuyerWallet(wallet);
+  syncWalletApi(`/wallets/${encodeURIComponent(customerId || 'customer-1')}/transaction`, {
+    type: 'REFUND',
+    amountVnd,
+    deltaAvailableVnd: amountVnd,
+    description: `Hoàn tiền tức thì đơn hàng #${orderId} (${reason})`,
+    referenceId: orderId,
+  });
   return wallet;
 }
 
@@ -411,32 +440,21 @@ export function withdrawDriverWallet(
 // -------------------------------------------------------------
 function initDefaultPlatformFund(): PlatformFund {
   return {
-    totalRevenueVnd: 12980000,
+    totalRevenueVnd: 11950000,
     totalSupplierCommissionsVnd: 8750000, // 7% từ NCC
     totalDriverCommissionsVnd: 3200000,   // 4% từ Vận chuyển
-    totalInsuranceCommissionsVnd: 550000, // 0.5% từ Bảo hiểm
-    totalOrganicCommissionsVnd: 480000,   // 4% từ Đối tác Hữu cơ (Tuần hoàn phân bón vi sinh)
+    totalInsuranceCommissionsVnd: 0,
+    totalOrganicCommissionsVnd: 0,
     transactions: [
-      {
-        id: 'TXN-HUB-ORG-01',
-        timestamp: new Date(Date.now() - 86400000 * 1).toISOString(),
-        orderCode: 'HTX-ORG-7712',
-        supplierCommissionVnd: 0,
-        driverCommissionVnd: 0,
-        insuranceCommissionVnd: 0,
-        organicCommissionVnd: 48000,
-        totalPlatformRevenueVnd: 48000,
-        description: 'Thu hoa hồng đối tác hữu cơ: 4% từ đơn phân bón vi sinh trùn quế HTX (+48.000đ)',
-      },
       {
         id: 'TXN-HUB-INIT-01',
         timestamp: new Date(Date.now() - 86400000 * 3).toISOString(),
         orderCode: 'FG-INIT-8801',
         supplierCommissionVnd: 70000,
         driverCommissionVnd: 8000,
-        insuranceCommissionVnd: 5000,
-        totalPlatformRevenueVnd: 83000,
-        description: 'Thu hoa hồng B2B: 7% NCC (70.000đ) + 4% Vận chuyển (8.000đ) + 0.5% Bảo hiểm (5.000đ)',
+        insuranceCommissionVnd: 0,
+        totalPlatformRevenueVnd: 78000,
+        description: 'Thu hoa hồng B2B: 7% NCC (70.000đ) + 4% Vận chuyển (8.000đ)',
       },
     ],
   };
@@ -445,7 +463,25 @@ function initDefaultPlatformFund(): PlatformFund {
 export function getPlatformFund(): PlatformFund {
   try {
     const raw = localStorage.getItem(PLATFORM_FUND_STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw) as PlatformFund;
+      const cleanTxs = (parsed.transactions || [])
+        .filter(tx => !tx.id.startsWith('TXN-HUB-ORG-'))
+        .map(tx => ({
+          ...tx,
+          insuranceCommissionVnd: 0,
+          totalPlatformRevenueVnd: (tx.supplierCommissionVnd || 0) + (tx.driverCommissionVnd || 0),
+          description: (tx.description || '').replace(/\s*\+\s*0\.5% Bảo hiểm \([^)]*\)/g, ''),
+        }));
+      return {
+        ...parsed,
+        totalInsuranceCommissionsVnd: 0,
+        totalOrganicCommissionsVnd: 0,
+        totalRevenueVnd:
+          (parsed.totalSupplierCommissionsVnd || 0) + (parsed.totalDriverCommissionsVnd || 0),
+        transactions: cleanTxs,
+      };
+    }
     const initial = initDefaultPlatformFund();
     localStorage.setItem(PLATFORM_FUND_STORAGE_KEY, JSON.stringify(initial));
     return initial;
@@ -498,11 +534,9 @@ export function distributeEscrowSettlement(params: {
   const driverFee = Math.round(shippingFeeVnd * 0.04);
   const driverNet = Math.max(0, shippingFeeVnd - driverFee);
 
-  // 3. Phân bổ Bảo hiểm: 0.5% (nếu có)
-  const insuranceFee = insuranceFeeVnd > 0 ? insuranceFeeVnd : Math.round(goodsVnd * 0.005);
-
-  // 4. Tổng thu Quỹ Sàn
-  const platformTotal = supplierFee + driverFee + insuranceFee;
+  // 3. Tổng thu Quỹ Sàn (chỉ 7% NCC + 4% Vận chuyển)
+  void insuranceFeeVnd;
+  const platformTotal = supplierFee + driverFee;
 
   // A. Cập nhật Ví Nhà Vườn (Supplier Wallet)
   const suppWallet = getSupplierWallet(supplierId);
@@ -535,23 +569,23 @@ export function distributeEscrowSettlement(params: {
   });
   saveDriverWallet(dWallet);
 
-  // C. Cập nhật Quỹ Quản Lý Sàn Hub (Platform Fund)
+  // C. Cập nhật Quỹ Quản Lý Sàn Hub (Platform Fund: chỉ 7% NCC + 4% Vận chuyển)
   const fund = getPlatformFund();
   fund.totalRevenueVnd += platformTotal;
   fund.totalSupplierCommissionsVnd += supplierFee;
   fund.totalDriverCommissionsVnd += driverFee;
-  fund.totalInsuranceCommissionsVnd += insuranceFee;
+  fund.totalInsuranceCommissionsVnd = 0;
   fund.transactions.unshift({
     id: `TXN-HUB-${Date.now().toString().slice(-6)}`,
     timestamp: new Date().toISOString(),
     orderCode,
     supplierCommissionVnd: supplierFee,
     driverCommissionVnd: driverFee,
-    insuranceCommissionVnd: insuranceFee,
+    insuranceCommissionVnd: 0,
     totalPlatformRevenueVnd: platformTotal,
-    description: `Thu hoa hồng đơn #${orderCode}: 7% NCC (+${supplierFee.toLocaleString('vi-VN')}đ) + 4% Vận chuyển (+${driverFee.toLocaleString('vi-VN')}đ) + 0.5% Bảo hiểm (+${insuranceFee.toLocaleString('vi-VN')}đ)`,
+    description: `Thu hoa hồng đơn #${orderCode}: 7% NCC (+${supplierFee.toLocaleString('vi-VN')}đ) + 4% Vận chuyển (+${driverFee.toLocaleString('vi-VN')}đ)`,
   });
   savePlatformFund(fund);
 
-  return { supplierNet, supplierFee, driverNet, driverFee, insuranceFee, platformTotal };
+  return { supplierNet, supplierFee, driverNet, driverFee, insuranceFee: 0, platformTotal };
 }
