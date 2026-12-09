@@ -9,10 +9,11 @@ export class ProductsController {
   constructor(private productsService: ProductsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Lấy danh mục nông sản đang mở bán (Public)' })
+  @ApiOperation({ summary: 'Lấy danh mục nông sản (hỗ trợ includePending=true cho Nhà vườn/Admin)' })
   @ApiQuery({ name: 'category', required: false, enum: ['TRAI_CAY', 'RAU_CU', 'GIA_VI'] })
-  findAll(@Query('category') category?: string) {
-    return this.productsService.findAll(category);
+  @ApiQuery({ name: 'includePending', required: false, type: Boolean })
+  findAll(@Query('category') category?: string, @Query('includePending') includePending?: string) {
+    return this.productsService.findAll(category, includePending === 'true');
   }
 
   @Get(':id')

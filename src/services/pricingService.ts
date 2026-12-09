@@ -16,6 +16,143 @@ export function roundTo500(value: number): number {
   return Math.max(1000, Math.round(value / 500) * 500);
 }
 
+export const DEFAULT_LOT_DEPOSIT_RATE = 0.1;
+
+export function calculateLotDepositVnd(
+  totalKg: number,
+  pricePerKg: number,
+  rate = DEFAULT_LOT_DEPOSIT_RATE
+): number {
+  const gross = Math.max(0, Math.round(totalKg) * Math.round(pricePerKg));
+  return Math.round(gross * rate);
+}
+
+function buildLotMetaPayload(product: T.ProductListing) {
+  return {
+    lotCode: product.lotCode,
+    commodityId: product.commodityId,
+    variety: product.variety,
+    grade: product.grade,
+    ripenessPercent: product.ripenessPercent,
+    certifications: product.certifications ?? [],
+    totalKg: product.totalKg,
+    soldKg: product.soldKg ?? 0,
+    referenceMinPrice: product.referenceMinPrice,
+    referenceMaxPrice: product.referenceMaxPrice,
+    proposedPricePerKg: product.proposedPricePerKg,
+    wholesaleTiersEnabled: product.wholesaleTiersEnabled,
+    wholesaleTiers: product.wholesaleTiers ?? [],
+    priceApprovalStatus: product.priceApprovalStatus,
+    adminPriceNote: product.adminPriceNote,
+    adminSuggestedPrice: product.adminSuggestedPrice,
+    priceDiscussion: product.priceDiscussion ?? [],
+    priceSubmittedAt: product.priceSubmittedAt,
+    priceReviewedAt: product.priceReviewedAt,
+    packagingLabel: product.packagingLabel,
+    uses: product.uses,
+    moderationStatus: product.moderationStatus,
+    moderationNote: product.moderationNote,
+    lotDepositVnd: product.lotDepositVnd,
+    lotDepositRate: product.lotDepositRate,
+    lotDepositStatus: product.lotDepositStatus,
+  };
+}
+
+export async function syncLotToBackend(product: T.ProductListing, isNew = false): Promise<void> {
+  const payload = {
+    id: product.id,
+    supplierId: product.supplierId,
+    name: product.name,
+    category: product.commodityId?.includes('rau') || product.commodityId?.includes('ca-chua') || product.commodityId?.includes('xa-lach') || product.commodityId?.includes('khoai') ? 'RAU_CU' : 'TRAI_CAY',
+    unit: product.unit || 'kg',
+    priceVnd: product.publicPricePerKg,
+    stockKg: product.availableKg,
+    origin: product.originLabel || 'Gia Lai',
+    imageUrl: product.imageUrl || '/product-photos/avocado-034.webp',
+    isActive: Boolean(product.active),
+    lotMetaJson: JSON.stringify(buildLotMetaPayload(product)),
+  };
+  try {
+    if (isNew) {
+      await api.createProduct(payload);
+    } else {
+      try {
+        await api.updateProduct(product.id, payload);
+      } catch {
+        await api.createProduct(payload);
+      }
+    }
+  } catch {
+    // Offline/demo fallback: keep local store state
+  }
+}
+
+export async function syncAllPricingLotsFromBackend(): Promise<void> {
+  try {
+    const remoteProducts = await api.getProducts(undefined, true);
+    if (!Array.isArray(remoteProducts) || remoteProducts.length === 0) return;
+    mutate('DATA_CHANGED', state => {
+      for (const bp of remoteProducts) {
+        let meta: Record<string, any> = {};
+        if (bp.lotMetaJson) {
+          try {
+            meta = JSON.parse(bp.lotMetaJson) || {};
+          } catch {
+            meta = {};
+          }
+        }
+        const existingIdx = state.products.findIndex(p => p.id === bp.id);
+        const merged: T.ProductListing = {
+          ...(existingIdx >= 0 ? state.products[existingIdx] : {}),
+          id: bp.id,
+          supplierId: bp.supplierId,
+          commodityId: meta.commodityId || (existingIdx >= 0 ? state.products[existingIdx].commodityId : undefined) || bp.id,
+          name: bp.name,
+          variety: meta.variety ?? (existingIdx >= 0 ? state.products[existingIdx].variety : undefined),
+          unit: 'kg',
+          availableKg: bp.stockKg,
+          totalKg: meta.totalKg ?? (existingIdx >= 0 ? state.products[existingIdx].totalKg : bp.stockKg),
+          soldKg: meta.soldKg ?? (existingIdx >= 0 ? state.products[existingIdx].soldKg : 0),
+          publicPricePerKg: bp.priceVnd,
+          proposedPricePerKg: meta.proposedPricePerKg ?? bp.priceVnd,
+          referenceMinPrice: meta.referenceMinPrice ?? (existingIdx >= 0 ? state.products[existingIdx].referenceMinPrice : undefined),
+          referenceMaxPrice: meta.referenceMaxPrice ?? (existingIdx >= 0 ? state.products[existingIdx].referenceMaxPrice : undefined),
+          lotCode: meta.lotCode ?? (existingIdx >= 0 ? state.products[existingIdx].lotCode : undefined),
+          grade: meta.grade ?? (existingIdx >= 0 ? state.products[existingIdx].grade : undefined),
+          ripenessPercent: meta.ripenessPercent ?? (existingIdx >= 0 ? state.products[existingIdx].ripenessPercent : undefined),
+          certifications: meta.certifications ?? (existingIdx >= 0 ? state.products[existingIdx].certifications : undefined),
+          wholesaleTiersEnabled: meta.wholesaleTiersEnabled ?? (existingIdx >= 0 ? state.products[existingIdx].wholesaleTiersEnabled : undefined),
+          wholesaleTiers: meta.wholesaleTiers ?? (existingIdx >= 0 ? state.products[existingIdx].wholesaleTiers : undefined),
+          priceApprovalStatus: meta.priceApprovalStatus ?? (bp.isActive ? 'ACTIVE_SELLING' : 'PENDING_CONFIRMATION'),
+          adminPriceNote: meta.adminPriceNote ?? (existingIdx >= 0 ? state.products[existingIdx].adminPriceNote : undefined),
+          adminSuggestedPrice: meta.adminSuggestedPrice ?? (existingIdx >= 0 ? state.products[existingIdx].adminSuggestedPrice : undefined),
+          priceDiscussion: meta.priceDiscussion ?? (existingIdx >= 0 ? state.products[existingIdx].priceDiscussion : []),
+          priceSubmittedAt: meta.priceSubmittedAt ?? (existingIdx >= 0 ? state.products[existingIdx].priceSubmittedAt : undefined),
+          priceReviewedAt: meta.priceReviewedAt ?? (existingIdx >= 0 ? state.products[existingIdx].priceReviewedAt : undefined),
+          packagingLabel: meta.packagingLabel ?? (existingIdx >= 0 ? state.products[existingIdx].packagingLabel : 'Sọt / Thùng sỉ 10 kg'),
+          uses: meta.uses ?? (existingIdx >= 0 ? state.products[existingIdx].uses : ['FRESH', 'JUICE']),
+          originLabel: bp.origin || (existingIdx >= 0 ? state.products[existingIdx].originLabel : 'Gia Lai'),
+          imageUrl: bp.imageUrl || (existingIdx >= 0 ? state.products[existingIdx].imageUrl : '/product-photos/avocado-034.webp'),
+          active: Boolean(bp.isActive),
+          moderationStatus: meta.moderationStatus ?? (existingIdx >= 0 ? state.products[existingIdx].moderationStatus : 'APPROVED'),
+          moderationNote: meta.moderationNote ?? (existingIdx >= 0 ? state.products[existingIdx].moderationNote : undefined),
+          lotDepositVnd: meta.lotDepositVnd ?? (existingIdx >= 0 ? state.products[existingIdx].lotDepositVnd : undefined),
+          lotDepositRate: meta.lotDepositRate ?? (existingIdx >= 0 ? state.products[existingIdx].lotDepositRate : undefined),
+          lotDepositStatus: meta.lotDepositStatus ?? (existingIdx >= 0 ? state.products[existingIdx].lotDepositStatus : undefined),
+          legacy: false,
+        };
+        if (existingIdx >= 0) {
+          state.products[existingIdx] = merged;
+        } else {
+          state.products.unshift(merged);
+        }
+      }
+    });
+  } catch {
+    // Offline fallback
+  }
+}
+
 export const GRADE_META: Record<T.LotGrade, { label: string; shortLabel: string; description: string; factor: number }> = {
   GRADE_1: {
     label: 'Loại 1 (Hàng tuyển chuẩn)',
@@ -291,7 +428,9 @@ export async function submitLotPricing(input: T.SubmitLotPricingInput): Promise<
     const nextNum = state.nextId++;
     const lotNumber = state.products.length + 1;
     const lotCode = `#${lotNumber}`;
-    const newId = `lot-${nextNum}`;
+    const newId = `lot-${Date.now().toString(36)}-${nextNum}`;
+    const depositRate = input.lotDepositRate ?? DEFAULT_LOT_DEPOSIT_RATE;
+    const depositVnd = calculateLotDepositVnd(input.totalKg, input.proposedPricePerKg, depositRate);
 
     const band = evaluatePriceBand(
       input.proposedPricePerKg,
@@ -333,10 +472,14 @@ export async function submitLotPricing(input: T.SubmitLotPricingInput): Promise<
           : `Đang chờ duyệt (${band.badgeText})`,
       priceDiscussion: [],
       priceSubmittedAt: state.demoNow,
+      lotDepositVnd: depositVnd,
+      lotDepositRate: depositRate,
+      lotDepositStatus: input.lotDepositConfirmed ? 'COMMITTED' : 'HELD',
       legacy: false,
     };
 
     state.products.unshift(listing);
+    void syncLotToBackend(listing, true);
     return listing;
   });
 }
@@ -388,6 +531,7 @@ export async function respondToPriceReview(
     product.active = false;
     product.priceSubmittedAt = state.demoNow;
 
+    void syncLotToBackend(product, false);
     return product;
   });
 }
@@ -501,6 +645,7 @@ export async function reviewProductPrice(
       ];
     }
 
+    void syncLotToBackend(product, false);
     return product;
   });
 }
@@ -521,11 +666,13 @@ export async function toggleApprovedLotSelling(
     );
     product.active = active;
     product.priceApprovalStatus = active ? 'ACTIVE_SELLING' : 'APPROVED';
+    void syncLotToBackend(product, false);
     return product;
   });
 }
 
 export async function getAllPricingLots(): Promise<(T.ProductListing & { supplierName: string; supplierRegion: string })[]> {
+  await syncAllPricingLotsFromBackend();
   const state = readState();
   return state.products.map(p => {
     const sup = state.suppliers.find(s => s.id === p.supplierId);

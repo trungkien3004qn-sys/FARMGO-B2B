@@ -1128,3 +1128,96 @@
 .fg-lot-photo-btn:hover {
   background: #dcfce7;
 }
+
+/* Seller Lot Deposit Box */
+.fg-lot-deposit-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fg-lot-deposit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fg-lot-deposit-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  color: #14532d;
+  text-transform: uppercase;
+}
+
+.fg-lot-deposit-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.fg-lot-deposit-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fg-lot-deposit-grid > div {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #bbf7d0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fg-lot-deposit-grid span {
+  font-size: 0.76rem;
+  color: #475569;
+}
+
+.fg-lot-deposit-grid strong {
+  font-size: 0.98rem;
+  color: #0f172a;
+}
+
+.fg-lot-deposit-amount {
+  color: #15803d !important;
+  font-size: 1.06rem !important;
+}
+
+.fg-lot-deposit-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: #1e293b;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.fg-lot-deposit-check input {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: #15803d;
+}
+
+@media (max-width: 720px) {
+  .fg-lot-deposit-grid {
+    grid-template-columns: 1fr;
+  }
+}

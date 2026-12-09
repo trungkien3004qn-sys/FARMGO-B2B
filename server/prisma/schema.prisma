@@ -46,6 +46,7 @@ model Product {
   shelfLifeDays Int?
   imageUrl      String?
   isActive      Boolean     @default(true)
+  lotMetaJson   String?     // JSON metadata for pending lot pricing, tiers, certifications, deposit
 
   orderItems    OrderItem[]
   reviews       ProductReview[]

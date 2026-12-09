@@ -3,6 +3,7 @@ export * from './financeService';
 import { reconcileSupplierYieldAfterOrder, validateSupplierListingGate, visible } from './governanceService';
 export * from './governanceService';
 export * from './pricingService';
+import { syncAllPricingLotsFromBackend } from './pricingService';
 import type * as T from '../types/index';
 import { createSeed, shippingFees, type DemoState } from '../mocks/seed';
 import { mutate, readState, subscribe } from '../store/demoStore';
@@ -306,6 +307,7 @@ export async function setDemoSession(session: Partial<T.DemoSession>): Promise<v
 export async function setDemoRole(role: T.Role): Promise<void> { await setDemoSession({ role }); }
 export async function resetDemoData(): Promise<void> { mutate('RESET', state => { Object.assign(state, createSeed()); }); }
 export async function getSupplierListings(supplierId: string): Promise<T.ProductListing[]> {
+  await syncAllPricingLotsFromBackend();
   const state = readState();
   const exists = state.suppliers.some(s => s.id === supplierId);
   if (!exists) {

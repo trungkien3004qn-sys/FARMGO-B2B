@@ -298,10 +298,12 @@ function DriverMilestoneForm({
     e.target.value = '';
   };
 
+  const requiresEvidence = def.requiresDriverEvidence;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (isMissingEvidence && !allowMissingEvidence) {
+    if (requiresEvidence && isMissingEvidence && !allowMissingEvidence) {
       setError(
         'Bạn chưa tải đủ cả Ảnh và Video. Hãy tải thêm hoặc tích vào ô xác nhận tiếp tục dù thiếu tư liệu!'
       );
@@ -315,9 +317,9 @@ function DriverMilestoneForm({
     try {
       const updated = await driverConfirmMilestone(orderId, def.key, {
         driverName,
-        photoFiles,
-        videoFiles,
-        allowMissingEvidence,
+        photoFiles: requiresEvidence ? photoFiles : [],
+        videoFiles: requiresEvidence ? videoFiles : [],
+        allowMissingEvidence: requiresEvidence ? allowMissingEvidence : true,
         note,
         otpInput: otpInput.trim(),
       });
@@ -336,10 +338,12 @@ function DriverMilestoneForm({
 
   return (
     <form className="ojt-driver-form" onSubmit={e => void handleSubmit(e)}>
-      <div className="ojt-warning-note" role="alert">
-        <LucideIcon name="alertTriangle" size={16} />
-        <span>{EVIDENCE_WARNING_NOTE}</span>
-      </div>
+      {requiresEvidence && (
+        <div className="ojt-warning-note" role="alert">
+          <LucideIcon name="alertTriangle" size={16} />
+          <span>{EVIDENCE_WARNING_NOTE}</span>
+        </div>
+      )}
 
       {coParty && coState?.confirmed && (
         <div className="ojt-co-ready-banner">
@@ -369,93 +373,95 @@ function DriverMilestoneForm({
         </div>
       )}
 
-      <div className="ojt-upload-grid">
-        <div className="ojt-upload-box">
-          <div className="ojt-upload-head">
-            <span>
-              <LucideIcon name="camera" size={14} /> Chụp / Tải Ảnh (tùy chọn)
-            </span>
-            <button
-              type="button"
-              className="ojt-btn-upload"
-              onClick={() => photoInputRef.current?.click()}
-            >
-              + Chọn ảnh ({photoFiles.length})
-            </button>
-            <input
-              ref={photoInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              multiple
-              hidden
-              onChange={handlePhotoChange}
-            />
+      {requiresEvidence && (
+        <div className="ojt-upload-grid">
+          <div className="ojt-upload-box">
+            <div className="ojt-upload-head">
+              <span>
+                <LucideIcon name="camera" size={14} /> Chụp / Tải Ảnh (tùy chọn)
+              </span>
+              <button
+                type="button"
+                className="ojt-btn-upload"
+                onClick={() => photoInputRef.current?.click()}
+              >
+                + Chọn ảnh ({photoFiles.length})
+              </button>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                multiple
+                hidden
+                onChange={handlePhotoChange}
+              />
+            </div>
+            {photoFiles.length > 0 ? (
+              <ul className="ojt-file-list">
+                {photoFiles.map((f, idx) => (
+                  <li key={`${f.name}-${idx}`}>
+                    <span>{f.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setPhotoFiles(prev => prev.filter((_, i) => i !== idx))}
+                      aria-label="Xóa ảnh"
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="ojt-upload-hint">Chưa có ảnh nào (khuyến nghị up ảnh rõ tình trạng hàng).</p>
+            )}
           </div>
-          {photoFiles.length > 0 ? (
-            <ul className="ojt-file-list">
-              {photoFiles.map((f, idx) => (
-                <li key={`${f.name}-${idx}`}>
-                  <span>{f.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => setPhotoFiles(prev => prev.filter((_, i) => i !== idx))}
-                    aria-label="Xóa ảnh"
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="ojt-upload-hint">Chưa có ảnh nào (khuyến nghị up ảnh rõ tình trạng hàng).</p>
-          )}
-        </div>
 
-        <div className="ojt-upload-box">
-          <div className="ojt-upload-head">
-            <span>
-              <LucideIcon name="play" size={14} /> Quay / Tải Video (tùy chọn)
-            </span>
-            <button
-              type="button"
-              className="ojt-btn-upload"
-              onClick={() => videoInputRef.current?.click()}
-            >
-              + Chọn video ({videoFiles.length})
-            </button>
-            <input
-              ref={videoInputRef}
-              type="file"
-              accept="video/*"
-              capture="environment"
-              multiple
-              hidden
-              onChange={handleVideoChange}
-            />
+          <div className="ojt-upload-box">
+            <div className="ojt-upload-head">
+              <span>
+                <LucideIcon name="play" size={14} /> Quay / Tải Video (tùy chọn)
+              </span>
+              <button
+                type="button"
+                className="ojt-btn-upload"
+                onClick={() => videoInputRef.current?.click()}
+              >
+                + Chọn video ({videoFiles.length})
+              </button>
+              <input
+                ref={videoInputRef}
+                type="file"
+                accept="video/*"
+                capture="environment"
+                multiple
+                hidden
+                onChange={handleVideoChange}
+              />
+            </div>
+            {videoFiles.length > 0 ? (
+              <ul className="ojt-file-list">
+                {videoFiles.map((f, idx) => (
+                  <li key={`${f.name}-${idx}`}>
+                    <span>{f.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setVideoFiles(prev => prev.filter((_, i) => i !== idx))}
+                      aria-label="Xóa video"
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="ojt-upload-hint">Chưa có video nào (khuyến nghị quay clip ngắn kiểm hàng).</p>
+            )}
           </div>
-          {videoFiles.length > 0 ? (
-            <ul className="ojt-file-list">
-              {videoFiles.map((f, idx) => (
-                <li key={`${f.name}-${idx}`}>
-                  <span>{f.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => setVideoFiles(prev => prev.filter((_, i) => i !== idx))}
-                    aria-label="Xóa video"
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="ojt-upload-hint">Chưa có video nào (khuyến nghị quay clip ngắn kiểm hàng).</p>
-          )}
         </div>
-      </div>
+      )}
 
-      {isMissingEvidence && (
+      {requiresEvidence && isMissingEvidence && (
         <label className="ojt-missing-check">
           <input
             type="checkbox"
@@ -473,7 +479,11 @@ function DriverMilestoneForm({
           type="text"
           value={note}
           onChange={e => setNote(e.target.value)}
-          placeholder="Ghi chú tình trạng hàng / nhiệt độ thùng xe / điểm dừng (không bắt buộc)..."
+          placeholder={
+            requiresEvidence
+              ? 'Ghi chú tình trạng hàng / nhiệt độ thùng xe / điểm dừng (không bắt buộc)...'
+              : 'Ghi chú thời gian dự kiến đến vườn (không bắt buộc)...'
+          }
           className="ojt-note-input"
         />
       </div>
@@ -481,10 +491,14 @@ function DriverMilestoneForm({
       {error && <p className="ojt-error-msg">{error}</p>}
 
       <button type="submit" className="ojt-btn-submit" disabled={submitting}>
-        <LucideIcon name="mapPin" size={15} />
+        <LucideIcon name={requiresEvidence ? 'mapPin' : 'truck'} size={15} />
         {submitting
-          ? 'Đang lấy GPS thiết bị & lưu bằng chứng...'
-          : `Xác nhận Mốc ${def.stepNumber}: ${def.shortTitle} (Tự lấy Giờ & GPS)`}
+          ? requiresEvidence
+            ? 'Đang lấy GPS thiết bị & lưu bằng chứng...'
+            : 'Đang xác nhận xe đang đến...'
+          : requiresEvidence
+            ? `Xác nhận Mốc ${def.stepNumber}: ${def.shortTitle} (Tự lấy Giờ & GPS)`
+            : `Xác nhận Mốc ${def.stepNumber}: ${def.shortTitle}`}
       </button>
     </form>
   );
@@ -509,12 +523,13 @@ function PartnerCoConfirmForm({
   const photoInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
 
-  const isMissingEvidence = !photoFiles.length || !videoFiles.length;
+  const requiresEvidence = party === 'SELLER';
+  const isMissingEvidence = requiresEvidence && (!photoFiles.length || !videoFiles.length);
   const partyTitle = party === 'SELLER' ? 'Nhà vườn xác nhận bàn giao (Mốc 4)' : 'Người mua xác nhận nhận hàng (Mốc 6)';
   const submitLabel =
     party === 'SELLER'
       ? 'Xác nhận bàn giao, lưu Ảnh/Video & Cấp mã OTP cho tài xế'
-      : 'Xác nhận đã nhận hàng, lưu Ảnh/Video & Cấp mã OTP cho tài xế';
+      : 'Xác nhận đã nhận hàng & Cấp mã OTP cho tài xế';
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []).filter(f => f.type.startsWith('image/'));
@@ -539,7 +554,12 @@ function PartnerCoConfirmForm({
     }
     setSubmitting(true);
     try {
-      const payload = { actorName, photoFiles, videoFiles, allowMissingEvidence };
+      const payload = {
+        actorName,
+        photoFiles: requiresEvidence ? photoFiles : [],
+        videoFiles: requiresEvidence ? videoFiles : [],
+        allowMissingEvidence: requiresEvidence ? allowMissingEvidence : true,
+      };
       const res =
         party === 'SELLER'
           ? await sellerGrantPickupConfirmation(orderId, payload)
@@ -557,14 +577,16 @@ function PartnerCoConfirmForm({
 
   return (
     <form className="ojt-driver-form" onSubmit={e => void handleSubmit(e)}>
-      <div className="ojt-warning-note" role="alert">
-        <LucideIcon name="alertTriangle" size={16} />
-        <span>
-          <strong>{partyTitle}:</strong> {EVIDENCE_WARNING_NOTE}
-        </span>
-      </div>
+      {requiresEvidence && (
+        <>
+          <div className="ojt-warning-note" role="alert">
+            <LucideIcon name="alertTriangle" size={16} />
+            <span>
+              <strong>{partyTitle}:</strong> {EVIDENCE_WARNING_NOTE}
+            </span>
+          </div>
 
-      <div className="ojt-upload-grid">
+          <div className="ojt-upload-grid">
         <div className="ojt-upload-box">
           <div className="ojt-upload-head">
             <span>
@@ -650,24 +672,30 @@ function PartnerCoConfirmForm({
         </div>
       </div>
 
-      {isMissingEvidence && (
-        <label className="ojt-missing-check">
-          <input
-            type="checkbox"
-            checked={allowMissingEvidence}
-            onChange={e => setAllowMissingEvidence(e.target.checked)}
-          />
-          <span>
-            Tôi xác nhận tiếp tục dù <strong>thiếu ảnh hoặc video bằng chứng</strong> (chấp nhận tự chịu rủi ro khi đối soát nếu hàng có thiệt hại).
-          </span>
-        </label>
+          {isMissingEvidence && (
+            <label className="ojt-missing-check">
+              <input
+                type="checkbox"
+                checked={allowMissingEvidence}
+                onChange={e => setAllowMissingEvidence(e.target.checked)}
+              />
+              <span>
+                Tôi xác nhận tiếp tục dù <strong>thiếu ảnh hoặc video bằng chứng</strong> (chấp nhận tự chịu rủi ro khi đối soát nếu hàng có thiệt hại).
+              </span>
+            </label>
+          )}
+        </>
       )}
 
       {error && <p className="ojt-error-msg">{error}</p>}
 
       <button type="submit" className="ojt-btn-submit" disabled={submitting}>
         <LucideIcon name="shieldCheck" size={15} />
-        {submitting ? 'Đang lấy GPS thiết bị, lưu ảnh/video & tạo OTP...' : submitLabel}
+        {submitting
+          ? requiresEvidence
+            ? 'Đang lấy GPS thiết bị, lưu ảnh/video & tạo OTP...'
+            : 'Đang xác nhận nhận hàng & tạo mã OTP...'
+          : submitLabel}
       </button>
     </form>
   );
@@ -1034,7 +1062,7 @@ export function OrderJourneyTracker({
 
                     {rec.note && <p className="ojt-saved-note">Ghi chú: {rec.note}</p>}
 
-                    {rec.gps && (
+                    {def.key !== 'DRIVER_ACCEPTED' && rec.gps && (
                       <div className="ojt-gps-bar">
                         <div className="ojt-gps-coords">
                           <LucideIcon name="mapPin" size={14} />
@@ -1059,7 +1087,9 @@ export function OrderJourneyTracker({
                       </div>
                     )}
 
-                    <StoredMediaGallery photos={rec.photos || []} videos={rec.videos || []} />
+                    {def.key !== 'DRIVER_ACCEPTED' && (
+                      <StoredMediaGallery photos={rec.photos || []} videos={rec.videos || []} />
+                    )}
                   </div>
                 )}
 
@@ -1088,7 +1118,7 @@ export function OrderJourneyTracker({
                         </button>
                       </div>
                     </div>
-                    {rec.gps && (
+                    {def.key !== 'DRIVER_ACCEPTED' && rec.gps && (
                       <div className="ojt-gps-bar">
                         <div className="ojt-gps-coords">
                           <LucideIcon name="mapPin" size={14} />
@@ -1112,7 +1142,9 @@ export function OrderJourneyTracker({
                         </a>
                       </div>
                     )}
-                    <StoredMediaGallery photos={rec.photos || []} videos={rec.videos || []} />
+                    {def.requiresCoConfirmBy === 'SELLER' && (
+                      <StoredMediaGallery photos={rec.photos || []} videos={rec.videos || []} />
+                    )}
                   </div>
                 )}
 

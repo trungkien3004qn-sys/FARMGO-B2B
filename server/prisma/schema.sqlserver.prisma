@@ -46,6 +46,7 @@ model Product {
   shelfLifeDays Int?
   imageUrl      String?  @db.NVarChar(Max)
   isActive      Boolean  @default(true)
+  lotMetaJson   String?  @db.NVarChar(Max)
 
   orderItems    OrderItem[]
   reviews       ProductReview[]
