@@ -262,7 +262,6 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
   // Step 5: Barcode & 7-Milestone Journey Tracker
   const [barcodeInput, setBarcodeInput] = useState('');
   const [expandedJourneyOrderId, setExpandedJourneyOrderId] = useState<string | null>(null);
-  const [driverScope, setDriverScope] = useState<'assigned' | 'all'>('assigned');
   const [journeyTick, setJourneyTick] = useState(0);
 
   // Step 6: Reviews & Liability Disputes
@@ -334,9 +333,14 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
       if (event.type === 'DATA_CHANGED' || event.type === 'RESET') void loadData();
     });
     const unsubJourney = subscribeOrderJourneys(() => setJourneyTick(t => t + 1));
+    const pollTimer = window.setInterval(() => {
+      void loadData();
+      void syncAllJourneysFromBackend();
+    }, 4000);
     return () => {
       unsubDemo();
       unsubJourney();
+      window.clearInterval(pollTimer);
     };
   }, []);
 
@@ -363,23 +367,10 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
     });
   }, [data.orders, data.customers, data.addresses, showcaseOrders]);
 
-  const pendingPoolOrders = useMemo(() => {
-    return data.orders.filter(
-      order =>
-        order.status === 'SUPPLIER_CONFIRMED' ||
-        data.shipments.some(s => s.status === 'PENDING' && s.orderIds.includes(order.id))
-    );
-  }, [data.orders, data.shipments]);
-
   const pendingDisputes = disputes.filter(d => d.status === 'pending_response');
   const disputedTotalAmount = disputes
     .filter(d => d.status === 'pending_response' || d.status === 'appealed')
     .reduce((sum, d) => sum + d.deductedAmount, 0);
-
-  const totalWeightKg = combinedOrders.reduce((sum, o) => sum + o.weightKg, 0);
-  const totalEstimatedFees = combinedOrders.reduce((sum, o) => sum + o.fee, 0);
-  const completedCount = combinedOrders.filter(o => o.status === 'completed').length;
-  const deliveringCount = combinedOrders.length - completedCount;
 
   // Only show ACTIVE (not yet completed/cancelled) orders dispatched by a Carrier to this logged-in driver
   const myAssignedOrders = useMemo<ShowcaseOrder[]>(() => {
@@ -389,7 +380,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
       if (isOrderArchived(liveOrder?.id || order.id, liveOrder?.status)) return false;
       const j = getOrderJourney(liveOrder?.id || order.id, liveOrder?.status);
       if (!j.milestones.CARRIER_DISPATCHED?.completed) return false;
-      if (!activeDriver) return true;
+      if (!activeDriver) return false;
       return j.assignedDriverId === activeDriver.id || j.assignedDriverEmail === activeDriver.email;
     });
   }, [combinedOrders, data.orders, activeDriver, journeyTick]);
@@ -401,7 +392,8 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
         const liveOrder = data.orders.find(o => o.id.toUpperCase() === order.id);
         if (!isOrderArchived(liveOrder?.id || order.id, liveOrder?.status)) return false;
         const j = getOrderJourney(liveOrder?.id || order.id, liveOrder?.status);
-        if (!activeDriver) return true;
+        if (!j.milestones.CARRIER_DISPATCHED?.completed) return false;
+        if (!activeDriver) return false;
         return (
           j.assignedDriverId === activeDriver.id ||
           j.assignedDriverEmail === activeDriver.email
@@ -427,6 +419,12 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
         };
       });
   }, [combinedOrders, data.orders, activeDriver, journeyTick]);
+
+  const totalWeightKg = myAssignedOrders.reduce((sum, o) => sum + o.weightKg, 0);
+  const totalEstimatedFees = myAssignedOrders.reduce((sum, o) => sum + o.fee, 0);
+  const completedCount = myHistoryRows.filter(r => r.status === 'DELIVERED').length;
+  const deliveringCount = myAssignedOrders.length;
+  const totalAssignedCount = deliveringCount + completedCount;
 
   const groupedCount = myAssignedOrders.filter(o => o.category === 'grouped').length;
   const singleCount = myAssignedOrders.filter(o => o.category === 'single').length;
@@ -465,9 +463,9 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
 
   const markAsDelivered = async (orderIdRaw: string) => {
     const targetId = orderIdRaw.trim().toUpperCase();
-    const order = combinedOrders.find(o => o.id === targetId);
+    const order = myAssignedOrders.find(o => o.id === targetId);
     if (!order) {
-      showToast(`Không tìm thấy đơn hàng mã ${targetId} trong danh sách giao.`);
+      showToast(`Không tìm thấy đơn hàng mã ${targetId} được ĐVVC điều phối cho bạn.`);
       return;
     }
     if (order.status === 'completed') {
@@ -546,7 +544,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
 
   const handleSubmitReturnClaim = (e: React.FormEvent) => {
     e.preventDefault();
-    const matched = combinedOrders.find(o => o.id === returnOrderId);
+    const matched = myAssignedOrders.find(o => o.id === returnOrderId);
     setReturns(prev => [
       {
         id: `RET-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -713,8 +711,8 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
 
               <div className="logihub-kpi-card">
                 <div>
-                  <span className="logihub-kpi-label">Tổng Đơn Khả Dụng</span>
-                  <strong className="logihub-kpi-value">{combinedOrders.length} đơn</strong>
+                  <span className="logihub-kpi-label">Đơn ĐVVC Điều Phối</span>
+                  <strong className="logihub-kpi-value">{myAssignedOrders.length} đơn</strong>
                   <span className="logihub-kpi-sub">Tổng nặng {totalWeightKg.toLocaleString('vi-VN')} kg</span>
                 </div>
                 <span className="logihub-kpi-icon is-blue">
@@ -744,40 +742,6 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                 </span>
               </div>
             </section>
-
-            {/* Live Pool B2B Orders (if any SUPPLIER_CONFIRMED orders exist) */}
-            {pendingPoolOrders.length > 0 && (
-              <section className="logihub-card" style={{ borderColor: '#38bdf8' }}>
-                <div className="logihub-card-head">
-                  <h3>
-                    <LucideIcon name="truck" size={18} color="#0284c7" /> Sàn đơn mới từ Nhà vườn chờ nhận ngay
-                  </h3>
-                  <span className="logihub-pill-badge is-blue">{pendingPoolOrders.length} đơn sẵn sàng</span>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '12px' }}>
-                  {pendingPoolOrders.map(order => {
-                    const supplier = data.suppliers.find(s => s.id === order.items[0]?.supplierId);
-                    const customer = data.customers.find(c => c.id === order.customerId);
-                    return (
-                      <div key={order.id} style={{ padding: '14px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #bae6fd', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <strong style={{ color: '#0369a1' }}>Mã đơn #{order.id}</strong>
-                          <span className="logihub-pill-badge is-green">Cước: {formatVnd(order.shippingFeeVnd || 20000)}</span>
-                        </div>
-                        <div style={{ fontSize: '0.82rem', color: '#334155' }}>
-                          <div><strong>Lấy hàng:</strong> {supplier?.name || 'Nhà vườn FARMGO'}</div>
-                          <div><strong>Giao tới:</strong> {customer?.businessName || 'Quán F&B'}</div>
-                          <div><strong>Hàng hóa:</strong> {order.items.map(i => `${i.productName} (${i.quantityKg}kg)`).join(', ')}</div>
-                        </div>
-                        <button type="button" className="btn-lh-primary" onClick={() => void handleAcceptPoolOrder(order.id)}>
-                          Nhận chuyến này ngay <LucideIcon name="arrowRight" size={14} />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
 
             {/* Cơ Chế Phân Định Trách Nhiệm & Bồi Thường FarmGo */}
             <section className="logihub-card">
@@ -861,7 +825,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                       <span className="logihub-quick-badge">2</span>
                       <div>
                         <strong>Gom &amp; Phân Loại Đơn</strong>
-                        <small>Xem {combinedOrders.length} đơn B2B cần vận chuyển</small>
+                        <small>Xem {myAssignedOrders.length} đơn được ĐVVC điều phối cho bạn</small>
                       </div>
                     </div>
                     <LucideIcon name="chevronRight" size={16} color="#94a3b8" />
@@ -1172,7 +1136,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
               <div className="logihub-kpi-card">
                 <div>
                   <span className="logihub-kpi-label">Tổng Đơn Đảm Nhận</span>
-                  <strong className="logihub-kpi-value">{combinedOrders.length}</strong>
+                  <strong className="logihub-kpi-value">{totalAssignedCount}</strong>
                 </div>
                 <span className="logihub-kpi-icon is-blue">
                   <LucideIcon name="package" size={20} />
@@ -1205,14 +1169,14 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                 <h3>
                   <LucideIcon name="qrCode" size={20} color="#34d399" /> Quét Mã Đơn Hàng (Mô phỏng Demo) Xác Nhận Giao
                 </h3>
-                <p>Nhập mã vận đơn demo (VD: {combinedOrders[0]?.id || 'FSC-8801'}) để mô phỏng xác nhận giao hàng và cộng cước vào Ví Nhà Xe (không thu tiền thật).</p>
+                <p>Nhập mã vận đơn được ĐVVC gán cho bạn (VD: {myAssignedOrders[0]?.id || 'FSC-8801'}) để mô phỏng xác nhận giao hàng và cộng cước vào Ví Nhà Xe (không thu tiền thật).</p>
               </div>
               <form className="logihub-barcode-form" onSubmit={handleBarcodeSubmit}>
                 <input
                   type="text"
                   value={barcodeInput}
                   onChange={e => setBarcodeInput(e.target.value)}
-                  placeholder={`Nhập mã đơn (VD: ${combinedOrders[0]?.id || 'FSC-8801'})...`}
+                  placeholder={`Nhập mã đơn (VD: ${myAssignedOrders[0]?.id || 'FSC-8801'})...`}
                   aria-label="Mã đơn hàng cần quét"
                 />
                 <button type="submit" className="btn-lh-primary">
@@ -1224,53 +1188,21 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
             <section className="logihub-list-card">
               <div className="logihub-list-head" style={{ flexWrap: 'wrap', gap: '10px' }}>
                 <h3>Danh Sách Điểm Giao Hàng &amp; Xác Nhận 7 Mốc (Ảnh/Video/GPS)</h3>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className={driverScope === 'assigned' ? 'btn-lh-primary' : 'btn-lh-secondary'}
-                    onClick={() => setDriverScope('assigned')}
-                  >
-                    Đơn ĐVVC gán cho tôi ({myAssignedOrders.length})
-                  </button>
-                  <button
-                    type="button"
-                    className={driverScope === 'all' ? 'btn-lh-primary' : 'btn-lh-secondary'}
-                    onClick={() => setDriverScope('all')}
-                  >
-                    Tất cả đơn đang giao ({combinedOrders.filter(o => {
-                      const lo = data.orders.find(x => x.id.toUpperCase() === o.id);
-                      return !isOrderArchived(lo?.id || o.id, lo?.status);
-                    }).length})
-                  </button>
-                </div>
+                <span className="logihub-pill-badge is-green">
+                  Đơn ĐVVC gán cho tôi ({myAssignedOrders.length})
+                </span>
               </div>
 
               {(() => {
                 void journeyTick;
-                const activeCombined = combinedOrders.filter(order => {
-                  const liveOrder = data.orders.find(o => o.id.toUpperCase() === order.id);
-                  return !isOrderArchived(liveOrder?.id || order.id, liveOrder?.status);
-                });
-                const visibleDeliveries =
-                  driverScope === 'all'
-                    ? activeCombined
-                    : activeCombined.filter(order => {
-                        const liveOrder = data.orders.find(o => o.id.toUpperCase() === order.id);
-                        const j = getOrderJourney(liveOrder?.id || order.id, liveOrder?.status);
-                        if (!j.milestones.CARRIER_DISPATCHED?.completed) return false;
-                        if (!activeDriver) return true;
-                        return (
-                          j.assignedDriverId === activeDriver.id ||
-                          j.assignedDriverEmail === activeDriver.email
-                        );
-                      });
+                const visibleDeliveries = myAssignedOrders;
 
                 if (visibleDeliveries.length === 0) {
                   return (
                     <div style={{ padding: '28px', textAlign: 'center', color: '#64748b' }}>
                       <strong>Chưa có đơn nào được ĐVVC điều phối cho bạn ({activeDriver?.name || carrierName}).</strong>
                       <p style={{ margin: '6px 0 0', fontSize: '0.84rem' }}>
-                        Hãy vào Cổng <strong>Đơn vị vận chuyển (/carrier)</strong> để nhận đơn và chọn tài xế này, hoặc bấm nút <strong>"Tất cả đơn"</strong> ở trên.
+                        Đơn hàng chỉ hiển thị tại đây sau khi <strong>Nhà vườn xác nhận đơn</strong> và <strong>Đơn vị vận chuyển (/carrier)</strong> điều phối cho bạn.
                       </p>
                     </div>
                   );
@@ -1687,11 +1619,15 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
             <div className="logihub-form-field">
               <label htmlFor="return-order-select">Mã Đơn Hàng &amp; Tên Quán:</label>
               <select id="return-order-select" value={returnOrderId} onChange={e => setReturnOrderId(e.target.value)}>
-                {combinedOrders.slice(0, 6).map(order => (
-                  <option key={order.id} value={order.id}>
-                    {order.id} - {order.storeName}
-                  </option>
-                ))}
+                {myAssignedOrders.length === 0 ? (
+                  <option value="">Chưa có đơn nào được ĐVVC điều phối</option>
+                ) : (
+                  myAssignedOrders.slice(0, 6).map(order => (
+                    <option key={order.id} value={order.id}>
+                      {order.id} - {order.storeName}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 

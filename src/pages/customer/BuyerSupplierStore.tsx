@@ -48,7 +48,7 @@ function SupplierStore({ supplierId }: { supplierId?: string }) {
   const shop = useDemoData(async () => {
     const [profiles, market] = await Promise.all([getSupplierPublicProfiles(), getPreorderMarket('buyer')]);
     return { profiles, lots: market.lots };
-  });
+  }, 0);
   if (shop.error || error) return <ErrorMessage message={shop.error || error!} />;
   if (!shop.data || loading) return <LoadingSpinner />;
   const supplier = shop.data.profiles.find(profile => profile.id === supplierId);

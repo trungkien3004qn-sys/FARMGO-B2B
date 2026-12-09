@@ -93,11 +93,11 @@ async function main() {
       id: 'customer-1',
       email: 'buyer1@farmgo.vn',
       passwordHash,
-      name: 'Highlands Coffee – Vincom Plaza Pleiku',
+      name: 'Bốn Mùa – Four Seasons Quy Nhơn',
       role: 'BUYER',
-      companyName: 'Chi nhánh Highlands Coffee Gia Lai',
-      phone: '02693882828',
-      address: '302 Nguyễn Tất Thành, P. Phù Đổng, TP. Pleiku, Gia Lai',
+      companyName: 'Bốn Mùa – Four Seasons Quy Nhơn Restaurant & Coffee',
+      phone: '02563822888',
+      address: 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
     },
   });
 
@@ -504,7 +504,7 @@ async function main() {
           {
             type: 'TOPUP',
             amountVnd: 25000000,
-            description: 'Nạp quỹ thanh toán B2B vào tài khoản ký quỹ (Highlands Coffee Pleiku)',
+            description: 'Nạp quỹ thanh toán B2B vào tài khoản ký quỹ (Bốn Mùa – Four Seasons Quy Nhơn)',
             status: 'SUCCESS',
           },
         ],

@@ -358,21 +358,25 @@
   .buyer-home .store-side-banners > a { min-height: 164px; padding: 16px; }
   .buyer-home .store-side-banners strong { font-size: 1.125rem; }
   .buyer-home .store-side-banners span { font-size: .8125rem; }
-  .buyer-home .store-sale { margin-top: 32px; padding: 20px 16px; }
-  .buyer-home .sale-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .buyer-home .sale-product { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: start; gap: 6px 14px; }
-  .buyer-home .sale-photo { grid-column: 1; grid-row: 1 / 5; aspect-ratio: 1; }
-  .buyer-home .sale-product > :not(.sale-photo) { grid-column: 2; }
-  .buyer-home .sale-price { font-size: 1rem; }
-  .buyer-home .sale-product .market-card-facts { margin: 0; font-size: .8125rem; }
+  .buyer-home .store-sale { margin-top: 24px; padding: 14px 10px; }
+  .buyer-home .sale-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .buyer-home .sale-product { display: flex; flex-direction: column; padding: 8px; gap: 6px; min-width: 0; }
+  .buyer-home .sale-product-link { gap: 4px; }
+  .buyer-home .sale-photo { width: 100%; height: 112px; aspect-ratio: auto; }
+  .buyer-home .sale-product strong { font-size: .88rem; line-height: 1.3; }
+  .buyer-home .sale-price { font-size: .88rem; flex-wrap: wrap; }
+  .buyer-home .sale-price del { font-size: .75rem; }
+  .buyer-home .sale-wholesale-pill { font-size: .68rem; padding: 2px 5px; }
+  .buyer-home .sale-product .market-card-facts { margin: 0; font-size: .74rem; }
   .buyer-home .sale-product .product-suggestion { display: none; }
-  .buyer-home .home-catalog-section, .buyer-home .store-suppliers { margin-top: 40px; }
-  .buyer-home .section-heading { align-items: flex-start; flex-direction: column; gap: 8px; margin-bottom: 20px; }
-  .customer-store .buyer-home .home-catalog-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
-  .customer-store .buyer-home .home-market-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .buyer-home .card-media-wrapper, .buyer-home .card-media-wrapper .product-photo-link { aspect-ratio: 1.6; }
-  .buyer-home .market-card .market-card-body { padding: 20px; }
-  .buyer-home .market-card .product-buy { grid-template-columns: minmax(0, 1fr); }
+  .buyer-home .home-catalog-section, .buyer-home .store-suppliers { margin-top: 32px; }
+  .buyer-home .section-heading { align-items: flex-start; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .customer-store .buyer-home .home-catalog-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .customer-store .buyer-home .home-market-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .buyer-home .card-media-wrapper, .buyer-home .card-media-wrapper .product-photo-link { height: 118px; aspect-ratio: auto; }
+  .buyer-home .market-card .market-card-body { padding: 10px; gap: 5px; }
+  .buyer-home .market-card h3 { font-size: .9rem; line-height: 1.3; }
+  .buyer-home .market-card .product-buy { grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: auto; }
   .buyer-home .supplier-grid { grid-template-columns: minmax(0, 1fr); }
   .buyer-home .store-footer { margin-top: 40px; }
   .buyer-home .store-footer-main { grid-template-columns: minmax(0, 1fr); }
@@ -381,7 +385,6 @@
 @media (max-width: 360px) {
   .buyer-home .store-side-banners { grid-template-columns: minmax(0, 1fr); }
   .buyer-home .store-banner-controls { flex-wrap: wrap; }
-  .buyer-home .sale-product { grid-template-columns: 80px minmax(0, 1fr); }
   .buyer-home .home-catalog-filters select { font-size: .8125rem; }
 }
 @media (prefers-reduced-motion: reduce) {

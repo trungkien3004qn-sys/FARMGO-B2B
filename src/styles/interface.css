@@ -309,7 +309,8 @@ dialog.fg-dialog .wallet-modal-footer { flex-wrap:wrap; gap:12px; }
   .seller-shell .seller-sidebar[data-open=true] nav,.freso-admin-shell .admin-console-sidebar[data-open=true] .admin-console-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; margin:8px 0 0; overflow:visible; }
   .freso-admin-shell .admin-console-sidebar[data-open=true] .admin-nav-group { display:contents; }
   .freso-admin-shell .admin-console-sidebar[data-open=true] .admin-nav-group h2 { display:none; }
-  .freso-admin-shell .admin-console-sidebar[data-open=true] .admin-mobile-signout { display:inline-flex; align-items:center; min-height:44px; padding:10px 16px; border:1px solid #ffffff50; border-radius:8px; color:#fff; background:transparent; }
+  .seller-shell .seller-sidebar[data-open=true] .seller-sidebar-footer,.freso-admin-shell .admin-console-sidebar[data-open=true] .admin-sidebar-foot { display:flex; flex-direction:column; width:100%; margin-top:8px; padding-top:10px; border-top:1px solid rgba(255,255,255,.18); }
+  .seller-shell .seller-sidebar[data-open=true] .seller-sidebar-meta,.freso-admin-shell .admin-console-sidebar[data-open=true] .admin-sidebar-meta { display:none; }
   .seller-shell .seller-sidebar nav a { white-space:normal; font-size:.875rem; }
   .freso-admin-shell .admin-console-link { white-space:normal; }
   .freso-admin-shell .admin-topbar-actions { width:100%; }
@@ -346,7 +347,7 @@ dialog.fg-dialog .wallet-modal-footer { flex-wrap:wrap; gap:12px; }
   .form-grid,.finance-overview,.seller-shell .bio-tab-layout,.seller-shell .social-inputs-grid { grid-template-columns:minmax(0,1fr); }
   .page-heading .heading-actions { width:100%; }
   .customer-store .taste-catalog-container,.customer-store .taste-product-detail-page,.customer-store .taste-checkout-page { padding-top:24px; }
-  .customer-store .market-grid.taste-market-grid { grid-template-columns:minmax(0,1fr); }
+  .customer-store .market-grid.taste-market-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
   .customer-store .taste-toolbar-row,.customer-store .toolbar-left,.customer-store .toolbar-right { display:grid; grid-template-columns:minmax(0,1fr); width:100%; min-width:0; }
   .customer-store .taste-advanced-filters-panel { grid-template-columns:minmax(0,1fr); padding:20px 16px; }
   .customer-store .taste-supplier-card { flex-direction:column; align-items:flex-start; }

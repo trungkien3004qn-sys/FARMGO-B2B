@@ -18,12 +18,12 @@ const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
     id: 'customer-1',
     email: 'buyer1@farmgo.vn',
     password: '123456',
-    name: 'Highlands Coffee – Vincom Plaza Pleiku',
+    name: 'Bốn Mùa – Four Seasons Quy Nhơn',
     role: 'BUYER',
-    companyName: 'Chi nhánh Highlands Coffee Gia Lai',
-    taxCode: '5901286717',
-    phone: '02693882828',
-    address: '302 Nguyễn Tất Thành, P. Phù Đổng, TP. Pleiku, Gia Lai',
+    companyName: 'Bốn Mùa – Four Seasons Quy Nhơn Restaurant & Coffee',
+    taxCode: '4101586717',
+    phone: '02563822888',
+    address: 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
   },
   {
     id: 'supplier-1',
@@ -237,14 +237,15 @@ export async function loginAccount(
     notifyAuthChanged();
     return { user: res.user, source: 'backend' };
   } catch (err) {
-    // If backend explicitly rejected with HTTP 401/403/400 (non-network error), rethrow unless offline
-    if (err instanceof Error && (err.message.includes('không thể đăng nhập') || err.message.includes('không chính xác'))) {
+    // Only rethrow role-mismatch errors immediately; if backend rejects (e.g. Render DB missing newer demo/local account),
+    // still allow matching local/demo accounts to sign in seamlessly.
+    if (err instanceof Error && err.message.includes('không thể đăng nhập')) {
       throw err;
     }
     const localAccounts = readLocalAccounts();
     const found = localAccounts.find(acc => acc.email.toLowerCase() === normalizedEmail);
     if (!found) {
-      throw new Error('Không tìm thấy tài khoản với email này.');
+      throw new Error('Email hoặc mật khẩu không chính xác.');
     }
     if (found.password !== password && password !== '123456') {
       throw new Error('Mật khẩu chưa đúng.');

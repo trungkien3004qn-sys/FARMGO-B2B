@@ -96,11 +96,11 @@ export function createSeed(): DemoState {
       {
         id: 'customer-1',
         role: 'CUSTOMER',
-        businessName: 'Highlands Coffee – Vincom Plaza Pleiku',
-        phone: '0269.388.2828',
-        taxCode: 'MST-5901286717',
+        businessName: 'Bốn Mùa – Four Seasons Quy Nhơn',
+        phone: '0256.382.2888',
+        taxCode: 'MST-4101586717',
         contactName: 'Nguyễn Minh Quân',
-        address: '302 Nguyễn Tất Thành, P. Phù Đổng, TP. Pleiku, Gia Lai',
+        address: 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
         status: 'APPROVED',
         legacy: true,
       },
@@ -187,9 +187,9 @@ export function createSeed(): DemoState {
     customers: [
       {
         id: 'customer-1',
-        businessName: 'Highlands Coffee – Vincom Plaza Pleiku',
-        phone: '0269.388.2828',
-        taxCode: 'MST-5901286717',
+        businessName: 'Bốn Mùa – Four Seasons Quy Nhơn',
+        phone: '0256.382.2888',
+        taxCode: 'MST-4101586717',
         deliveryAddressIds: ['address-1'],
       },
     ],
@@ -197,9 +197,9 @@ export function createSeed(): DemoState {
       {
         id: 'address-1',
         customerId: 'customer-1',
-        label: 'Highlands Coffee – Vincom Plaza Pleiku',
-        address: '302 Nguyễn Tất Thành, P. Phù Đổng, TP. Pleiku, Gia Lai',
-        deliveryZone: 'Pleiku',
+        label: 'Bốn Mùa – Four Seasons Quy Nhơn',
+        address: 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
+        deliveryZone: 'Quy Nhơn',
       },
     ],
     // DANH MỤC NÔNG SẢN VÙNG TRỒNG TẠI GIA LAI (12 RAU, CỦ + 20 TRÁI CÂY = 32 SẢN PHẨM)

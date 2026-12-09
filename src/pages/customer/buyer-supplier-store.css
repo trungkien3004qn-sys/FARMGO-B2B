@@ -4,9 +4,10 @@
 .buyer-shop-identity h1 { margin: 0; color: white; font-size: clamp(1.25rem, 3vw, 1.7rem); }
 .buyer-shop-identity p { margin: 2px 0 0; color: #d4efe0; }
 .buyer-shop-avatar { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: #d4efe0; color: #124731; font-weight: 800; font-size: 1.5rem; }
-.buyer-shop-actions,.buyer-shop-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.buyer-shop-actions,.buyer-shop-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .buyer-shop-actions { flex-basis: 100%; }
-.buyer-shop-actions button,.buyer-shop-tabs button { min-height: 44px; }
+.buyer-shop-actions > div { display: inline-flex; align-items: center; }
+.buyer-shop-actions button,.buyer-shop-tabs button { min-height: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; box-sizing: border-box; }
 .buyer-shop-facts { display: flex; flex-wrap: wrap; gap: 12px 30px; margin: 0; }
 .buyer-shop-facts dt { color: #50685c; }
 .buyer-shop-facts dd { margin: 3px 0 0; font-weight: 700; color: #17643e; }

@@ -1,8 +1,9 @@
 import { HarvestDates } from '../components/shared/HarvestDates';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import * as api from '../services/preorderService';
+import { OrderJourneyTracker } from '../components/shared/OrderJourneyTracker';
 import { useDemoData } from '../components/shared/useDemoData';
 import { ErrorMessage, LoadingSpinner } from '../components/shared/Feedback';
 import { FruitPhoto } from '../components/shared/FruitPhoto';
@@ -18,7 +19,11 @@ type Lot = Market['lots'][number];
 type Order = Market['orders'][number];
 type Panel = { kind: 'new' | 'request' } | { kind: 'lot' | 'buy' | 'close'; id: string } | { kind: 'order'; id: string };
 const statuses: Record<PreorderStatus, string> = {
-  PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận · Chờ cọc', DEPOSITED: 'Đặt cọc thành công',
+  PENDING: 'Chờ xác nhận',
+  CONFIRMED: 'Chờ đặt cọc',
+  DEPOSITED: 'Chờ nhà vườn xác nhận',
+  SELLER_ACCEPTED: 'Đang chuẩn bị hàng',
+  SELLER_CONFIRMED: 'Chờ vận chuyển',
 };
 const kg = (value: number) => value.toLocaleString('vi-VN') + ' kg';
 const day = (value: string) => value.slice(0, 10).split('-').reverse().join('/');
@@ -61,13 +66,18 @@ function OrderSummary({ order, lot, seller }: { order: Order; lot: Lot; seller?:
       <span>{seller ? order.customerName ?? order.customerId : lot.supplierName} · Thu hoạch {day(lot.harvestDate)}</span></div>
     <div><span className="harvest-badge">{statuses[order.status]}</span>
       <span>Giá trị {money(order.totalVnd)}</span>
-      <strong>{order.status === 'DEPOSITED' ? 'Đã ký quỹ' : 'Ký quỹ dự kiến'} {money(order.depositVnd)}</strong>
+      <strong>{order.status === 'DEPOSITED' || order.status === 'SELLER_ACCEPTED' || order.status === 'SELLER_CONFIRMED' ? 'Đã ký quỹ' : 'Ký quỹ dự kiến'} {money(order.depositVnd)}</strong>
     </div>
   </div>;
 }
 
 export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
-  const { data, error } = useDemoData(() => api.getPreorderMarket(seller ? 'seller' : 'buyer'));
+  const { data, error, refresh } = useDemoData(() => api.getPreorderMarket(seller ? 'seller' : 'buyer'), 8000);
+  useEffect(() => {
+    const onFocus = () => { void refresh(); };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refresh]);
   const [localPanel, setPanel] = useState<Panel>();
   const [params, setParams] = useSearchParams();
   const linkedLot = seller ? undefined : data?.lots.find(row => row.id === params.get('lot') && !row.completedAt);
@@ -158,9 +168,14 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
   return <main className={`harvest-page${seller ? ' harvest-seller' : ''}`}>
     <header className="harvest-banner"><div>
       <h1>{seller ? 'Đăng bán trước thu hoạch' : 'Lô hàng đặt trước từ nhà vườn'}</h1>
-      <p>{seller ? 'Quản lý sản lượng dự kiến, hao hụt và đơn đặt cọc theo từng lô.' : 'Chọn lô sắp thu hoạch và ký quỹ 10% sau khi xác nhận đơn.'}</p>
-    </div><button type="button" onClick={() => show({ kind: seller ? 'new' : 'request' })}>{seller ? '+ Thêm lô mới' : '+ Yêu cầu riêng'}</button></header>
-    <p className="harvest-caption">Hợp đồng bao tiêu nông sản &amp; Tiền ký quỹ bảo đảm</p>
+    </div><div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+      {seller && (
+        <Link to="/supplier/orders?tab=preorder" className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', padding: '10px 14px', borderRadius: '10px', textDecoration: 'none', fontWeight: 600 }}>
+          Đơn đặt trước ({data.orders.length}) →
+        </Link>
+      )}
+      <button type="button" onClick={() => show({ kind: seller ? 'new' : 'request' })}>{seller ? '+ Thêm lô mới' : '+ Yêu cầu riêng'}</button>
+    </div></header>
     {error && <ErrorMessage message={error} />}
     {notice && <p role="status">{notice}</p>}
     <div className="harvest-section-head"><h2>{seller ? 'Lô của nhà vườn' : 'Lô đang mở đặt trước'}</h2>
@@ -193,7 +208,8 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
       </article>)}
     </div>
     {!seller && <section>
-      <div className="harvest-section-head"><h2>Đơn đặt trước của tôi ({data.orders.length})</h2>
+      <div className="harvest-section-head">
+        <h2>Đơn đặt trước của tôi ({data.orders.length})</h2>
         <div className="harvest-filters" role="group" aria-label="Lọc đơn đặt trước">{[['all', 'Tất cả'], ...Object.entries(statuses)].map(([key, label]) =>
           <button key={key} type="button" aria-pressed={orderFilter === key} onClick={() => setOrderFilter(key)}>{label}</button>)}</div>
       </div>
@@ -202,7 +218,20 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
         const matched = data.lots.find(value => value.id === row.lotId);
         return matched && <article className="harvest-order" data-color={matched.color} key={row.id}>
           <OrderSummary order={row} lot={matched} />
-          <button type="button" onClick={() => show({ kind: 'order', id: row.id })}>Chi tiết đơn</button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <button type="button" onClick={() => show({ kind: 'order', id: row.id })}>Chi tiết hợp đồng</button>
+          </div>
+          {row.status === 'SELLER_CONFIRMED' && (
+            <div style={{ marginTop: '12px', width: '100%' }}>
+              <OrderJourneyTracker
+                orderId={row.id}
+                role="BUYER"
+                actorName="Bốn Mùa – Four Seasons Quy Nhơn"
+                compact
+                onOrderUpdated={() => void refresh()}
+              />
+            </div>
+          )}
         </article>;
       })}
     </section>}
@@ -329,7 +358,8 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
           <button className="harvest-primary" disabled={busy}
             onClick={() => void run(() => api.depositPreorder(order.id), () => {})}>Thanh toán ký quỹ 10% qua Ví FarmGoPay</button>
         </section>}
-        {order.status === 'DEPOSITED' && <p className="harvest-checkout-context" role="status">✅ Đã hoàn tất tiền ký quỹ bảo đảm <b>{money(order.depositVnd)}</b>. Lượng nông sản đã được khóa giữ cho quán khi vào vụ thu hoạch.</p>}
+        {order.status === 'DEPOSITED' && <p className="harvest-checkout-context" role="status">✅ Đã hoàn tất tiền ký quỹ bảo đảm <b>{money(order.depositVnd)}</b>. Đang chờ Nhà vườn xác nhận lịch thu hoạch.</p>}
+        {order.status === 'SELLER_CONFIRMED' && <p className="harvest-checkout-context" role="status">✅ Nhà vườn đã xác nhận đơn đặt trước &amp; chốt giữ <b>{kg(order.quantityKg)}</b> cho quán (đã ký quỹ {money(order.depositVnd)}).</p>}
       </div>}
     </Dialog>}
     <BuyerAuthModal

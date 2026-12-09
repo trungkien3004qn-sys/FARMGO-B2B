@@ -376,4 +376,56 @@ model SupplierProfileRecord {
   user User @relation(fields: [userId], references: [id])
 }
 
+// 13. ĐĂNG BÁN TRƯỚC THU HOẠCH (HARVEST PREORDERS)
+model HarvestLot {
+  id          String     @id
+  supplierId  String
+  productId   String
+  productName String
+  title       String
+  region      String
+  grade       String     @default("Loại 1")
+  color       String     @default("green")
+  postedAt    String
+  harvestDate String
+  pricePerKg  Int
+  expectedKg  Int
+  lossPercent Int        @default(10)
+  imageUrl    String?
+  completedAt String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  preorders Preorder[]
+}
+
+model Preorder {
+  id           String     @id
+  lotId        String
+  customerId   String
+  quantityKg   Int
+  pricePerKg   Int
+  totalVnd     Int
+  depositVnd   Int
+  requestKey   String
+  status       String     @default("PENDING") // PENDING | CONFIRMED | DEPOSITED
+  verification String?
+  depositedAt  String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  lot HarvestLot @relation(fields: [lotId], references: [id])
+}
+
+model HarvestRequest {
+  id          String   @id
+  customerId  String
+  productName String
+  region      String?
+  quantityKg  Int
+  targetDate  String
+  note        String?
+  createdAt   DateTime @default(now())
+}
+
 

@@ -30,8 +30,10 @@ const fullDate = new Intl.DateTimeFormat('vi-VN', {
 
 const preorderStatusLabels: Record<PreorderStatus, string> = {
   PENDING: 'Chờ xác nhận',
-  CONFIRMED: 'Đã xác nhận · Chờ cọc',
-  DEPOSITED: 'Đặt cọc thành công',
+  CONFIRMED: 'Chờ đặt cọc',
+  DEPOSITED: 'Chờ nhà vườn xác nhận',
+  SELLER_ACCEPTED: 'Đang chuẩn bị hàng',
+  SELLER_CONFIRMED: 'Chờ vận chuyển',
 };
 
 type FilterKey = 'all' | 'pending' | 'pickup' | 'shipping' | 'refund';

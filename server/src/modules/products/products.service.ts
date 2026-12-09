@@ -2,6 +2,14 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
 
+const REMOVED_NON_PRODUCE_IDS = [
+  'bap-ngo-gia-lai',
+  'hanh-toi-gia-lai',
+  'dau-co-ve-dau-do-gia-lai',
+  'dau-phung-lac-gia-lai',
+  'ot-gia-lai',
+];
+
 @Injectable()
 export class ProductsService {
   constructor(private prisma: PrismaService) {}

@@ -106,7 +106,7 @@ export function BusinessProfilePage() {
         if (seeded.length === 0) {
           seeded.push({
             id: 'addr-gl-1',
-            label: activeBuyer?.name || 'Highlands Coffee – Vincom Plaza Pleiku',
+            label: activeBuyer?.name || 'Bốn Mùa – Four Seasons Quy Nhơn',
             address: activeBuyer?.address || '302 Nguyễn Tất Thành, P. Phù Đổng, TP. Pleiku, Gia Lai',
             contactPhone: activeBuyer?.phone || '0269 388 2828',
             isDefault: true,
@@ -423,7 +423,7 @@ export function BusinessProfilePage() {
                   required
                   value={newAddrLabel}
                   onChange={e => setNewAddrLabel(e.target.value)}
-                  placeholder="VD: Highlands Coffee – Đường Hùng Vương, Pleiku"
+                  placeholder="VD: Bốn Mùa – Four Seasons, Đường Xuân Diệu, Quy Nhơn"
                 />
               </label>
               <label className="bp-field">

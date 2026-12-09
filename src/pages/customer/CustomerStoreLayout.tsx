@@ -48,6 +48,22 @@ export function CustomerStoreLayout({ children }: { children: ReactNode }) {
         {to === '/customer/checkout' && cart.items.length > 0 && <b aria-label={cart.items.length + ' mặt hàng'}>{cart.items.length}</b>}</span>
         {label}
       </NavLink></Fragment>)}
+      {user ? (
+        <button
+          type="button"
+          className="buyer-mobile-logout-btn"
+          onClick={() => {
+            setMenuOpen(false);
+            void logout().catch(() => {});
+          }}
+        >
+          Đăng xuất ({user.name})
+        </button>
+      ) : (
+        <Link className="buyer-mobile-logout-btn" to="/login" onClick={() => setMenuOpen(false)}>
+          Đăng nhập
+        </Link>
+      )}
     </nav></header>
     <div className="store-content" id="store-main-content" tabIndex={-1}>{children}</div>
   </div>;
