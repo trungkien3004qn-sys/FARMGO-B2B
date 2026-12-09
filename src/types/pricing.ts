@@ -58,6 +58,8 @@ export interface SubmitLotPricingInput {
   imageUrl?: string;
   packagingLabel?: string;
   uses?: ('FRESH' | 'JUICE' | 'KITCHEN')[];
+  lotDepositRate?: number;
+  lotDepositConfirmed?: boolean;
 }
 
 export interface SupplierPriceResponseInput {

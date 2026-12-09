@@ -74,12 +74,12 @@ export const ORDER_MILESTONES: MilestoneDefinition[] = [
   {
     key: 'DRIVER_ACCEPTED',
     stepNumber: 3,
-    title: 'Tài xế nhận chuyến & xuất phát',
-    shortTitle: 'Tài xế chạy',
+    title: 'Xe đang đến',
+    shortTitle: 'Xe đang đến',
     description:
-      'Tài xế được ĐVVC phân công kiểm tra thùng xe và xác nhận xuất phát kèm ảnh, video, GPS.',
+      'Tài xế đã nhận chuyến và đang di chuyển đến nhà vườn / điểm lấy hàng.',
     actorRole: 'DRIVER',
-    requiresDriverEvidence: true,
+    requiresDriverEvidence: false,
   },
   {
     key: 'PICKED_UP',
@@ -676,7 +676,9 @@ async function submitPartnerCoConfirmation(
   milestoneKey: 'PICKED_UP' | 'DELIVERED',
   payload: PartnerCoConfirmPayload
 ): Promise<{ journey: OrderJourneyState; otpCode: string }> {
-  const isMissingEvidence = !payload.photoFiles.length || !payload.videoFiles.length;
+  const requiresPartnerEvidence = milestoneKey === 'PICKED_UP';
+  const isMissingEvidence =
+    requiresPartnerEvidence && (!payload.photoFiles.length || !payload.videoFiles.length);
   if (isMissingEvidence && !payload.allowMissingEvidence) {
     throw new Error(
       'Bạn đang thiếu ảnh hoặc video bằng chứng. Vui lòng tải thêm hoặc tích vào ô xác nhận tiếp tục dù thiếu tư liệu!'
@@ -684,29 +686,31 @@ async function submitPartnerCoConfirmation(
   }
 
   const rolePrefix = milestoneKey === 'PICKED_UP' ? '[Nhà vườn] ' : '[Người mua] ';
+  const photoFiles = requiresPartnerEvidence ? payload.photoFiles : [];
+  const videoFiles = requiresPartnerEvidence ? payload.videoFiles : [];
   const [gps, savedPhotos, savedVideos, encodedMedia] = await Promise.all([
     captureCurrentGps(),
     Promise.all(
-      payload.photoFiles.map(async f => {
+      photoFiles.map(async f => {
         const meta = await saveMediaFile(f, 'image');
         return { ...meta, name: `${rolePrefix}${meta.name}` };
       })
     ),
     Promise.all(
-      payload.videoFiles.map(async f => {
+      videoFiles.map(async f => {
         const meta = await saveMediaFile(f, 'video');
         return { ...meta, name: `${rolePrefix}${meta.name}` };
       })
     ),
     Promise.all([
-      ...payload.photoFiles.map(async f => ({
+      ...photoFiles.map(async f => ({
         kind: 'image' as const,
         fileName: `${rolePrefix}${f.name}`,
         mimeType: f.type || 'image/jpeg',
         sizeBytes: f.size,
         dataBase64: await fileToBase64(f),
       })),
-      ...payload.videoFiles.map(async f => ({
+      ...videoFiles.map(async f => ({
         kind: 'video' as const,
         fileName: `${rolePrefix}${f.name}`,
         mimeType: f.type || 'video/mp4',
@@ -722,7 +726,7 @@ async function submitPartnerCoConfirmation(
     {
       milestoneKey,
       actorName: payload.actorName,
-      allowMissingEvidence: payload.allowMissingEvidence,
+      allowMissingEvidence: requiresPartnerEvidence ? payload.allowMissingEvidence : true,
       gps,
       mediaFiles: encodedMedia,
     }
@@ -835,29 +839,32 @@ export async function driverConfirmMilestone(
     );
   }
 
+  const shouldCaptureEvidence = def.requiresDriverEvidence;
+  const driverPhotos = shouldCaptureEvidence ? payload.photoFiles : [];
+  const driverVideos = shouldCaptureEvidence ? payload.videoFiles : [];
   const [gps, savedPhotos, savedVideos, encodedMedia] = await Promise.all([
-    captureCurrentGps(),
+    shouldCaptureEvidence ? captureCurrentGps() : Promise.resolve(undefined),
     Promise.all(
-      payload.photoFiles.map(async f => {
+      driverPhotos.map(async f => {
         const meta = await saveMediaFile(f, 'image');
         return { ...meta, name: `[Tài xế] ${meta.name}` };
       })
     ),
     Promise.all(
-      payload.videoFiles.map(async f => {
+      driverVideos.map(async f => {
         const meta = await saveMediaFile(f, 'video');
         return { ...meta, name: `[Tài xế] ${meta.name}` };
       })
     ),
     Promise.all([
-      ...payload.photoFiles.map(async f => ({
+      ...driverPhotos.map(async f => ({
         kind: 'image' as const,
         fileName: `[Tài xế] ${f.name}`,
         mimeType: f.type || 'image/jpeg',
         sizeBytes: f.size,
         dataBase64: await fileToBase64(f),
       })),
-      ...payload.videoFiles.map(async f => ({
+      ...driverVideos.map(async f => ({
         kind: 'video' as const,
         fileName: `[Tài xế] ${f.name}`,
         mimeType: f.type || 'video/mp4',

@@ -39,6 +39,7 @@ export interface BackendProduct {
   shelfLifeDays?: number;
   imageUrl?: string;
   isActive: boolean;
+  lotMetaJson?: string | null;
 }
 
 export function getStoredToken(): string | null {
@@ -155,8 +156,11 @@ export const api = {
   },
 
   // 3. Danh mục sản phẩm
-  async getProducts(category?: string): Promise<BackendProduct[]> {
-    const query = category ? `?category=${category}` : '';
+  async getProducts(category?: string, includePending = false): Promise<BackendProduct[]> {
+    const params = new URLSearchParams();
+    if (category) params.set('category', category);
+    if (includePending) params.set('includePending', 'true');
+    const query = params.toString() ? `?${params.toString()}` : '';
     return request<BackendProduct[]>(`/products${query}`);
   },
 

@@ -610,6 +610,11 @@ export function ListingsPage() {
                           <div>Tổng: <strong>{totalKg.toLocaleString('vi-VN')} kg</strong></div>
                           <div>Bán: <strong>{soldKg.toLocaleString('vi-VN')} kg</strong></div>
                           <div>Còn: <strong>{lot.availableKg.toLocaleString('vi-VN')} kg</strong></div>
+                          {lot.lotDepositVnd != null && lot.lotDepositVnd > 0 && (
+                            <div style={{ color: '#0f766e', fontWeight: 600 }}>
+                              Cọc lô ({Math.round((lot.lotDepositRate ?? 0.1) * 100)}%): <strong>{money(lot.lotDepositVnd)}</strong>
+                            </div>
+                          )}
                         </div>
                       </td>
 

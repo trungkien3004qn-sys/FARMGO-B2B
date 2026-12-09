@@ -115,6 +115,10 @@ export interface ProductListing {
   priceDiscussion?: PriceDiscussionEntry[];
   priceSubmittedAt?: string;
   priceReviewedAt?: string;
+  // Seller lot deposit commitment
+  lotDepositVnd?: number;
+  lotDepositRate?: number;
+  lotDepositStatus?: 'COMMITTED' | 'HELD' | 'RELEASED';
 }
 export interface CustomerProduct extends ProductListing {
   qc?: QualityReview;

@@ -14,11 +14,10 @@ const REMOVED_NON_PRODUCE_IDS = [
 export class ProductsService {
   constructor(private prisma: PrismaService) {}
 
-  async findAll(category?: string) {
+  async findAll(category?: string, includePending = false) {
     return this.prisma.product.findMany({
       where: {
-        isActive: true,
-        id: { notIn: REMOVED_NON_PRODUCE_IDS },
+        ...(includePending ? {} : { isActive: true }),
         ...(category ? { category } : {}),
       },
       orderBy: { name: 'asc' },
@@ -37,8 +36,15 @@ export class ProductsService {
 
   async create(supplierId: string, dto: any) {
     const id = dto.id || `prod-${Date.now().toString().slice(-6)}`;
-    return this.prisma.product.create({
-      data: {
+    const lotMetaJson =
+      typeof dto.lotMetaJson === 'string'
+        ? dto.lotMetaJson
+        : dto.lotMeta
+          ? JSON.stringify(dto.lotMeta)
+          : null;
+    return this.prisma.product.upsert({
+      where: { id },
+      create: {
         id,
         name: dto.name,
         category: dto.category || 'TRAI_CAY',
@@ -49,8 +55,19 @@ export class ProductsService {
         storageTemp: dto.storageTemp || '15-20°C',
         shelfLifeDays: Number(dto.shelfLifeDays) || 7,
         imageUrl: dto.imageUrl || '',
-        isActive: dto.isActive !== false,
+        isActive: dto.isActive === undefined ? true : Boolean(dto.isActive),
+        lotMetaJson,
         supplierId: dto.supplierId || supplierId || 'supplier-1',
+      },
+      update: {
+        name: dto.name,
+        category: dto.category || 'TRAI_CAY',
+        priceVnd: Number(dto.priceVnd) || 20000,
+        stockKg: Number(dto.stockKg) || 100,
+        origin: dto.origin || 'Việt Nam',
+        imageUrl: dto.imageUrl || '',
+        isActive: dto.isActive === undefined ? true : Boolean(dto.isActive),
+        ...(lotMetaJson !== null ? { lotMetaJson } : {}),
       },
     });
   }
@@ -64,6 +81,11 @@ export class ProductsService {
     if (dto.imageUrl !== undefined) data.imageUrl = dto.imageUrl;
     if (dto.isActive !== undefined) data.isActive = Boolean(dto.isActive);
     if (dto.category !== undefined) data.category = dto.category;
+    if (dto.lotMetaJson !== undefined) {
+      data.lotMetaJson = typeof dto.lotMetaJson === 'string' ? dto.lotMetaJson : JSON.stringify(dto.lotMetaJson);
+    } else if (dto.lotMeta !== undefined) {
+      data.lotMetaJson = JSON.stringify(dto.lotMeta);
+    }
 
     return this.prisma.product.update({
       where: { id },

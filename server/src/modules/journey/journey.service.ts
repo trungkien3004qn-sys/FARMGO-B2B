@@ -616,7 +616,8 @@ export class JourneyService implements OnModuleInit {
     const mediaList = body.mediaFiles || [];
     const hasPhoto = mediaList.some(m => m.kind === 'image');
     const hasVideo = mediaList.some(m => m.kind === 'video');
-    const isMissingEvidence = !hasPhoto || !hasVideo;
+    const requiresPartnerEvidence = body.milestoneKey === 'PICKED_UP';
+    const isMissingEvidence = requiresPartnerEvidence && (!hasPhoto || !hasVideo);
 
     if (isMissingEvidence && !body.allowMissingEvidence) {
       throw new BadRequestException(
@@ -742,7 +743,8 @@ export class JourneyService implements OnModuleInit {
     const mediaList = body.mediaFiles || [];
     const hasPhoto = mediaList.some(m => m.kind === 'image');
     const hasVideo = mediaList.some(m => m.kind === 'video');
-    const isMissingEvidence = !hasPhoto || !hasVideo;
+    const requiresDriverEvidence = body.milestoneKey !== 'DRIVER_ACCEPTED';
+    const isMissingEvidence = requiresDriverEvidence && (!hasPhoto || !hasVideo);
 
     if (isMissingEvidence && !body.allowMissingEvidence) {
       throw new BadRequestException(
