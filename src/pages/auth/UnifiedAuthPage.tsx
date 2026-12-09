@@ -236,7 +236,6 @@ export function UnifiedAuthPage({
     { role: 'SUPPLIER', icon: 'leaf', label: 'Nhà vườn / HTX', description: 'Đăng bán & xác minh 4 lớp' },
     { role: 'CARRIER', icon: 'truck', label: 'Đơn vị vận chuyển', description: 'Nhận đơn & điều phối tài xế' },
     { role: 'DRIVER', icon: 'truck', label: 'Tài xế', description: 'Chạy tuyến & xác nhận mốc' },
-    { role: 'ADMIN', icon: 'shield', label: 'Quản trị sàn', description: 'Thẩm định & đối soát' },
   ];
 
   return (

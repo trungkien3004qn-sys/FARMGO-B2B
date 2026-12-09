@@ -11,9 +11,6 @@ const SupplierDashboard = lazy(() =>
 const CustomerMarketplace = lazy(() =>
   import('./pages/customer/CustomerMarketplace').then(m => ({ default: m.CustomerMarketplace }))
 );
-const AdminPortalApp = lazy(() =>
-  import('./pages/auth/PortalApps').then(m => ({ default: m.AdminPortalApp }))
-);
 const CarrierPortalApp = lazy(() =>
   import('./pages/auth/PortalApps').then(m => ({ default: m.CarrierPortalApp }))
 );
@@ -110,7 +107,7 @@ export default function App() {
     );
   }
 
-  // 3. Phân hệ Admin, Đơn vị vận chuyển & Tài xế: luôn yêu cầu đăng nhập đúng vai trò trước khi vào dashboard
+  // 3. Phân hệ Đơn vị vận chuyển & Tài xế: luôn yêu cầu đăng nhập đúng vai trò trước khi vào dashboard
   if (
     location.pathname.startsWith('/admin') ||
     location.pathname.startsWith('/carrier') ||
@@ -119,7 +116,7 @@ export default function App() {
     return (
       <Suspense fallback={<RouteFallback />}>
         <Routes>
-          <Route path="/admin/*" element={<AdminPortalApp />} />
+          <Route path="/admin/*" element={<Navigate to="/customer" replace />} />
           <Route path="/carrier/*" element={<CarrierPortalApp />} />
           <Route path="/transport/*" element={<TransportPortalApp />} />
           <Route path="*" element={<Navigate to="/customer" replace />} />

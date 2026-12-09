@@ -83,7 +83,7 @@ async function main() {
       role: 'SUPPLIER',
       companyName: 'Nông Trại Trái Cây & Rau Củ Gia Lai – Chú Sáu',
       phone: '0918234567',
-      address: 'Thôn 2, Xã Ia Băng, Huyện Đak Đoa, Gia Lai',
+      address: 'Thôn 2, Xã Ia Băng, Tỉnh Gia Lai',
     },
   });
 

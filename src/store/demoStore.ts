@@ -3,7 +3,7 @@ import { addMarketShowcase } from '../mocks/marketShowcase';
 import { createSeed, addAdminOperationsShowcase, addAdminShowcaseProducts, addAdminShowcaseProfiles, addGovernance, commodities, type DemoState } from '../mocks/seed';
 import type { DemoDataEvent, ProductListing } from '../types/index';
 
-const KEY = 'b2b-clean-v6-quynhon-fresh';
+const KEY = 'b2b-clean-v7-gialai-merged';
 const REMOVED_PRODUCT_IDS = new Set([
   'bap-ngo-gia-lai',
   'dau-phung-lac-gia-lai',

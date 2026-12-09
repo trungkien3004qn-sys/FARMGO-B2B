@@ -33,7 +33,7 @@ const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
     role: 'SUPPLIER',
     companyName: 'Nông Trại Trái Cây & Rau Củ Gia Lai – Chú Sáu',
     phone: '0918234567',
-    address: 'Thôn 2, Xã Ia Băng, Huyện Đak Đoa, Gia Lai',
+    address: 'Thôn 2, Xã Ia Băng, Tỉnh Gia Lai',
   },
   {
     id: 'carrier-2',
@@ -55,16 +55,6 @@ const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
     companyName: 'Xe tải lạnh 81C-128.92',
     phone: '0908246888',
     address: 'Bến xe Đức Long Gia Lai, 43 Lý Nam Đế, P. Trà Bá, TP. Pleiku, Gia Lai',
-  },
-  {
-    id: 'usr-admin-01',
-    email: 'admin@farmgo.vn',
-    password: '123456',
-    name: 'Ban Điều Hành Kho Hub Gia Lai',
-    role: 'ADMIN',
-    companyName: 'FARMGO HQ Logistics & Điều Phối Gia Lai',
-    phone: '02693899999',
-    address: 'Khu Công Nghiệp Trà Đa, TP. Pleiku, Gia Lai',
   },
 ];
 
@@ -151,6 +141,7 @@ const REMOVED_LEGACY_IDS = new Set([
   'carrier-1',
   'usr-driver-02',
   'usr-driver-03',
+  'usr-admin-01',
   'usr-fertilizer-01',
   'sup-dalat-clean',
   'sup-mekong-fruit',
