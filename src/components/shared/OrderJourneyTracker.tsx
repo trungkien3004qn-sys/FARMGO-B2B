@@ -38,6 +38,8 @@ interface OrderJourneyTrackerProps {
   supplierId?: string;
   orderStatus?: OrderStatus;
   placedAt?: string;
+  cancelReason?: string;
+  cancelledAt?: string;
   compact?: boolean;
   onOrderUpdated?: () => void;
 }
@@ -709,6 +711,8 @@ export function OrderJourneyTracker({
   supplierId,
   orderStatus,
   placedAt,
+  cancelReason: propCancelReason,
+  cancelledAt: propCancelledAt,
   compact = false,
   onOrderUpdated,
 }: OrderJourneyTrackerProps) {
@@ -780,11 +784,25 @@ export function OrderJourneyTracker({
     });
   }, [orderId, orderStatus, placedAt]);
 
+  const isCancelled = Boolean(
+    journey.cancelledByTimeout || String(orderStatus || '').toUpperCase() === 'CANCELLED'
+  );
+  const rawCancelReason = (
+    journey.cancelReason ||
+    propCancelReason ||
+    'Quá thời gian chờ 30 phút chưa có Đơn vị vận chuyển tiếp nhận'
+  )
+    .replace(/^Đơn hàng đã bị hủy do\s*/i, '')
+    .replace(/^Nhà vườn hủy đơn:\s*/i, '')
+    .trim();
+  const resolvedCancelledAt = journey.cancelledAt || propCancelledAt || journey.updatedAt;
+  const sellerPacked = Boolean(journey.milestones.SELLER_PACKING?.completed);
+
   // Live 1-second countdown while waiting for Carrier acceptance (after Seller confirmed Mốc 1)
   const waitingForCarrier =
-    Boolean(journey.milestones.SELLER_PACKING?.completed) &&
-    !journey.milestones.CARRIER_DISPATCHED?.completed &&
-    !journey.cancelledByTimeout;
+    !isCancelled &&
+    sellerPacked &&
+    !journey.milestones.CARRIER_DISPATCHED?.completed;
 
   useEffect(() => {
     if (!waitingForCarrier) return;
@@ -871,9 +889,9 @@ export function OrderJourneyTracker({
           >
             <LucideIcon name="qrCode" size={14} /> QR Nhà vườn
           </button>
-          {journey.cancelledByTimeout ? (
+          {isCancelled ? (
             <span className="ojt-badge is-expired">
-              <LucideIcon name="alertTriangle" size={14} /> Đã hủy (Quá hạn chờ ĐVVC)
+              <LucideIcon name="alertTriangle" size={14} /> Đã hủy đơn hàng
             </span>
           ) : allDone ? (
             <span className="ojt-badge is-done">
@@ -938,7 +956,116 @@ export function OrderJourneyTracker({
         </div>
       )}
 
-      {/* Shopee-style Horizontal 7-Step Stepper */}
+      {/* Shopee-style Horizontal Stepper (2 milestones if cancelled, 7 milestones normally) */}
+      {isCancelled ? (
+        <>
+          <div className="ojt-stepper ojt-stepper-2" role="list" aria-label="Tiến độ đơn hàng đã hủy">
+            <div role="listitem" className="ojt-step is-done">
+              <div className="ojt-step-node">
+                <LucideIcon name="check" size={14} />
+              </div>
+              <span className="ojt-step-label">
+                {sellerPacked ? 'Nhà vườn duyệt' : 'Tiếp nhận đơn'}
+              </span>
+              <small className="ojt-step-time">
+                {new Date(
+                  journey.milestones.SELLER_PACKING?.completedAt || journey.placedAt || placedAt || Date.now()
+                ).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+              </small>
+            </div>
+            <div role="listitem" className="ojt-step is-cancelled">
+              <div className="ojt-step-node">
+                <LucideIcon name="x" size={14} />
+              </div>
+              <span className="ojt-step-label">Đã hủy đơn</span>
+              {resolvedCancelledAt && (
+                <small className="ojt-step-time">
+                  {new Date(resolvedCancelledAt).toLocaleTimeString('vi-VN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </small>
+              )}
+            </div>
+          </div>
+
+          <div className="ojt-timeline">
+            <div className="ojt-item is-done">
+              <div className="ojt-item-rail">
+                <span className="ojt-dot">
+                  <LucideIcon name="check" size={12} />
+                </span>
+                <span className="ojt-line is-cancelled" />
+              </div>
+              <div className="ojt-item-body">
+                <div className="ojt-item-top">
+                  <div>
+                    <h4>
+                      Mốc 1: {sellerPacked ? ORDER_MILESTONES[0].title : 'Tiếp nhận đơn hàng'}
+                    </h4>
+                    <p className="ojt-item-desc">
+                      {sellerPacked
+                        ? ORDER_MILESTONES[0].description
+                        : 'Đơn hàng đã được khởi tạo và gửi tới Nhà vườn chờ xác nhận.'}
+                    </p>
+                  </div>
+                  <span className="ojt-status-tag is-done">Đã hoàn tất</span>
+                </div>
+                <div className="ojt-meta-card">
+                  <div className="ojt-meta-row">
+                    <span>
+                      <LucideIcon name="clock" size={13} />{' '}
+                      <strong>
+                        {formatTimestamp(
+                          journey.milestones.SELLER_PACKING?.completedAt || journey.placedAt || placedAt
+                        )}
+                      </strong>
+                    </span>
+                    {sellerPacked && journey.milestones.SELLER_PACKING?.completedBy && (
+                      <span>
+                        <LucideIcon name="user" size={13} /> {journey.milestones.SELLER_PACKING.completedBy}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="ojt-item is-cancelled">
+              <div className="ojt-item-rail">
+                <span className="ojt-dot">
+                  <LucideIcon name="x" size={12} />
+                </span>
+              </div>
+              <div className="ojt-item-body">
+                <div className="ojt-item-top">
+                  <div>
+                    <h4 style={{ color: '#b91c1c' }}>
+                      Mốc 2: Đơn hàng đã bị hủy do {rawCancelReason}
+                    </h4>
+                    <p className="ojt-item-desc">
+                      Quy trình vận chuyển đã dừng lại. 100% tiền thanh toán / tiền ký quỹ đã được hoàn tự động về Ví FarmGoPay của người mua.
+                    </p>
+                  </div>
+                  <span className="ojt-status-tag is-cancelled">Đã hủy</span>
+                </div>
+                <div className="ojt-meta-card is-cancelled">
+                  <div className="ojt-meta-row">
+                    <span>
+                      <LucideIcon name="clock" size={13} />{' '}
+                      <strong>{formatTimestamp(resolvedCancelledAt)}</strong>
+                    </span>
+                    <span style={{ color: '#991b1b', fontWeight: 600 }}>
+                      <LucideIcon name="alertTriangle" size={13} /> Lý do: {rawCancelReason}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
       <div className="ojt-stepper ojt-stepper-7" role="list" aria-label="Tiến độ 7 mốc vận chuyển">
         {ORDER_MILESTONES.map((def, idx) => {
           const rec = journey.milestones[def.key];
@@ -1238,6 +1365,8 @@ export function OrderJourneyTracker({
           );
         })}
       </div>
+        </>
+      )}
 
       {qrModalOpen && (
         <div

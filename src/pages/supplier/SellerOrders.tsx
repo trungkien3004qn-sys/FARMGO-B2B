@@ -256,8 +256,8 @@ export function SellerOrders() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab') === 'preorder' ? 'preorder' : 'regular';
   const [orderSourceTab, setOrderSourceTab] = useState<'regular' | 'preorder'>(initialTab);
-  const [filter, setFilter] = useState<Stage | 'all'>('all');
-  const [preorderFilter, setPreorderFilter] = useState<Stage | 'all'>('all');
+  const [filter, setFilter] = useState<Stage | 'all' | 'cancelled'>('all');
+  const [preorderFilter, setPreorderFilter] = useState<Stage | 'all' | 'cancelled'>('all');
   const [journeyRev, setJourneyRev] = useState(0);
   const [preorderNotice, setPreorderNotice] = useState('');
   const [cancelTarget, setCancelTarget] = useState<{
@@ -317,14 +317,27 @@ export function SellerOrders() {
     });
   void journeyRev;
   const rows = allAcceptedRows.filter(row => !isOrderArchived(row.order.id, row.order.status));
-  const visible = filter === 'all' ? rows : rows.filter(row => row.stage === filter);
+  const cancelledRows = allAcceptedRows.filter(
+    row => row.order.status === 'CANCELLED' || getOrderJourney(row.order.id, row.order.status).cancelledByTimeout
+  );
+  const visible =
+    filter === 'cancelled'
+      ? cancelledRows
+      : filter === 'all'
+        ? rows
+        : rows.filter(row => row.stage === filter);
   const activePreorders = (preorderMarket?.orders ?? [])
     .filter(po => po.status !== 'CANCELLED' && !isOrderArchived(po.id, po.status))
     .map(po => ({ po, stage: preorderStage(po.status, po.id) }));
+  const cancelledPreorders = (preorderMarket?.orders ?? [])
+    .filter(po => po.status === 'CANCELLED')
+    .map(po => ({ po, stage: 'pending' as Stage }));
   const visiblePreorders =
-    preorderFilter === 'all'
-      ? activePreorders
-      : activePreorders.filter(item => item.stage === preorderFilter);
+    preorderFilter === 'cancelled'
+      ? cancelledPreorders
+      : preorderFilter === 'all'
+        ? activePreorders
+        : activePreorders.filter(item => item.stage === preorderFilter);
   const preorderLotsById = new Map((preorderMarket?.lots ?? []).map(l => [l.id, l]));
   const sellerActorName = suppliers.find(sup => sup.id === id)?.name || 'Nhà Vườn Chú Sáu';
   return (
@@ -387,7 +400,11 @@ export function SellerOrders() {
       {orderSourceTab === 'preorder' ? (
         <>
           <div className="seller-order-filters" role="group" aria-label="Lọc đơn đặt trước theo tiến độ">
-            {[{ key: 'all', label: 'Đang xử lý' } as const, ...stages].map(({ key, label }) => (
+            {[
+              { key: 'all' as const, label: 'Đang xử lý' },
+              ...stages,
+              { key: 'cancelled' as const, label: 'Đã hủy' },
+            ].map(({ key, label }) => (
               <button
                 key={key}
                 type="button"
@@ -398,7 +415,9 @@ export function SellerOrders() {
                 <span>
                   {key === 'all'
                     ? activePreorders.length
-                    : activePreorders.filter(item => item.stage === key).length}
+                    : key === 'cancelled'
+                      ? cancelledPreorders.length
+                      : activePreorders.filter(item => item.stage === key).length}
                 </span>
               </button>
             ))}
@@ -420,8 +439,10 @@ export function SellerOrders() {
               customers.find(c => c.id === po.customerId)?.businessName ||
               po.customerName ||
               'Bốn Mùa – Four Seasons Quy Nhơn';
-            const statusText =
-              stage === 'tracking'
+            const isCancelledPo = po.status === 'CANCELLED';
+            const statusText = isCancelledPo
+              ? 'Đã hủy'
+              : stage === 'tracking'
                 ? 'Đang giao hàng'
                 : stage === 'transport'
                   ? 'Chờ vận chuyển'
@@ -462,12 +483,14 @@ export function SellerOrders() {
                   </section>
                   <section>
                     <h3>Trạng thái xử lý</h3>
-                    <p style={{ color: isPrepared ? '#15803d' : '#b45309', fontWeight: 600 }}>
-                      {isPrepared
-                        ? 'Đã chuyển ĐVVC điều phối giao hàng'
-                        : isAccepted
-                          ? 'Đang thu hoạch & chuẩn bị hàng'
-                          : 'Đơn đặt trước mới, chờ xác nhận'}
+                    <p style={{ color: isCancelledPo ? '#b91c1c' : isPrepared ? '#15803d' : '#b45309', fontWeight: 600 }}>
+                      {isCancelledPo
+                        ? `Đơn hàng đã bị hủy${po.cancelReason ? ` do ${po.cancelReason}` : ''}`
+                        : isPrepared
+                          ? 'Đã chuyển ĐVVC điều phối giao hàng'
+                          : isAccepted
+                            ? 'Đang thu hoạch & chuẩn bị hàng'
+                            : 'Đơn đặt trước mới, chờ xác nhận'}
                     </p>
                   </section>
                 </div>
@@ -475,7 +498,7 @@ export function SellerOrders() {
                 <footer>
                   <span>Mã đơn: <b>{po.id}</b> · Mã lô: <b>{po.lotId}</b></span>
                   <div className="seller-order-card-actions">
-                    {stage === 'pending' && (
+                    {!isCancelledPo && stage === 'pending' && (
                       <button
                         type="button"
                         className="btn-primary"
@@ -510,7 +533,7 @@ export function SellerOrders() {
                         <LucideIcon name="truck" size={14} /> Xác nhận đã chuẩn bị hàng
                       </button>
                     )}
-                    {(stage === 'pending' || stage === 'preparing') && (
+                    {!isCancelledPo && (stage === 'pending' || stage === 'preparing') && (
                       <button
                         type="button"
                         disabled={s.busy}
@@ -551,13 +574,15 @@ export function SellerOrders() {
                   </div>
                 </footer>
 
-                {isPrepared && expandedJourneyIds[po.id] !== false && (
+                {(isPrepared || isCancelledPo) && expandedJourneyIds[po.id] !== false && (
                   <OrderJourneyTracker
                     orderId={po.id}
                     role="SELLER"
                     supplierId={lot?.supplierId || id}
                     actorName={sellerActorName}
-                    orderStatus={linkedOrder?.status || 'SUPPLIER_CONFIRMED'}
+                    orderStatus={isCancelledPo ? 'CANCELLED' : linkedOrder?.status || 'SUPPLIER_CONFIRMED'}
+                    cancelReason={po.cancelReason}
+                    cancelledAt={po.cancelledAt}
                     compact
                     onOrderUpdated={() => void s.refresh()}
                   />
@@ -569,23 +594,40 @@ export function SellerOrders() {
       ) : (
       <>
       <div className="seller-order-filters" role="group" aria-label="Lọc đơn hàng theo tiến độ">
-        {[{ key: 'all', label: 'Đang xử lý' } as const, ...stages].map(({ key, label }) => (
+        {[
+          { key: 'all' as const, label: 'Đang xử lý' },
+          ...stages,
+          { key: 'cancelled' as const, label: 'Đã hủy' },
+        ].map(({ key, label }) => (
           <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
-            {label} <span>{key === 'all' ? rows.length : rows.filter(row => row.stage === key).length}</span>
+            {label}{' '}
+            <span>
+              {key === 'all'
+                ? rows.length
+                : key === 'cancelled'
+                  ? cancelledRows.length
+                  : rows.filter(row => row.stage === key).length}
+            </span>
           </button>
         ))}
       </div>
-      <p className="seller-order-count" role="status">{visible.length} đơn hàng đang xử lý</p>
+      <p className="seller-order-count" role="status">
+        {visible.length} {filter === 'cancelled' ? 'đơn hàng đã hủy' : 'đơn hàng đang xử lý'}
+      </p>
       {!visible.length && <div className="seller-panel seller-empty">Chưa có đơn hàng nào đang xử lý trong mục này.</div>}
       {visible.map(({ order, shipment, confirmation, stage }) => {
         const items = order.items;
         const address = addresses.get(order.deliveryAddressId);
         const slot = order.deliverySlot === 'MORNING' ? '05:00–07:00' : order.deliverySlot === 'AFTERNOON' ? '13:00–15:00' : '';
-        const canShowHandover = stage === 'preparing' || stage === 'transport';
+        const isCancelledOrder =
+          order.status === 'CANCELLED' || getOrderJourney(order.id, order.status).cancelledByTimeout;
+        const canShowHandover = !isCancelledOrder && (stage === 'preparing' || stage === 'transport');
         const current = stages.find(item => item.key === stage)!;
-        const statusLabel = stage === 'transport'
-          ? shipment?.status === 'ASSIGNED' ? 'Đã phân công chuyến' : 'Đã tới điểm gom'
-          : current.label;
+        const statusLabel = isCancelledOrder
+          ? 'Đã hủy'
+          : stage === 'transport'
+            ? shipment?.status === 'ASSIGNED' ? 'Đã phân công chuyến' : 'Đã tới điểm gom'
+            : current.label;
         return (
           <article className="seller-order seller-order-card seller-panel" key={order.id} aria-label={`Đơn ${order.id}`}>
             <header className="seller-order-card-head">
@@ -646,7 +688,7 @@ export function SellerOrders() {
                   {expandedJourneyIds[order.id] === false ? 'Hiện hành trình 7 mốc' : 'Ẩn hành trình 7 mốc'}
                 </button>
                 {canShowHandover && <HandoverButton orderId={order.id} />}
-                {stage === 'pending' && (
+                {!isCancelledOrder && stage === 'pending' && (
                   <button
                     className="btn-primary"
                     disabled={s.busy}
@@ -655,7 +697,7 @@ export function SellerOrders() {
                     <LucideIcon name="check" size={14} /> Xác nhận đơn hàng
                   </button>
                 )}
-                {(stage === 'pending' || stage === 'preparing') && !isCarrierAccepted(order.id, order.status) && (
+                {!isCancelledOrder && (stage === 'pending' || stage === 'preparing') && !isCarrierAccepted(order.id, order.status) && (
                   <button
                     type="button"
                     disabled={s.busy}
@@ -697,7 +739,10 @@ export function SellerOrders() {
                 role="SELLER"
                 supplierId={items[0]?.supplierId || id}
                 actorName={suppliers.find(sup => sup.id === (items[0]?.supplierId || id))?.name || 'Nhà vườn FARMGO'}
-                orderStatus={order.status}
+                orderStatus={isCancelledOrder ? 'CANCELLED' : order.status}
+                placedAt={order.placedAt}
+                cancelReason={order.cancelReason}
+                cancelledAt={order.cancelledAt}
                 compact
                 onOrderUpdated={() => void s.refresh()}
               />

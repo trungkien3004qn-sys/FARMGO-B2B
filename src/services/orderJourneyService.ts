@@ -603,6 +603,18 @@ export function carrierAcceptAndAssignDriver(
   return saved;
 }
 
+export function markJourneyCancelled(
+  rawOrderId: string,
+  reason: string,
+  cancelledAtIso?: string
+): OrderJourneyState {
+  const journey = getOrderJourney(rawOrderId);
+  journey.cancelledByTimeout = true;
+  journey.cancelledAt = cancelledAtIso || new Date().toISOString();
+  journey.cancelReason = reason.trim();
+  return saveJourney(journey);
+}
+
 /**
  * Người mua hủy đơn khi hết hạn 30 phút chờ ĐVVC
  */

@@ -3,7 +3,7 @@ import { actor, check, entity, photo } from './governanceService';
 import { payWithBuyerWallet, refundBuyerWallet } from './walletService';
 import { api } from './apiClient';
 import { getActiveUserForRole } from './authService';
-import { sellerConfirmPacking, syncAllJourneysFromBackend } from './orderJourneyService';
+import { markJourneyCancelled, sellerConfirmPacking, syncAllJourneysFromBackend } from './orderJourneyService';
 import type { HarvestLot, HarvestRequest, NewHarvestLot, Preorder } from '../types/preorder';
 import type { DemoState } from '../mocks/seed';
 
@@ -384,17 +384,18 @@ export async function sellerCancelPreorder(id: string, reason: string) {
   if (!(readState().preorders ?? []).some(row => row.id === id)) {
     await hydratePreorderMarket();
   }
-  let backendErr: Error | null = null;
+  let remoteCancelled = false;
   try {
     await api.cancelPreorderOrder(id, cleanReason, 'SUPPLIER');
+    remoteCancelled = true;
   } catch (err) {
     if (err instanceof Error && err.message.includes('không thể hủy')) {
-      backendErr = err;
+      throw err;
     }
   }
-  if (backendErr) throw backendErr;
 
   const nowIso = new Date().toISOString();
+  markJourneyCancelled(id, cleanReason, nowIso);
   const updated = await mutate('DATA_CHANGED', state => {
     const orders = state.preorders ?? [];
     const found = orders.find(row => row.id === id);
@@ -419,7 +420,9 @@ export async function sellerCancelPreorder(id: string, reason: string) {
     }
     return found;
   });
-  await hydratePreorderMarket();
+  if (remoteCancelled) {
+    await hydratePreorderMarket();
+  }
   return updated;
 }
 

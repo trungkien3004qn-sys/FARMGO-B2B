@@ -10,6 +10,7 @@ import { mutate, readState, subscribe } from '../store/demoStore';
 import { updateGreenCheckout } from './greenService';
 import { api } from './apiClient';
 import { distributeEscrowSettlement, refundBuyerWallet } from './walletService';
+import { markJourneyCancelled } from './orderJourneyService';
 import {
   hydrateSharedStateFromBackend,
   pushAddressToBackend,
@@ -1040,17 +1041,26 @@ export async function cancelOrderBySeller(orderId: string, reason: string): Prom
   const cleanReason = reason.trim();
   requireValue(cleanReason.length > 0, 'Vui lòng chọn hoặc nhập lý do hủy đơn hàng.', 'reason');
 
-  let backendError: Error | null = null;
+  let backendSynced = false;
   try {
     await api.cancelOrder(orderId, cleanReason, 'SUPPLIER');
+    backendSynced = true;
   } catch (err) {
     if (err instanceof Error && err.message.includes('không thể hủy')) {
-      backendError = err;
+      throw err;
+    }
+    // Fallback if backend is mid-deploy: persist CANCELLED via status endpoint so refresh won't overwrite
+    try {
+      await api.updateOrderStatus(orderId, 'CANCELLED');
+      backendSynced = true;
+    } catch {
+      /* keep local state if offline */
     }
   }
-  if (backendError) throw backendError;
+  void backendSynced;
 
   const nowIso = new Date().toISOString();
+  markJourneyCancelled(orderId, cleanReason, nowIso);
   mutate('DATA_CHANGED', state => {
     const order = state.orders.find(o => o.id === orderId || o.paymentRequestKey === orderId);
     if (order) {

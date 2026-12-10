@@ -180,6 +180,48 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
+.ojt-stepper.ojt-stepper-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 460px;
+}
+
+.ojt-step.is-cancelled::before {
+  background: #dc2626;
+}
+
+.ojt-step.is-cancelled .ojt-step-node {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.14);
+}
+
+.ojt-step.is-cancelled .ojt-step-label {
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+.ojt-item.is-cancelled .ojt-dot {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+.ojt-line.is-cancelled {
+  background: #fca5a5;
+}
+
+.ojt-status-tag.is-cancelled {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.ojt-meta-card.is-cancelled {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
 .ojt-step {
   display: flex;
   flex-direction: column;

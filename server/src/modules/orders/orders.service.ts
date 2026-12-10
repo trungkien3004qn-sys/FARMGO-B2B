@@ -201,14 +201,45 @@ export class OrdersService {
         include: { items: { include: { product: true } }, escrowAllocations: true, buyer: true },
       });
 
-      // 3. Đánh dấu hủy trên OrderJourney (nếu có)
+      // 3. Đánh dấu hủy trên OrderJourney (cập nhật hoặc tạo mới để mọi thiết bị đều thấy Mốc 2: Đã hủy do...)
+      const cancelNote = cleanReason;
       if (existing.journey) {
         await tx.orderJourney.update({
           where: { id: existing.journey.id },
           data: {
             cancelledByTimeout: true,
             cancelledAt: now,
-            cancelReason: `Nhà vườn hủy đơn: ${cleanReason}`,
+            cancelReason: cancelNote,
+          },
+        });
+      } else {
+        const sellerPacked = ['CONFIRMED', 'SUPPLIER_CONFIRMED'].includes(currentStatus);
+        const keys = [
+          'SELLER_PACKING',
+          'CARRIER_DISPATCHED',
+          'DRIVER_ACCEPTED',
+          'PICKED_UP',
+          'IN_TRANSIT',
+          'DELIVERED',
+          'COMPLETED',
+        ];
+        await tx.orderJourney.create({
+          data: {
+            orderCode: existing.orderCode,
+            placedAt: existing.createdAt,
+            carrierWaitExpiresAt: new Date(existing.createdAt.getTime() + 30 * 60 * 1000),
+            cancelledByTimeout: true,
+            cancelledAt: now,
+            cancelReason: cancelNote,
+            milestones: {
+              create: keys.map((key, idx) => ({
+                milestoneKey: key,
+                stepNumber: idx + 1,
+                completed: sellerPacked && key === 'SELLER_PACKING',
+                completedAt: sellerPacked && key === 'SELLER_PACKING' ? now : null,
+                completedBy: sellerPacked && key === 'SELLER_PACKING' ? 'Nhà vườn' : null,
+              })),
+            },
           },
         });
       }

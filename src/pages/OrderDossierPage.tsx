@@ -561,8 +561,90 @@ export function OrderDossierPage() {
         </div>
       </section>
 
-      {/* Section 3: Full 7-Milestone Transport Log with Photos, Videos, GPS & OTP */}
+      {/* Section 3: Full 7-Milestone Transport Log (collapses to 2 milestones if cancelled) */}
       <section className="dossier-section">
+        {(() => {
+          const isOrderCancelled = Boolean(
+            journey?.cancelledByTimeout || String(order.status || '').toUpperCase() === 'CANCELLED'
+          );
+          if (isOrderCancelled) {
+            const rawReason = (
+              journey?.cancelReason ||
+              'Quá thời gian chờ 30 phút chưa có Đơn vị vận chuyển tiếp nhận'
+            )
+              .replace(/^Đơn hàng đã bị hủy do\s*/i, '')
+              .replace(/^Nhà vườn hủy đơn:\s*/i, '')
+              .trim();
+            const m1 = journey?.milestones?.SELLER_PACKING;
+            const sellerPacked = Boolean(m1?.completed);
+            return (
+              <>
+                <h2>3. Nhật ký đơn hàng (Đã hủy)</h2>
+                <div className="dossier-timeline">
+                  <article className="dossier-milestone is-done">
+                    <div className="dossier-milestone-head">
+                      <div>
+                        <strong>Mốc 1: {sellerPacked ? ORDER_MILESTONES[0].title : 'Tiếp nhận đơn hàng'}</strong>
+                        <p>
+                          {sellerPacked
+                            ? ORDER_MILESTONES[0].description
+                            : 'Đơn hàng đã được khởi tạo và gửi tới Nhà vườn.'}
+                        </p>
+                      </div>
+                      <span className="dossier-status-pill is-done">Đã hoàn tất</span>
+                    </div>
+                    <div className="dossier-milestone-body">
+                      <div className="dossier-meta-strip">
+                        <span>
+                          <LucideIcon name="clock" size={13} />{' '}
+                          <strong>{formatDateTime(m1?.completedAt || order.createdAt)}</strong>
+                        </span>
+                        {sellerPacked && m1?.completedBy && (
+                          <span><LucideIcon name="user" size={13} /> {m1.completedBy}</span>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+
+                  <article
+                    className="dossier-milestone"
+                    style={{ borderColor: '#fca5a5', background: '#fef2f2' }}
+                  >
+                    <div className="dossier-milestone-head">
+                      <div>
+                        <strong style={{ color: '#b91c1c' }}>
+                          Mốc 2: Đơn hàng đã bị hủy do {rawReason}
+                        </strong>
+                        <p>
+                          Quy trình vận chuyển đã dừng lại. 100% tiền thanh toán / tiền ký quỹ đã được hoàn về Ví FarmGoPay.
+                        </p>
+                      </div>
+                      <span
+                        className="dossier-status-pill"
+                        style={{ background: '#fee2e2', color: '#b91c1c', borderColor: '#fecaca' }}
+                      >
+                        Đã hủy
+                      </span>
+                    </div>
+                    <div className="dossier-milestone-body">
+                      <div className="dossier-meta-strip">
+                        <span>
+                          <LucideIcon name="clock" size={13} />{' '}
+                          <strong>{formatDateTime(journey?.cancelledAt || order.createdAt)}</strong>
+                        </span>
+                        <span style={{ color: '#991b1b', fontWeight: 600 }}>
+                          <LucideIcon name="alertTriangle" size={13} /> Lý do: {rawReason}
+                        </span>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              </>
+            );
+          }
+
+          return (
+            <>
         <h2>3. Nhật ký vận chuyển 7 mốc &amp; Bằng chứng Ảnh / Video / GPS</h2>
         <div className="dossier-timeline">
           {ORDER_MILESTONES.map(def => {
@@ -628,6 +710,9 @@ export function OrderDossierPage() {
             );
           })}
         </div>
+            </>
+          );
+        })()}
       </section>
     </section>
   );

@@ -238,12 +238,15 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
             <button type="button" onClick={() => show({ kind: 'order', id: row.id })}>Chi tiết hợp đồng</button>
           </div>
-          {row.status === 'SELLER_CONFIRMED' && (
+          {(row.status === 'SELLER_CONFIRMED' || row.status === 'CANCELLED') && (
             <div style={{ marginTop: '12px', width: '100%' }}>
               <OrderJourneyTracker
                 orderId={row.id}
                 role="BUYER"
                 actorName="Bốn Mùa – Four Seasons Quy Nhơn"
+                orderStatus={row.status === 'CANCELLED' ? 'CANCELLED' : undefined}
+                cancelReason={row.cancelReason}
+                cancelledAt={row.cancelledAt}
                 compact
                 onOrderUpdated={() => void refresh()}
               />

@@ -12,7 +12,7 @@ import { getPreorderMarket } from '../../services/preorderService';
 import { getActiveUserForRole } from '../../services/authService';
 import { StatusBadge } from '../../components/shared/StatusBadge';
 import { OrderJourneyTracker } from '../../components/shared/OrderJourneyTracker';
-import { isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
+import { getOrderJourney, isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
 import { LucideIcon } from '../../components/shared/LucideIcon';
 import { money } from '../../components/shared/useCatalog';
@@ -37,7 +37,7 @@ const preorderStatusLabels: Record<PreorderStatus, string> = {
   CANCELLED: 'Đã hủy bởi Nhà vườn',
 };
 
-type FilterKey = 'all' | 'pending' | 'pickup' | 'shipping' | 'refund';
+type FilterKey = 'all' | 'pending' | 'pickup' | 'shipping' | 'refund' | 'cancelled';
 
 const orderFilters: { key: FilterKey; label: string; statuses: Order['status'][] | null }[] = [
   { key: 'all', label: '1. Đang xử lý', statuses: null },
@@ -45,6 +45,7 @@ const orderFilters: { key: FilterKey; label: string; statuses: Order['status'][]
   { key: 'pickup', label: '3. Chờ lấy hàng', statuses: ['SUPPLIER_CONFIRMED'] },
   { key: 'shipping', label: '4. Chờ giao hàng', statuses: ['AT_HUB', 'DISPATCHED'] },
   { key: 'refund', label: '5. Trả hàng / Hoàn tiền', statuses: [] },
+  { key: 'cancelled', label: '6. Đã hủy', statuses: ['CANCELLED'] },
 ];
 
 function normalizeSearch(value: string) {
@@ -128,10 +129,16 @@ export function OrdersPage() {
   const claimedOrderIds = new Set((data?.claims ?? []).map(c => c.orderId));
   const keyword = normalizeSearch(query);
   const activeOrders = (data?.orders ?? []).filter(order => !isOrderArchived(order.id, order.status));
+  const cancelledOrders = (data?.orders ?? []).filter(
+    order => order.status === 'CANCELLED' || getOrderJourney(order.id, order.status).cancelledByTimeout
+  );
 
+  const sourceList = filter.key === 'cancelled' ? cancelledOrders : activeOrders;
   const visibleOrders =
-    activeOrders.filter(order => {
-      if (filter.key === 'refund') {
+    sourceList.filter(order => {
+      if (filter.key === 'cancelled') {
+        // already filtered to cancelledOrders
+      } else if (filter.key === 'refund') {
         if (!claimedOrderIds.has(order.id)) return false;
       } else if (filter.statuses && !filter.statuses.includes(order.status)) {
         return false;
@@ -306,6 +313,7 @@ export function OrdersPage() {
                 >
                   {option.label}
                   {option.key === 'all' && ` (${activeOrders.length})`}
+                  {option.key === 'cancelled' && ` (${cancelledOrders.length})`}
                 </button>
               ))}
             </div>
@@ -385,7 +393,11 @@ export function OrdersPage() {
                               setExpandedJourneyId(prev => (prev === order.id ? null : order.id))
                             }
                           >
-                            {expandedJourneyId === order.id ? 'Ẩn hành trình 6 mốc' : 'Theo dõi 6 mốc'}
+                            {expandedJourneyId === order.id
+                              ? 'Ẩn hành trình'
+                              : order.status === 'CANCELLED'
+                                ? 'Xem lý do hủy (2 mốc)'
+                                : 'Theo dõi 7 mốc'}
                           </button>
                           {data.isBuyer && canClaim(order, data.claims, data.now) && (
                             <Link
@@ -405,12 +417,15 @@ export function OrdersPage() {
                           </Link>
                         </div>
                       </div>
-                      {expandedJourneyId === order.id && (
+                      {(expandedJourneyId === order.id || filter.key === 'cancelled') && (
                         <OrderJourneyTracker
                           orderId={order.id}
                           role="BUYER"
-                          actorName="Người mua F&B"
+                          actorName={businessName}
                           orderStatus={order.status}
+                          placedAt={order.placedAt}
+                          cancelReason={order.cancelReason}
+                          cancelledAt={order.cancelledAt}
                           compact
                           onOrderUpdated={() => void s.refresh()}
                         />
