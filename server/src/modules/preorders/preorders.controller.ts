@@ -27,6 +27,11 @@ export class PreordersController {
     return this.preordersService.createPreorder(body);
   }
 
+  @Post('orders/instant')
+  createAndDepositPreorder(@Body() body: any) {
+    return this.preordersService.createAndDepositPreorder(body);
+  }
+
   @Post('orders/:id/confirm')
   confirmPreorder(@Param('id') id: string, @Body() body: any) {
     return this.preordersService.confirmPreorder(id, body?.method || 'OTP');
@@ -45,6 +50,11 @@ export class PreordersController {
   @Post('orders/:id/seller-confirm')
   sellerConfirmPreorder(@Param('id') id: string) {
     return this.preordersService.sellerConfirmPreorder(id);
+  }
+
+  @Post('orders/:id/cancel')
+  cancelPreorder(@Param('id') id: string, @Body() body: { reason?: string; cancelledBy?: string }) {
+    return this.preordersService.cancelPreorder(id, body?.reason || '', body?.cancelledBy || 'SUPPLIER');
   }
 
   @Post('requests')

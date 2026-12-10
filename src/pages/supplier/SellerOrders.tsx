@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { OrderStatus, ShipmentStatus } from '../../types';
 import * as api from '../../services/demoService';
 import * as preorderApi from '../../services/preorderService';
-import { getOrderJourney, isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
+import { getOrderJourney, isCarrierAccepted, isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
 import { useDemoData } from '../../components/shared/useDemoData';
 import { money } from '../../components/shared/useCatalog';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
@@ -75,6 +75,183 @@ function preorderStage(status: string, orderId: string): Stage {
   return 'pending';
 }
 
+const SELLER_CANCEL_REASONS = [
+  'Hết hàng / không đủ tồn kho thực tế',
+  'Ảnh hưởng thời tiết / sâu bệnh, không kịp thu hoạch',
+  'Chất lượng lô hàng không đạt chuẩn B2B',
+  'Không thể đáp ứng đúng khung giờ giao hàng',
+];
+
+function SellerCancelDialog({
+  target,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  target: { orderId: string; kind: 'regular' | 'preorder'; refundLabel: string };
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (reason: string) => Promise<void>;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [selected, setSelected] = useState(SELLER_CANCEL_REASONS[0]);
+  const [customReason, setCustomReason] = useState('');
+  const [localError, setLocalError] = useState('');
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+    };
+  }, []);
+
+  const finalReason = selected === '__OTHER__' ? customReason.trim() : selected;
+
+  return (
+    <dialog
+      ref={ref}
+      className="seller-listing-dialog"
+      aria-labelledby={titleId}
+      style={{ maxWidth: '480px', width: '92vw' }}
+      onCancel={e => {
+        e.preventDefault();
+        if (!busy) onClose();
+      }}
+    >
+      <header>
+        <h2 id={titleId} style={{ color: '#b91c1c' }}>Hủy đơn hàng #{target.orderId}</h2>
+        <button type="button" className="btn-secondary" aria-label="Đóng" disabled={busy} onClick={onClose}>×</button>
+      </header>
+      <div style={{ padding: '16px 20px', display: 'grid', gap: '12px' }}>
+        <div
+          style={{
+            padding: '10px 12px',
+            borderRadius: '10px',
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
+            color: '#991b1b',
+            fontSize: '0.86rem',
+            lineHeight: 1.45,
+          }}
+        >
+          Khi xác nhận hủy, <b>{target.refundLabel}</b> sẽ được tự động hoàn 100% về Ví FarmGoPay của người mua và tồn kho/sản lượng sẽ được hoàn trả.
+        </div>
+
+        <fieldset disabled={busy} style={{ border: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
+          <legend style={{ fontWeight: 700, fontSize: '0.88rem', marginBottom: '4px' }}>
+            Chọn lý do hủy đơn (bắt buộc)
+          </legend>
+          {SELLER_CANCEL_REASONS.map(reason => (
+            <label
+              key={reason}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '8px 10px',
+                borderRadius: '8px',
+                border: selected === reason ? '1.5px solid #dc2626' : '1px solid #e2e8f0',
+                background: selected === reason ? '#fff5f5' : '#fff',
+                cursor: 'pointer',
+                fontSize: '0.88rem',
+              }}
+            >
+              <input
+                type="radio"
+                name="seller-cancel-reason"
+                checked={selected === reason}
+                onChange={() => {
+                  setSelected(reason);
+                  setLocalError('');
+                }}
+              />
+              <span>{reason}</span>
+            </label>
+          ))}
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 10px',
+              borderRadius: '8px',
+              border: selected === '__OTHER__' ? '1.5px solid #dc2626' : '1px solid #e2e8f0',
+              background: selected === '__OTHER__' ? '#fff5f5' : '#fff',
+              cursor: 'pointer',
+              fontSize: '0.88rem',
+            }}
+          >
+            <input
+              type="radio"
+              name="seller-cancel-reason"
+              checked={selected === '__OTHER__'}
+              onChange={() => {
+                setSelected('__OTHER__');
+                setLocalError('');
+              }}
+            />
+            <span>Lý do khác (nhập cụ thể)</span>
+          </label>
+          {selected === '__OTHER__' && (
+            <textarea
+              rows={3}
+              value={customReason}
+              onChange={e => {
+                setCustomReason(e.target.value);
+                setLocalError('');
+              }}
+              placeholder="Nhập lý do hủy đơn gửi tới người mua..."
+              style={{
+                width: '100%',
+                padding: '10px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                fontFamily: 'inherit',
+                fontSize: '0.88rem',
+              }}
+              autoFocus
+            />
+          )}
+        </fieldset>
+
+        {localError && <ErrorMessage message={localError} />}
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+          <button type="button" className="btn-secondary" disabled={busy} onClick={onClose}>
+            Quay lại
+          </button>
+          <button
+            type="button"
+            disabled={busy || !finalReason}
+            onClick={() => {
+              if (!finalReason) {
+                setLocalError('Vui lòng chọn hoặc nhập lý do hủy đơn.');
+                return;
+              }
+              void onConfirm(finalReason);
+            }}
+            style={{
+              padding: '9px 16px',
+              borderRadius: '8px',
+              border: '1px solid #dc2626',
+              background: '#dc2626',
+              color: '#fff',
+              fontWeight: 700,
+              cursor: busy || !finalReason ? 'not-allowed' : 'pointer',
+              opacity: busy || !finalReason ? 0.6 : 1,
+            }}
+          >
+            {busy ? 'Đang hủy...' : 'Xác nhận hủy đơn'}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
 export function SellerOrders() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab') === 'preorder' ? 'preorder' : 'regular';
@@ -83,6 +260,11 @@ export function SellerOrders() {
   const [preorderFilter, setPreorderFilter] = useState<Stage | 'all'>('all');
   const [journeyRev, setJourneyRev] = useState(0);
   const [preorderNotice, setPreorderNotice] = useState('');
+  const [cancelTarget, setCancelTarget] = useState<{
+    orderId: string;
+    kind: 'regular' | 'preorder';
+    refundLabel: string;
+  } | null>(null);
   const [expandedJourneyIds, setExpandedJourneyIds] = useState<Record<string, boolean>>({});
   const toggleJourney = (orderId: string) =>
     setExpandedJourneyIds(prev => ({ ...prev, [orderId]: prev[orderId] === undefined ? false : !prev[orderId] }));
@@ -137,7 +319,7 @@ export function SellerOrders() {
   const rows = allAcceptedRows.filter(row => !isOrderArchived(row.order.id, row.order.status));
   const visible = filter === 'all' ? rows : rows.filter(row => row.stage === filter);
   const activePreorders = (preorderMarket?.orders ?? [])
-    .filter(po => !isOrderArchived(po.id))
+    .filter(po => po.status !== 'CANCELLED' && !isOrderArchived(po.id, po.status))
     .map(po => ({ po, stage: preorderStage(po.status, po.id) }));
   const visiblePreorders =
     preorderFilter === 'all'
@@ -328,6 +510,34 @@ export function SellerOrders() {
                         <LucideIcon name="truck" size={14} /> Xác nhận đã chuẩn bị hàng
                       </button>
                     )}
+                    {(stage === 'pending' || stage === 'preparing') && (
+                      <button
+                        type="button"
+                        disabled={s.busy}
+                        onClick={() =>
+                          setCancelTarget({
+                            orderId: po.id,
+                            kind: 'preorder',
+                            refundLabel: `tiền cọc 10% (${money(po.depositVnd)})`,
+                          })
+                        }
+                        style={{
+                          padding: '8px 13px',
+                          borderRadius: '8px',
+                          border: '1px solid #fca5a5',
+                          background: '#fef2f2',
+                          color: '#b91c1c',
+                          fontWeight: 600,
+                          fontSize: '0.84rem',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                        }}
+                      >
+                        <LucideIcon name="x" size={14} /> Hủy đơn
+                      </button>
+                    )}
                     {isPrepared && (
                       <button
                         type="button"
@@ -445,6 +655,34 @@ export function SellerOrders() {
                     <LucideIcon name="check" size={14} /> Xác nhận đơn hàng
                   </button>
                 )}
+                {(stage === 'pending' || stage === 'preparing') && !isCarrierAccepted(order.id, order.status) && (
+                  <button
+                    type="button"
+                    disabled={s.busy}
+                    onClick={() =>
+                      setCancelTarget({
+                        orderId: order.id,
+                        kind: 'regular',
+                        refundLabel: `toàn bộ tiền đơn hàng (${money(order.totalVnd)})`,
+                      })
+                    }
+                    style={{
+                      padding: '8px 13px',
+                      borderRadius: '8px',
+                      border: '1px solid #fca5a5',
+                      background: '#fef2f2',
+                      color: '#b91c1c',
+                      fontWeight: 600,
+                      fontSize: '0.84rem',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                    }}
+                  >
+                    <LucideIcon name="x" size={14} /> Hủy đơn
+                  </button>
+                )}
                 {order.status === 'DELIVERED' && (
                   <span style={{ color: '#16a34a', fontWeight: 600, fontSize: '0.85rem' }}>
                     {(order as any).qcStatus === 'APPROVED' ? '✅ Đã nghiệm thu & Tiền đã về ví' : '📦 Đã giao tới quán · Chờ quán nghiệm thu'}
@@ -468,6 +706,31 @@ export function SellerOrders() {
         );
       })}
       </>
+      )}
+      {cancelTarget && (
+        <SellerCancelDialog
+          target={cancelTarget}
+          busy={s.busy}
+          onClose={() => setCancelTarget(null)}
+          onConfirm={async reason => {
+            const currentTarget = cancelTarget;
+            const ok = await s.run(async () => {
+              if (currentTarget.kind === 'preorder') {
+                await preorderApi.sellerCancelPreorder(currentTarget.orderId, reason);
+              } else {
+                await api.cancelOrderBySeller(currentTarget.orderId, reason);
+              }
+              await syncAllJourneysFromBackend();
+              await s.refresh();
+            });
+            if (ok) {
+              setCancelTarget(null);
+              setPreorderNotice(
+                `Đã hủy đơn #${currentTarget.orderId} (lý do: "${reason}"). Tiền đã tự động hoàn 100% về Ví FarmGoPay của người mua và chuyển sang Lịch sử.`
+              );
+            }
+          }}
+        />
       )}
     </>
   );

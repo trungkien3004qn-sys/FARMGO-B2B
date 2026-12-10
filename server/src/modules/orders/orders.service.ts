@@ -139,6 +139,114 @@ export class OrdersService {
     });
   }
 
+  async cancelOrder(orderIdOrCode: string, reason: string, cancelledBy = 'SUPPLIER') {
+    const cleanReason = (reason || '').trim();
+    if (!cleanReason) {
+      throw new BadRequestException('Vui lòng chọn hoặc nhập lý do hủy đơn hàng.');
+    }
+
+    const existing = await this.prisma.order.findFirst({
+      where: {
+        OR: [
+          { id: orderIdOrCode },
+          { orderCode: orderIdOrCode },
+          { requestKey: orderIdOrCode },
+        ],
+      },
+      include: { items: true, journey: { include: { milestones: true } } },
+    });
+
+    if (!existing) {
+      throw new BadRequestException('Không tìm thấy đơn hàng trong cơ sở dữ liệu.');
+    }
+
+    const currentStatus = (existing.status || '').toUpperCase();
+    if (currentStatus === 'CANCELLED') {
+      return existing;
+    }
+
+    const carrierDispatched = existing.journey?.milestones?.some(
+      (m) => m.milestoneKey === 'CARRIER_DISPATCHED' && m.completed
+    );
+    if (
+      carrierDispatched ||
+      ['TRANSIT', 'IN_TRANSIT', 'DISPATCHED', 'DELIVERED', 'AT_HUB'].includes(currentStatus)
+    ) {
+      throw new BadRequestException(
+        'Đơn hàng đã bàn giao vận chuyển hoặc đã giao, không thể hủy.'
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Hoàn trả tồn kho cho từng mặt hàng
+      for (const item of existing.items) {
+        await tx.product
+          .update({
+            where: { id: item.productId },
+            data: { stockKg: { increment: item.quantityKg } },
+          })
+          .catch(() => {});
+      }
+
+      // 2. Cập nhật trạng thái đơn sang CANCELLED kèm lý do
+      const now = new Date();
+      const updated = await tx.order.update({
+        where: { id: existing.id },
+        data: {
+          status: 'CANCELLED',
+          cancelReason: cleanReason,
+          cancelledAt: now,
+          cancelledBy,
+        },
+        include: { items: { include: { product: true } }, escrowAllocations: true, buyer: true },
+      });
+
+      // 3. Đánh dấu hủy trên OrderJourney (nếu có)
+      if (existing.journey) {
+        await tx.orderJourney.update({
+          where: { id: existing.journey.id },
+          data: {
+            cancelledByTimeout: true,
+            cancelledAt: now,
+            cancelReason: `Nhà vườn hủy đơn: ${cleanReason}`,
+          },
+        });
+      }
+
+      // 4. Hoàn 100% tiền về Ví FarmGoPay của Người mua + ghi sổ cái REFUND
+      const wallet = await tx.wallet.findUnique({ where: { userId: existing.buyerId } });
+      if (wallet) {
+        await tx.wallet.update({
+          where: { id: wallet.id },
+          data: {
+            availableBalanceVnd: { increment: existing.totalVnd },
+            pendingEscrowVnd: Math.max(0, wallet.pendingEscrowVnd - existing.totalVnd),
+            transactions: {
+              create: {
+                type: 'REFUND',
+                amountVnd: existing.totalVnd,
+                description: `Hoàn 100% đơn #${existing.orderCode} do Nhà vườn hủy (${cleanReason})`,
+                status: 'SUCCESS',
+                referenceId: existing.orderCode,
+              },
+            },
+          },
+        });
+      }
+
+      await tx.ledgerEntry.create({
+        data: {
+          kind: 'REFUND',
+          orderId: existing.id,
+          amountVnd: existing.totalVnd,
+          note: `Hoàn 100% do Nhà vườn hủy đơn ${existing.orderCode}: ${cleanReason}`,
+        },
+      });
+
+      return updated;
+    });
+  }
+
   async findOrders(userId: string, role: string) {
     if (role === 'BUYER') {
       return this.prisma.order.findMany({

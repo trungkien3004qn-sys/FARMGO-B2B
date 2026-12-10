@@ -6,13 +6,14 @@ import { useDemoData } from '../../components/shared/useDemoData';
 import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 
 const orderLabels = { PLACED: 'Đã đặt đơn', AGGREGATED: 'Đã gom đơn', SUPPLIER_CONFIRMED: 'Nhà vườn đã xác nhận',
-  AT_HUB: 'Hàng đã tới điểm gom', DISPATCHED: 'Đang giao hàng', DELIVERED: 'Đã giao hàng' };
+  AT_HUB: 'Hàng đã tới điểm gom', DISPATCHED: 'Đang giao hàng', DELIVERED: 'Đã giao hàng', CANCELLED: 'Nhà vườn đã hủy đơn (Đã hoàn 100% tiền)' };
 const preorderLabels = {
   PENDING: 'Chờ xác nhận',
   CONFIRMED: 'Đã xác nhận, chờ cọc',
   DEPOSITED: 'Đã đặt cọc',
   SELLER_ACCEPTED: 'Nhà vườn đang chuẩn bị hàng',
   SELLER_CONFIRMED: 'Đã chuẩn bị hàng · Chờ vận chuyển',
+  CANCELLED: 'Nhà vườn đã hủy đơn đặt trước (Đã hoàn 100% cọc)',
 };
 
 type Notice = { id: string; title: string; description: string; href: string; date?: string };

@@ -215,6 +215,13 @@ export const api = {
     });
   },
 
+  async cancelOrder(orderId: string, reason: string, cancelledBy = 'SUPPLIER'): Promise<any> {
+    return request(`/orders/${encodeURIComponent(orderId)}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason, cancelledBy }),
+    });
+  },
+
   // 5. Escrow & Sổ cái
   async settleEscrow(orderId: string, supplierId: string): Promise<any> {
     return request('/escrow/settle', {
@@ -326,6 +333,20 @@ export const api = {
     return request('/preorders/orders', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+
+  async createAndDepositPreorder(payload: any): Promise<any> {
+    return request('/preorders/orders/instant', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async cancelPreorderOrder(id: string, reason: string, cancelledBy = 'SUPPLIER'): Promise<any> {
+    return request(`/preorders/orders/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason, cancelledBy }),
     });
   },
 

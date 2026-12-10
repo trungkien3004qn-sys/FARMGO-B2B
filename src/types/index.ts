@@ -6,7 +6,8 @@ export type OrderStatus =
   | 'SUPPLIER_CONFIRMED'
   | 'AT_HUB'
   | 'DISPATCHED'
-  | 'DELIVERED';
+  | 'DELIVERED'
+  | 'CANCELLED';
 
 export type PaymentStatus = 'UNPAID' | 'PAID';
 
@@ -161,6 +162,9 @@ export interface Order {
   status: OrderStatus;
   paymentStatus: PaymentStatus;
   placedAt: string;
+  cancelReason?: string;
+  cancelledAt?: string;
+  cancelledBy?: 'SUPPLIER' | 'ADMIN' | 'SYSTEM';
 }
 
 export interface CheckoutQuote {

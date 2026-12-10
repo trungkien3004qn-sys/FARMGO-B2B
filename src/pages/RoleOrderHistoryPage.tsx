@@ -7,6 +7,7 @@ import {
   subscribeDemoData,
 } from '../services/demoService';
 import { getActiveUserForRole } from '../services/authService';
+import { getPreorderMarket } from '../services/preorderService';
 import {
   getOrderJourney,
   isOrderArchived,
@@ -25,48 +26,74 @@ export function RoleOrderHistoryPage({ role }: { role: 'BUYER' | 'SUPPLIER' | 'A
     try {
       setError('');
       await syncAllJourneysFromBackend();
-      const [session, customers] = await Promise.all([getDemoSession(), getCustomers()]);
+      const [session, customers, preorderMarket] = await Promise.all([
+        getDemoSession(),
+        getCustomers(),
+        getPreorderMarket(role === 'BUYER' ? 'buyer' : 'seller').catch(() => null),
+      ]);
+      const lotById = new Map((preorderMarket?.lots ?? []).map(l => [l.id, l]));
+      const cancelledPreorderRows: HistoryOrderRow[] = (preorderMarket?.orders ?? [])
+        .filter(po => po.status === 'CANCELLED')
+        .map(po => {
+          const lot = lotById.get(po.lotId);
+          const buyerName = customers.find(c => c.id === po.customerId)?.businessName || po.customerName || 'Khách hàng F&B';
+          const reasonSuffix = po.cancelReason ? ` · Lý do: ${po.cancelReason}` : '';
+          return {
+            orderId: po.id,
+            status: 'CANCELLED' as const,
+            placedAt: po.depositedAt || po.cancelledAt,
+            completedAt: po.cancelledAt || po.depositedAt,
+            partySummary:
+              role === 'BUYER'
+                ? `Đặt trước · Nhà vườn: ${lot?.supplierName || 'Nhà Vườn Chú Sáu'}${reasonSuffix} · Đã hoàn 100% cọc`
+                : `Đặt trước · Người mua: ${buyerName}${reasonSuffix} · Đã hoàn 100% cọc`,
+            itemsSummary: `${po.quantityKg}kg ${lot?.productName || po.lotId} (Lô ${po.lotId})`,
+            totalVnd: po.totalVnd,
+          };
+        });
 
       if (role === 'BUYER') {
         const activeBuyer = getActiveUserForRole('BUYER');
         const customerId = activeBuyer?.id || session.activeCustomerId || 'customer-1';
         const orders = await getCustomerOrders(customerId);
         const archived = orders.filter(o => isOrderArchived(o.id, o.status));
-        setRows(
-          archived.map(order => {
-            const j = getOrderJourney(order.id, order.status, order.placedAt);
-            const isCancelled = j.cancelledByTimeout || String(order.status).toUpperCase() === 'CANCELLED';
-            const supNames = [...new Set(order.items.map(i => i.supplierName).filter(Boolean))];
-            return {
-              orderId: order.id,
-              status: isCancelled ? 'CANCELLED' : 'DELIVERED',
-              placedAt: order.placedAt,
-              completedAt: j.cancelledAt || j.milestones.DELIVERED?.completedAt || order.deliveredAt || order.placedAt,
-              partySummary: `Nhà vườn: ${supNames.join(', ') || 'Nhà Vườn Chú Sáu'}${j.carrierName ? ` · ĐVVC: ${j.carrierName}` : ''}`,
-              itemsSummary: order.items.map(i => `${i.quantityKg}kg ${i.productName}`).join(', '),
-              totalVnd: order.totalVnd,
-            };
-          })
-        );
+        const regularRows: HistoryOrderRow[] = archived.map(order => {
+          const j = getOrderJourney(order.id, order.status, order.placedAt);
+          const isCancelled = j.cancelledByTimeout || String(order.status).toUpperCase() === 'CANCELLED';
+          const reason = order.cancelReason || j.cancelReason;
+          const supNames = [...new Set(order.items.map(i => i.supplierName).filter(Boolean))];
+          return {
+            orderId: order.id,
+            status: isCancelled ? 'CANCELLED' : 'DELIVERED',
+            placedAt: order.placedAt,
+            completedAt: order.cancelledAt || j.cancelledAt || j.milestones.DELIVERED?.completedAt || order.deliveredAt || order.placedAt,
+            partySummary: `Nhà vườn: ${supNames.join(', ') || 'Nhà Vườn Chú Sáu'}${j.carrierName ? ` · ĐVVC: ${j.carrierName}` : ''}${isCancelled && reason ? ` · Lý do: ${reason}` : ''}`,
+            itemsSummary: order.items.map(i => `${i.quantityKg}kg ${i.productName}`).join(', '),
+            totalVnd: order.totalVnd,
+          };
+        });
+        const seen = new Set(regularRows.map(r => r.orderId));
+        setRows([...regularRows, ...cancelledPreorderRows.filter(r => !seen.has(r.orderId))]);
       } else {
         const allOrders = await getAllOrders();
         const archived = allOrders.filter(o => isOrderArchived(o.id, o.status));
-        setRows(
-          archived.map(order => {
-            const j = getOrderJourney(order.id, order.status, order.placedAt);
-            const buyer = customers.find(c => c.id === order.customerId)?.businessName || 'Khách hàng F&B';
-            const isCancelled = j.cancelledByTimeout || String(order.status).toUpperCase() === 'CANCELLED';
-            return {
-              orderId: order.id,
-              status: isCancelled ? 'CANCELLED' : 'DELIVERED',
-              placedAt: order.placedAt,
-              completedAt: j.cancelledAt || j.milestones.DELIVERED?.completedAt || order.deliveredAt || order.placedAt,
-              partySummary: `Người mua: ${buyer}${j.carrierName ? ` · ĐVVC: ${j.carrierName}` : ''}${j.assignedDriverName ? ` · Tài xế: ${j.assignedDriverName}` : ''}`,
-              itemsSummary: order.items.map(i => `${i.quantityKg}kg ${i.productName}`).join(', '),
-              totalVnd: order.totalVnd,
-            };
-          })
-        );
+        const regularRows: HistoryOrderRow[] = archived.map(order => {
+          const j = getOrderJourney(order.id, order.status, order.placedAt);
+          const buyer = customers.find(c => c.id === order.customerId)?.businessName || 'Khách hàng F&B';
+          const isCancelled = j.cancelledByTimeout || String(order.status).toUpperCase() === 'CANCELLED';
+          const reason = order.cancelReason || j.cancelReason;
+          return {
+            orderId: order.id,
+            status: isCancelled ? 'CANCELLED' : 'DELIVERED',
+            placedAt: order.placedAt,
+            completedAt: order.cancelledAt || j.cancelledAt || j.milestones.DELIVERED?.completedAt || order.deliveredAt || order.placedAt,
+            partySummary: `Người mua: ${buyer}${j.carrierName ? ` · ĐVVC: ${j.carrierName}` : ''}${j.assignedDriverName ? ` · Tài xế: ${j.assignedDriverName}` : ''}${isCancelled && reason ? ` · Lý do: ${reason}` : ''}`,
+            itemsSummary: order.items.map(i => `${i.quantityKg}kg ${i.productName}`).join(', '),
+            totalVnd: order.totalVnd,
+          };
+        });
+        const seen = new Set(regularRows.map(r => r.orderId));
+        setRows([...regularRows, ...cancelledPreorderRows.filter(r => !seen.has(r.orderId))]);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không tải được lịch sử đơn hàng.');

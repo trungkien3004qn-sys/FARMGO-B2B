@@ -1,6 +1,6 @@
 import { mutate as mutateDemo, readState } from '../store/demoStore';
 import { actor, check, entity, photo } from './governanceService';
-import { payWithBuyerWallet } from './walletService';
+import { payWithBuyerWallet, refundBuyerWallet } from './walletService';
 import { api } from './apiClient';
 import { getActiveUserForRole } from './authService';
 import { sellerConfirmPacking, syncAllJourneysFromBackend } from './orderJourneyService';
@@ -87,6 +87,9 @@ async function hydratePreorderMarket(): Promise<void> {
           status: o.status,
           verification: o.verification || undefined,
           depositedAt: o.depositedAt || undefined,
+          cancelReason: o.cancelReason || undefined,
+          cancelledAt: o.cancelledAt || undefined,
+          cancelledBy: o.cancelledBy || undefined,
         });
       }
       state.preorders = [...orderMap.values()];
@@ -314,6 +317,110 @@ export async function depositPreorder(id: string) {
     /* ignore offline */
   }
   return order;
+}
+
+export async function createAndDepositPreorder(lotId: string, quantityKg: number, requestKey: string) {
+  if (!lotsFor(readState()).some(row => row.id === lotId)) {
+    await hydratePreorderMarket();
+  }
+  const activeBuyer = getActiveUserForRole('BUYER');
+  const order = await mutate('DATA_CHANGED', state => {
+    const customerId = activeBuyer?.id || entity(state.customers, state.session.activeCustomerId ?? '').id;
+    actor(state, 'CUSTOMER', customerId);
+    const orders = state.preorders ??= [];
+    check(requestKey.trim(), 'Thiếu mã yêu cầu.');
+    const previous = orders.find(o => o.customerId === customerId && o.requestKey === requestKey);
+    if (previous) {
+      check(previous.lotId === lotId && previous.quantityKg === quantityKg, 'Mã yêu cầu đã được dùng.');
+      return previous;
+    }
+    const lot = entity(lotsFor(state), lotId);
+    check(!lot.completedAt, 'Lô đã đóng nhận đặt trước.');
+    const remaining = saleableKg(lot.expectedKg, lot.lossPercent) - reservedKg(depositedFor(orders, lotId));
+    check(
+      Number.isSafeInteger(quantityKg) && quantityKg > 0 && quantityKg <= remaining,
+      'Khối lượng vượt lượng còn lại hoặc không hợp lệ.'
+    );
+    const totalVnd = quantityKg * lot.pricePerKg;
+    const depositVnd = depositFor(totalVnd);
+    const created: Preorder = {
+      id: `FG-PH-${Date.now().toString().slice(-6)}`,
+      customerId,
+      lotId,
+      quantityKg,
+      pricePerKg: lot.pricePerKg,
+      totalVnd,
+      depositVnd,
+      requestKey,
+      status: 'DEPOSITED',
+      verification: 'INSTANT',
+      depositedAt: state.demoNow,
+    };
+    orders.push(created);
+    payWithBuyerWallet(customerId, created.id, depositVnd);
+    return created;
+  });
+  try {
+    const remoteOrder = await api.createAndDepositPreorder({
+      id: order.id,
+      lotId,
+      customerId: order.customerId,
+      quantityKg,
+      requestKey,
+    });
+    if (remoteOrder?.id) {
+      await hydratePreorderMarket();
+      return remoteOrder as Preorder;
+    }
+  } catch {
+    /* keep local copy if offline */
+  }
+  return order;
+}
+
+export async function sellerCancelPreorder(id: string, reason: string) {
+  const cleanReason = reason.trim();
+  check(cleanReason.length > 0, 'Vui lòng chọn hoặc nhập lý do hủy đơn đặt trước.');
+  if (!(readState().preorders ?? []).some(row => row.id === id)) {
+    await hydratePreorderMarket();
+  }
+  let backendErr: Error | null = null;
+  try {
+    await api.cancelPreorderOrder(id, cleanReason, 'SUPPLIER');
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('không thể hủy')) {
+      backendErr = err;
+    }
+  }
+  if (backendErr) throw backendErr;
+
+  const nowIso = new Date().toISOString();
+  const updated = await mutate('DATA_CHANGED', state => {
+    const orders = state.preorders ?? [];
+    const found = orders.find(row => row.id === id);
+    if (!found) return null;
+    check(found.status !== 'SELLER_CONFIRMED', 'Đơn đặt trước đã bàn giao ĐVVC, không thể hủy.');
+    const wasDeposited = ['DEPOSITED', 'SELLER_ACCEPTED'].includes(found.status);
+    found.status = 'CANCELLED';
+    found.cancelReason = cleanReason;
+    found.cancelledAt = nowIso;
+    found.cancelledBy = 'SUPPLIER';
+    if (wasDeposited && found.depositVnd > 0) {
+      try {
+        refundBuyerWallet(
+          found.customerId,
+          found.id,
+          found.depositVnd,
+          `Hoàn cọc 10% do Nhà vườn hủy đơn đặt trước: ${cleanReason}`
+        );
+      } catch {
+        /* ignore wallet refund error */
+      }
+    }
+    return found;
+  });
+  await hydratePreorderMarket();
+  return updated;
 }
 
 export async function sellerAcceptPreorder(id: string) {

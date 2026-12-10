@@ -9,7 +9,7 @@ import { createSeed, shippingFees, type DemoState } from '../mocks/seed';
 import { mutate, readState, subscribe } from '../store/demoStore';
 import { updateGreenCheckout } from './greenService';
 import { api } from './apiClient';
-import { distributeEscrowSettlement } from './walletService';
+import { distributeEscrowSettlement, refundBuyerWallet } from './walletService';
 import {
   hydrateSharedStateFromBackend,
   pushAddressToBackend,
@@ -765,6 +765,7 @@ export async function getAllOrders(): Promise<T.Order[]> {
         else if (rawStatus === 'DELIVERED') status = 'DELIVERED';
         else if (rawStatus === 'AGGREGATED') status = 'AGGREGATED';
         else if (rawStatus === 'AT_HUB') status = 'AT_HUB';
+        else if (rawStatus === 'CANCELLED') status = 'CANCELLED';
 
         const isEscrowSettled = dbo.escrowAllocations?.some((a: any) => a.status === 'SETTLED');
 
@@ -783,6 +784,9 @@ export async function getAllOrders(): Promise<T.Order[]> {
           shippingFeeVnd: dbo.shippingFeeVnd || 0,
           totalVnd: dbo.totalVnd,
           paymentRequestKey: dbo.requestKey,
+          ...(dbo.cancelReason ? { cancelReason: dbo.cancelReason } : {}),
+          ...(dbo.cancelledAt ? { cancelledAt: dbo.cancelledAt } : {}),
+          ...(dbo.cancelledBy ? { cancelledBy: dbo.cancelledBy } : {}),
           ...(isEscrowSettled ? { escrowStatus: 'SETTLED', qcStatus: 'APPROVED' } : {}),
           items: (dbo.items || []).map((it: any) => {
             const supp = state.suppliers.find(s => s.id === it.supplierId);
@@ -1030,6 +1034,51 @@ export async function buyerApproveQCAndSettleEscrow(orderId: string): Promise<{ 
     message: `Đã nghiệm thu QC & rã tiền ký quỹ thành công!\n• Nhà vườn (93%): +${breakdown.supplierNet.toLocaleString('vi-VN')}đ\n• Tài xế (96%): +${breakdown.driverNet.toLocaleString('vi-VN')}đ\n• Quỹ sàn (7% + 4%): +${breakdown.platformTotal.toLocaleString('vi-VN')}đ`,
     breakdown,
   };
+}
+
+export async function cancelOrderBySeller(orderId: string, reason: string): Promise<void> {
+  const cleanReason = reason.trim();
+  requireValue(cleanReason.length > 0, 'Vui lòng chọn hoặc nhập lý do hủy đơn hàng.', 'reason');
+
+  let backendError: Error | null = null;
+  try {
+    await api.cancelOrder(orderId, cleanReason, 'SUPPLIER');
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('không thể hủy')) {
+      backendError = err;
+    }
+  }
+  if (backendError) throw backendError;
+
+  const nowIso = new Date().toISOString();
+  mutate('DATA_CHANGED', state => {
+    const order = state.orders.find(o => o.id === orderId || o.paymentRequestKey === orderId);
+    if (order) {
+      if (['DISPATCHED', 'DELIVERED', 'AT_HUB'].includes(order.status)) {
+        invalidTransition(order.id, order.status, 'CANCELLED');
+      }
+      if (order.status !== 'CANCELLED') {
+        order.status = 'CANCELLED';
+        order.cancelReason = cleanReason;
+        order.cancelledAt = nowIso;
+        order.cancelledBy = 'SUPPLIER';
+        for (const item of order.items) {
+          const prod = state.products.find(p => p.id === item.productId);
+          if (prod) prod.availableKg += item.quantityKg;
+        }
+        try {
+          refundBuyerWallet(
+            order.customerId,
+            order.id,
+            order.totalVnd,
+            `Nhà vườn hủy đơn: ${cleanReason}`
+          );
+        } catch {
+          /* ignore wallet refund error */
+        }
+      }
+    }
+  });
 }
 
 export async function dispatchOrderDirectly(orderId: string): Promise<void> {

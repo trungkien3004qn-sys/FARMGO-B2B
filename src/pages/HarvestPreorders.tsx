@@ -10,6 +10,7 @@ import { FruitPhoto } from '../components/shared/FruitPhoto';
 import { money } from '../components/shared/useCatalog';
 import { prepareProductPhoto } from '../components/shared/prepareProductPhoto';
 import { getActiveUserForRole } from '../services/authService';
+import { getBuyerWallet } from '../services/walletService';
 import { BuyerAuthModal } from '../components/shared/BuyerAuthModal';
 import type { NewHarvestLot, PreorderStatus } from '../types/preorder';
 import './harvest-preorders.css';
@@ -24,7 +25,14 @@ const statuses: Record<PreorderStatus, string> = {
   DEPOSITED: 'Chờ nhà vườn xác nhận',
   SELLER_ACCEPTED: 'Đang chuẩn bị hàng',
   SELLER_CONFIRMED: 'Chờ vận chuyển',
+  CANCELLED: 'Đã hủy bởi Nhà vườn',
 };
+const buyerVisibleFilterStatuses: [PreorderStatus, string][] = [
+  ['DEPOSITED', 'Chờ nhà vườn xác nhận'],
+  ['SELLER_ACCEPTED', 'Đang chuẩn bị hàng'],
+  ['SELLER_CONFIRMED', 'Chờ vận chuyển'],
+  ['CANCELLED', 'Đã hủy'],
+];
 const kg = (value: number) => value.toLocaleString('vi-VN') + ' kg';
 const day = (value: string) => value.slice(0, 10).split('-').reverse().join('/');
 
@@ -64,9 +72,18 @@ function OrderSummary({ order, lot, seller }: { order: Order; lot: Lot; seller?:
   return <div className="harvest-order-summary">
     <div><small>{order.id} · {lot.id}</small><strong>{lot.productName} · {kg(order.quantityKg)}</strong>
       <span>{seller ? order.customerName ?? order.customerId : lot.supplierName} · Thu hoạch {day(lot.harvestDate)}</span></div>
-    <div><span className="harvest-badge">{statuses[order.status]}</span>
+    <div><span className="harvest-badge" style={order.status === 'CANCELLED' ? { background: '#fee2e2', color: '#b91c1c' } : undefined}>{statuses[order.status]}</span>
       <span>Giá trị {money(order.totalVnd)}</span>
-      <strong>{order.status === 'DEPOSITED' || order.status === 'SELLER_ACCEPTED' || order.status === 'SELLER_CONFIRMED' ? 'Đã ký quỹ' : 'Ký quỹ dự kiến'} {money(order.depositVnd)}</strong>
+      <strong>
+        {order.status === 'CANCELLED'
+          ? `Đã hoàn cọc ${money(order.depositVnd)}`
+          : order.status === 'DEPOSITED' || order.status === 'SELLER_ACCEPTED' || order.status === 'SELLER_CONFIRMED'
+            ? `Đã ký quỹ ${money(order.depositVnd)}`
+            : `Ký quỹ dự kiến ${money(order.depositVnd)}`}
+      </strong>
+      {order.status === 'CANCELLED' && order.cancelReason && (
+        <span style={{ color: '#b91c1c', fontSize: '0.82rem' }}>Lý do hủy: {order.cancelReason}</span>
+      )}
     </div>
   </div>;
 }
@@ -210,7 +227,7 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
     {!seller && <section>
       <div className="harvest-section-head">
         <h2>Đơn đặt trước của tôi ({data.orders.length})</h2>
-        <div className="harvest-filters" role="group" aria-label="Lọc đơn đặt trước">{[['all', 'Tất cả'], ...Object.entries(statuses)].map(([key, label]) =>
+        <div className="harvest-filters" role="group" aria-label="Lọc đơn đặt trước">{[['all', 'Tất cả'], ...buyerVisibleFilterStatuses].map(([key, label]) =>
           <button key={key} type="button" aria-pressed={orderFilter === key} onClick={() => setOrderFilter(key)}>{label}</button>)}</div>
       </div>
       {!shownOrders.length && <p className="harvest-empty">Chưa có đơn trong mục này.</p>}
@@ -287,22 +304,115 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
         <p>Đóng nhận đơn và tiền cọc mới cho lô <b>{lot.title}</b>?</p>
         <button className="harvest-primary" disabled={busy} onClick={() => void run(() => api.completeHarvestLot(lot.id), () => { show(); setNotice('Đã hoàn tất lô.'); })}>Xác nhận hoàn tất</button>
       </>}
-      {lot && panel.kind === 'buy' && <form className="harvest-checkout" onSubmit={event => {
-        event.preventDefault();
-        void run(async () => {
-          const created = await api.createPreorder(lot.id, quantity, requestKey.current);
-          show({ kind: 'order', id: created.id });
-        }, () => {});
-      }}>
-        <div className="harvest-checkout-context"><b>Nhà vườn</b> {lot.supplierName} · {lot.region}<br /><b>Giá cơ sở</b> {money(lot.pricePerKg)}/kg</div>
-        <label>Khối lượng đặt (kg)<input type="number" min="1" max={lot.remaining} value={quantity || ''} onChange={event => setQuantity(Number(event.target.value))} required /></label>
-        <small>Còn nhận đặt <b>{kg(lot.remaining)}</b></small>
-        <dl className="harvest-contract-rows">
-          <div><dt>Giá trị đơn dự kiến</dt><dd>{money(quantity * lot.pricePerKg)}</dd></div>
-          <div className="harvest-deposit-row"><dt>Tiền ký quỹ (10%)</dt><dd>{money(api.depositFor(quantity * lot.pricePerKg))}</dd></div>
-        </dl>
-        <div className="harvest-actions"><button type="button" disabled={busy} onClick={() => show()}>Hủy</button><button className="harvest-primary" disabled={busy || !lot.remaining}>Tiếp tục xem hợp đồng</button></div>
-      </form>}
+      {lot && panel.kind === 'buy' && (() => {
+        const estimatedTotal = Math.max(0, quantity) * lot.pricePerKg;
+        const depositAmount = api.depositFor(estimatedTotal);
+        const buyerWallet = getBuyerWallet(data.accountId);
+        return (
+          <form
+            className="harvest-checkout"
+            onSubmit={event => {
+              event.preventDefault();
+              if (!accepted) return;
+              void run(async () => {
+                const created = await api.createAndDepositPreorder(lot.id, quantity, requestKey.current);
+                await refresh();
+                show();
+                setNotice(
+                  `✅ Đã đặt trước ${kg(created.quantityKg)} ${lot.productName} (${created.id}) & ký quỹ 10% (${money(created.depositVnd)}) thành công! Đang chờ Nhà vườn xác nhận.`
+                );
+              }, () => {});
+            }}
+          >
+            <div className="harvest-checkout-context">
+              <b>Nhà vườn:</b> {lot.supplierName} · {lot.region}
+              <br />
+              <b>Thu hoạch dự kiến:</b> {day(lot.harvestDate)} · <b>Giá cơ sở:</b> {money(lot.pricePerKg)}/kg
+            </div>
+
+            <label>
+              Khối lượng đặt (kg)
+              <input
+                type="number"
+                min="1"
+                max={lot.remaining}
+                value={quantity || ''}
+                onChange={event => setQuantity(Number(event.target.value))}
+                required
+              />
+            </label>
+            <small>Còn nhận đặt <b>{kg(lot.remaining)}</b></small>
+
+            <dl className="harvest-contract-rows">
+              <div><dt>Tổng giá trị dự kiến</dt><dd>{money(estimatedTotal)}</dd></div>
+              <div className="harvest-deposit-row"><dt>Tiền ký quỹ bảo đảm (10%)</dt><dd><b>{money(depositAmount)}</b></dd></div>
+              <div>
+                <dt>Số dư Ví FarmGoPay</dt>
+                <dd style={{ color: '#15803d', fontWeight: 700 }}>{money(buyerWallet.balanceVnd)}</dd>
+              </div>
+            </dl>
+
+            <details style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '8px 12px', background: '#f8fafc', fontSize: '0.84rem' }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 600, color: '#334155' }}>
+                Hoặc xem mã chuyển khoản VietQR (tùy chọn)
+              </summary>
+              <div className="harvest-payment-details" style={{ marginTop: '10px' }}>
+                <div className="harvest-qr">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="44" height="44" fill="currentColor">
+                    <path d="M2 2h8v8H2zm2 2v4h4V4zm10-2h8v8h-8zm2 2v4h4V4zM2 14h8v8H2zm2 2v4h4v-4zm10-2h4v4h-4zm4 4h4v4h-4zm2-4h2v2h-2zm-6 6h2v2h-2z" />
+                  </svg>
+                  <span>VietQR</span>
+                </div>
+                <div>
+                  <p>Số tiền ký quỹ (10%): <strong>{money(depositAmount)}</strong></p>
+                  <p>Nội dung CK: <code>{lot.id}-{quantity || 1}KG</code></p>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(`${lot.id}-${quantity || 1}KG`);
+                        setCopyMessage('Đã sao chép nội dung chuyển khoản.');
+                      } catch {
+                        setCopyMessage('Vui lòng sao chép thủ công mã ở trên.');
+                      }
+                    }}
+                  >
+                    Sao chép nội dung CK
+                  </button>
+                  {copyMessage && <p role="status">{copyMessage}</p>}
+                </div>
+              </div>
+            </details>
+
+            <div className="harvest-consent">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={accepted}
+                  onChange={event => setAccepted(event.target.checked)}
+                  required
+                />{' '}
+                Tôi đã đọc và đồng ý với điều khoản đặt trước (giữ giá &amp; ký quỹ 10%).
+              </label>
+              <details>
+                <summary>Xem điều khoản đặt trước</summary>
+                <ol>
+                  <li><strong>Lô hàng &amp; thời điểm thu hoạch:</strong> Áp dụng cho lô {lot.id}, thu hoạch dự kiến {day(lot.harvestDate)}.</li>
+                  <li><strong>Đơn giá &amp; ký quỹ 10%:</strong> Giá cơ sở {money(lot.pricePerKg)}/kg cố định tại thời điểm đặt; ký quỹ 10% qua Ví FarmGoPay để giữ hàng.</li>
+                  <li><strong>Hoàn tiền bảo vệ 100%:</strong> Nếu Nhà vườn hủy đơn trước khi bàn giao vận chuyển, 100% tiền cọc được hoàn tự động về Ví FarmGoPay.</li>
+                </ol>
+              </details>
+            </div>
+
+            <div className="harvest-actions">
+              <button type="button" disabled={busy} onClick={() => show()}>Hủy</button>
+              <button className="harvest-primary" disabled={busy || !lot.remaining || !accepted || quantity < 1}>
+                {busy ? 'Đang xử lý...' : `Xác nhận & Ký quỹ 10% (${money(depositAmount)})`}
+              </button>
+            </div>
+          </form>
+        );
+      })()}
       {lot && order && <div className="harvest-contract">
         <div className="harvest-contract-meta"><span className="harvest-badge">{statuses[order.status]}</span><span>Mã hợp đồng <b>{order.id}</b></span></div>
         <div className="harvest-contract-total"><span>Tổng giá trị dự kiến<br />{kg(order.quantityKg)} × {money(order.pricePerKg)}/kg</span><strong>{money(order.totalVnd)}</strong></div>
@@ -359,7 +469,13 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
             onClick={() => void run(() => api.depositPreorder(order.id), () => {})}>Thanh toán ký quỹ 10% qua Ví FarmGoPay</button>
         </section>}
         {order.status === 'DEPOSITED' && <p className="harvest-checkout-context" role="status">✅ Đã hoàn tất tiền ký quỹ bảo đảm <b>{money(order.depositVnd)}</b>. Đang chờ Nhà vườn xác nhận lịch thu hoạch.</p>}
-        {order.status === 'SELLER_CONFIRMED' && <p className="harvest-checkout-context" role="status">✅ Nhà vườn đã xác nhận đơn đặt trước &amp; chốt giữ <b>{kg(order.quantityKg)}</b> cho quán (đã ký quỹ {money(order.depositVnd)}).</p>}
+        {order.status === 'SELLER_ACCEPTED' && <p className="harvest-checkout-context" role="status">🌱 Nhà vườn đã tiếp nhận đơn đặt trước &amp; đang chuẩn bị hàng (đã ký quỹ <b>{money(order.depositVnd)}</b>).</p>}
+        {order.status === 'SELLER_CONFIRMED' && <p className="harvest-checkout-context" role="status">✅ Nhà vườn đã chuẩn bị xong &amp; bàn giao ĐVVC cho <b>{kg(order.quantityKg)}</b> (đã ký quỹ {money(order.depositVnd)}).</p>}
+        {order.status === 'CANCELLED' && (
+          <p className="harvest-checkout-context" role="status" style={{ background: '#fef2f2', borderColor: '#fecaca', color: '#991b1b' }}>
+            ❌ Đơn đặt trước đã bị Nhà vườn hủy{order.cancelReason ? `: "${order.cancelReason}"` : ''}. Toàn bộ tiền ký quỹ <b>{money(order.depositVnd)}</b> đã được hoàn 100% về Ví FarmGoPay.
+          </p>
+        )}
       </div>}
     </Dialog>}
     <BuyerAuthModal

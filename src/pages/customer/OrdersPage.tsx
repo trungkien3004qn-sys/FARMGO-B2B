@@ -34,6 +34,7 @@ const preorderStatusLabels: Record<PreorderStatus, string> = {
   DEPOSITED: 'Chờ nhà vườn xác nhận',
   SELLER_ACCEPTED: 'Đang chuẩn bị hàng',
   SELLER_CONFIRMED: 'Chờ vận chuyển',
+  CANCELLED: 'Đã hủy bởi Nhà vườn',
 };
 
 type FilterKey = 'all' | 'pending' | 'pickup' | 'shipping' | 'refund';
@@ -152,8 +153,8 @@ export function OrdersPage() {
   const taxCode = data?.profile?.taxCode || data?.activeBuyer?.taxCode || 'Chưa cập nhật';
   const avatarChar = (businessName.trim()[0] || 'F').toUpperCase();
 
-  const totalOrderSpendVnd = (data?.orders ?? []).reduce((sum, o) => sum + o.totalVnd, 0);
-  const totalPreorderSpendVnd = (data?.preorders ?? []).reduce((sum, p) => sum + p.depositVnd, 0);
+  const totalOrderSpendVnd = (data?.orders ?? []).filter(o => o.status !== 'CANCELLED').reduce((sum, o) => sum + o.totalVnd, 0);
+  const totalPreorderSpendVnd = (data?.preorders ?? []).filter(p => p.status !== 'CANCELLED').reduce((sum, p) => sum + p.depositVnd, 0);
   const totalSpendVnd = totalOrderSpendVnd + totalPreorderSpendVnd;
 
   return (
@@ -243,10 +244,20 @@ export function OrdersPage() {
                           <span className="preorder-lot-code">{lot?.id || po.id}</span> — {lot?.productName || 'Nông sản đặt trước'} ({po.quantityKg.toLocaleString('vi-VN')} kg)
                         </strong>
                         <span>
-                          Nhà vườn: {lot?.supplierName || 'Nhà vườn liên kết FARMGO'} | Cọc: <strong>{money(po.depositVnd)}</strong>
+                          Nhà vườn: {lot?.supplierName || 'Nhà vườn liên kết FARMGO'} |{' '}
+                          {po.status === 'CANCELLED' ? (
+                            <span style={{ color: '#b91c1c' }}>
+                              Đã hoàn cọc {money(po.depositVnd)}{po.cancelReason ? ` · Lý do: ${po.cancelReason}` : ''}
+                            </span>
+                          ) : (
+                            <>Cọc: <strong>{money(po.depositVnd)}</strong></>
+                          )}
                         </span>
                       </div>
-                      <span className="preorder-status-pill">
+                      <span
+                        className="preorder-status-pill"
+                        style={po.status === 'CANCELLED' ? { background: '#fee2e2', color: '#b91c1c' } : undefined}
+                      >
                         {preorderStatusLabels[po.status] || po.status}
                       </span>
                     </Link>

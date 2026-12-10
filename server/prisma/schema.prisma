@@ -66,6 +66,9 @@ model Order {
   discountVnd       Int               @default(0)
   totalVnd          Int
   status            String            @default("PAID")    // PAID | CONFIRMED | AGGREGATED | TRANSIT | DELIVERED | CANCELLED
+  cancelReason      String?
+  cancelledAt       DateTime?
+  cancelledBy       String?
   createdAt         DateTime          @default(now())
   deliveredAt       DateTime?
 
@@ -408,9 +411,12 @@ model Preorder {
   totalVnd     Int
   depositVnd   Int
   requestKey   String
-  status       String     @default("PENDING") // PENDING | CONFIRMED | DEPOSITED
+  status       String     @default("PENDING") // PENDING | CONFIRMED | DEPOSITED | SELLER_ACCEPTED | SELLER_CONFIRMED | CANCELLED
   verification String?
   depositedAt  String?
+  cancelReason String?
+  cancelledAt  String?
+  cancelledBy  String?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 

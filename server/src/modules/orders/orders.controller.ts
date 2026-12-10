@@ -33,6 +33,15 @@ export class OrdersController {
     return this.ordersService.updateStatus(id, status);
   }
 
+  @Post(':id/cancel')
+  @ApiOperation({ summary: 'Nhà vườn hủy đơn (Chờ xác nhận / Đang chuẩn bị hàng) — hoàn 100% tiền ví & tồn kho' })
+  cancelOrder(
+    @Param('id') id: string,
+    @Body() body: { reason?: string; cancelledBy?: string },
+  ) {
+    return this.ordersService.cancelOrder(id, body?.reason || '', body?.cancelledBy || 'SUPPLIER');
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Xem chi tiết đơn hàng' })
   findOne(@Param('id') id: string) {

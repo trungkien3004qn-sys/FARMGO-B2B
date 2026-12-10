@@ -171,6 +171,107 @@ export class PreordersService implements OnModuleInit {
     });
   }
 
+  async createAndDepositPreorder(body: any) {
+    const lotId = String(body?.lotId || '').trim();
+    const customerId = String(body?.customerId || 'customer-1').trim();
+    const quantityKg = Math.round(Number(body?.quantityKg) || 0);
+    const requestKey = String(body?.requestKey || `req-${Date.now()}`);
+    if (!lotId || quantityKg <= 0) {
+      throw new BadRequestException('Thiếu mã lô hoặc khối lượng đặt trước.');
+    }
+    const lot = await this.prisma.harvestLot.findUnique({
+      where: { id: lotId },
+      include: { preorders: true },
+    });
+    if (!lot) throw new NotFoundException('Không tìm thấy lô đăng bán trước.');
+    if (lot.completedAt) throw new BadRequestException('Lô đã đóng nhận đặt trước.');
+
+    const existing = await this.prisma.preorder.findFirst({
+      where: { customerId, requestKey },
+    });
+    if (existing) return existing;
+
+    const saleable = lot.expectedKg - Math.ceil((lot.expectedKg * lot.lossPercent) / 100);
+    const booked = lot.preorders
+      .filter((o) => ['DEPOSITED', 'SELLER_ACCEPTED', 'SELLER_CONFIRMED'].includes(o.status))
+      .reduce((sum, o) => sum + o.quantityKg, 0);
+    if (quantityKg > saleable - booked) {
+      throw new BadRequestException('Khối lượng đặt vượt lượng còn nhận của lô.');
+    }
+
+    const totalVnd = quantityKg * lot.pricePerKg;
+    const depositVnd = Math.round(totalVnd / 10);
+    const id = body?.id || `FG-PH-${Date.now().toString().slice(-6)}`;
+
+    return this.prisma.preorder.create({
+      data: {
+        id,
+        lotId,
+        customerId,
+        quantityKg,
+        pricePerKg: lot.pricePerKg,
+        totalVnd,
+        depositVnd,
+        requestKey,
+        status: 'DEPOSITED',
+        verification: 'INSTANT',
+        depositedAt: new Date().toISOString(),
+      },
+    });
+  }
+
+  async cancelPreorder(id: string, reason: string, cancelledBy = 'SUPPLIER') {
+    const cleanReason = (reason || '').trim();
+    if (!cleanReason) {
+      throw new BadRequestException('Vui lòng chọn hoặc nhập lý do hủy đơn đặt trước.');
+    }
+    const existing = await this.prisma.preorder.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Không tìm thấy đơn đặt trước.');
+    if (existing.status === 'CANCELLED') return existing;
+    if (existing.status === 'SELLER_CONFIRMED') {
+      throw new BadRequestException('Đơn đặt trước đã bàn giao ĐVVC, không thể hủy.');
+    }
+
+    const shouldRefund = ['DEPOSITED', 'SELLER_ACCEPTED'].includes(existing.status);
+    const nowIso = new Date().toISOString();
+
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.preorder.update({
+        where: { id },
+        data: {
+          status: 'CANCELLED',
+          cancelReason: cleanReason,
+          cancelledAt: nowIso,
+          cancelledBy,
+        },
+      });
+
+      if (shouldRefund && existing.depositVnd > 0) {
+        const wallet = await tx.wallet.findUnique({ where: { userId: existing.customerId } });
+        if (wallet) {
+          await tx.wallet.update({
+            where: { id: wallet.id },
+            data: {
+              availableBalanceVnd: { increment: existing.depositVnd },
+              pendingEscrowVnd: Math.max(0, wallet.pendingEscrowVnd - existing.depositVnd),
+              transactions: {
+                create: {
+                  type: 'REFUND',
+                  amountVnd: existing.depositVnd,
+                  description: `Hoàn 100% cọc 10% đơn đặt trước #${existing.id} do Nhà vườn hủy (${cleanReason})`,
+                  status: 'SUCCESS',
+                  referenceId: existing.id,
+                },
+              },
+            },
+          });
+        }
+      }
+
+      return updated;
+    });
+  }
+
   async confirmPreorder(id: string, method: string) {
     const existing = await this.prisma.preorder.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Không tìm thấy đơn đặt trước.');

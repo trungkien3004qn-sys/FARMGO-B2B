@@ -12,6 +12,7 @@ export function StatusBadge({ status }: StatusBadgeProps) {
     AT_HUB: { label: 'Đã nhập kho', className: 'badge-at_hub' },
     DISPATCHED: { label: 'Đang giao hàng', className: 'badge-dispatched' },
     DELIVERED: { label: 'Đã giao thành công', className: 'badge-delivered' },
+    CANCELLED: { label: 'Đã hủy bởi Nhà vườn', className: 'badge-rejected' },
     
     // Shipment status
     PENDING: { label: 'Chờ gán tuyến', className: 'badge-placed' },

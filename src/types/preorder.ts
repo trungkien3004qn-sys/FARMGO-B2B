@@ -1,5 +1,5 @@
 export type LotColor = 'gold' | 'green' | 'red';
-export type PreorderStatus = 'PENDING' | 'CONFIRMED' | 'DEPOSITED' | 'SELLER_ACCEPTED' | 'SELLER_CONFIRMED';
+export type PreorderStatus = 'PENDING' | 'CONFIRMED' | 'DEPOSITED' | 'SELLER_ACCEPTED' | 'SELLER_CONFIRMED' | 'CANCELLED';
 
 export interface NewHarvestLot {
   title: string;
@@ -32,8 +32,11 @@ export interface Preorder {
   totalVnd: number;
   depositVnd: number;
   status: PreorderStatus;
-  verification?: 'OTP' | 'QR';
+  verification?: 'OTP' | 'QR' | 'INSTANT';
   depositedAt?: string;
+  cancelReason?: string;
+  cancelledAt?: string;
+  cancelledBy?: 'SUPPLIER' | 'ADMIN' | 'SYSTEM';
 }
 
 export interface HarvestRequest {
