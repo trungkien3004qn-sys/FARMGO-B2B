@@ -25,6 +25,14 @@ export class PreordersService implements OnModuleInit {
           address: 'Thôn 2, Xã Ia Băng, Tỉnh Gia Lai',
         },
       });
+      await this.prisma.user.updateMany({
+        where: { email: 'admin@farmgo.vn' },
+        data: {
+          name: 'Quản trị sàn FARMGO',
+          companyName: 'Ban Quản Trị Sàn Giao Dịch FARMGO',
+          address: 'TP. Pleiku, Tỉnh Gia Lai',
+        },
+      });
       const existingCarrier = await this.prisma.user.findUnique({
         where: { email: 'gialai.carrier@farmgo.vn' },
       });

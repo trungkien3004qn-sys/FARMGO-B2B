@@ -39,11 +39,11 @@ async function main() {
       id: 'usr-admin-01',
       email: 'admin@farmgo.vn',
       passwordHash,
-      name: 'Ban Điều Hành Kho Hub Gia Lai',
+      name: 'Quản trị sàn FARMGO',
       role: 'ADMIN',
-      companyName: 'FARMGO HQ Logistics & Điều Phối Gia Lai',
+      companyName: 'Ban Quản Trị Sàn Giao Dịch FARMGO',
       phone: '02693899999',
-      address: 'Khu Công Nghiệp Trà Đa, TP. Pleiku, Gia Lai',
+      address: 'TP. Pleiku, Tỉnh Gia Lai',
     },
   });
 

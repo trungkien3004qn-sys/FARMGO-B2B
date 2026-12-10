@@ -11,6 +11,9 @@ const SupplierDashboard = lazy(() =>
 const CustomerMarketplace = lazy(() =>
   import('./pages/customer/CustomerMarketplace').then(m => ({ default: m.CustomerMarketplace }))
 );
+const AdminPortalApp = lazy(() =>
+  import('./pages/auth/PortalApps').then(m => ({ default: m.AdminPortalApp }))
+);
 const CarrierPortalApp = lazy(() =>
   import('./pages/auth/PortalApps').then(m => ({ default: m.CarrierPortalApp }))
 );
@@ -116,7 +119,7 @@ export default function App() {
     return (
       <Suspense fallback={<RouteFallback />}>
         <Routes>
-          <Route path="/admin/*" element={<Navigate to="/customer" replace />} />
+          <Route path="/admin/*" element={<AdminPortalApp />} />
           <Route path="/carrier/*" element={<CarrierPortalApp />} />
           <Route path="/transport/*" element={<TransportPortalApp />} />
           <Route path="*" element={<Navigate to="/customer" replace />} />

@@ -286,7 +286,7 @@ function PortalLogin({
         <Link to="/customer" className="auth-portal-brand">
           <img src="/farmgo-logo.png" alt="FARMGO" />
           <span>
-            <strong>{isTransport ? 'Express LogiHub' : 'Trung tâm điều hành HQ'}</strong>
+            <strong>{isTransport ? 'Express LogiHub' : 'Quản trị sàn FARMGO'}</strong>
             <small>{isTransport ? 'Vận chuyển nông sản B2B' : 'Quản trị hệ thống'}</small>
           </span>
         </Link>

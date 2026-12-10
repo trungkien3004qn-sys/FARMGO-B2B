@@ -56,6 +56,16 @@ const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
     phone: '0908246888',
     address: 'Bến xe Đức Long Gia Lai, 43 Lý Nam Đế, P. Trà Bá, TP. Pleiku, Gia Lai',
   },
+  {
+    id: 'usr-admin-01',
+    email: 'admin@farmgo.vn',
+    password: '123456',
+    name: 'Quản trị sàn FARMGO',
+    role: 'ADMIN',
+    companyName: 'Ban Quản Trị Sàn Giao Dịch FARMGO',
+    phone: '02693899999',
+    address: 'TP. Pleiku, Tỉnh Gia Lai',
+  },
 ];
 
 function readLocalAccounts(): StoredLocalAccount[] {
@@ -141,7 +151,6 @@ const REMOVED_LEGACY_IDS = new Set([
   'carrier-1',
   'usr-driver-02',
   'usr-driver-03',
-  'usr-admin-01',
   'usr-fertilizer-01',
   'sup-dalat-clean',
   'sup-mekong-fruit',

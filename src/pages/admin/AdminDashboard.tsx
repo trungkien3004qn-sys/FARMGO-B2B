@@ -20,13 +20,13 @@ import { LucideIcon } from '../../components/shared/LucideIcon';
 import { RoleOrderHistoryPage } from '../RoleOrderHistoryPage';
 
 const navigation = [
-  { title: 'Quản trị hệ thống', items: [
+  { title: 'Quản trị sàn', items: [
     { to: '/admin/approvals', label: 'Duyệt hồ sơ doanh nghiệp', mark: 'building' },
     { to: '/admin/products', label: 'Duyệt giá & Lô hàng', mark: 'tag' },
     { to: '/admin/suppliers', label: 'Nhà cung cấp', mark: 'sprout' },
     { to: '/admin/quality', label: 'Kiểm duyệt nhà cung cấp', mark: 'shieldCheck' },
     { to: '/admin/claims', label: 'Khiếu nại SLA 2h', mark: 'alertTriangle' },
-    { to: '/admin/shipments', label: 'Đơn hàng & Milk-Run', mark: 'truck' },
+    { to: '/admin/orders', label: 'Quản lý đơn hàng', mark: 'clipboardList' },
     { to: '/admin/history', label: 'Lịch sử đơn hàng', mark: 'clock' },
     { to: '/admin/finance', label: 'Đối soát & Quỹ Sàn', mark: 'wallet' },
   ] },
@@ -49,9 +49,9 @@ export function AdminDashboard({ displayName, onSignOut }: { displayName: string
 
   return <HubProductPhotos><div className="freso-admin-shell">
     <a className="portal-skip-link" href="#admin-main">Đến nội dung chính</a><aside className="admin-console-sidebar" data-open={menuOpen}>
-      <div className="admin-console-brand"><img className="admin-console-logo" src="/farmgo-logo.png" alt="FARMGO"/><span><strong>Trung tâm điều hành <b>HQ</b></strong><small>FARMGO B2B Hub</small></span></div>
+      <div className="admin-console-brand"><img className="admin-console-logo" src="/farmgo-logo.png" alt="FARMGO"/><span><strong>Quản trị sàn <b>FARMGO</b></strong><small>Quản lý sàn giao dịch B2B</small></span></div>
       <button className="portal-menu-toggle" type="button" aria-expanded={menuOpen} aria-controls="admin-navigation" onClick={() => setMenuOpen(open => !open)}><AppIcon name={menuOpen ? 'close' : 'menu'}/>{menuOpen ? 'Đóng menu' : 'Điều hướng'}</button>
-      <div className="admin-console-profile"><span className="admin-profile-avatar">{displayName.slice(0, 1).toUpperCase()}</span><span className="admin-profile-copy"><strong>{displayName}</strong><small>Head of Operations & QC</small></span><i/></div>
+      <div className="admin-console-profile"><span className="admin-profile-avatar">{displayName.slice(0, 1).toUpperCase()}</span><span className="admin-profile-copy"><strong>{displayName}</strong><small>Quản trị sàn</small></span><i/></div>
       <nav id="admin-navigation" aria-label="Điều hướng Admin" className="admin-console-nav">
         {navigation.map(group => <section key={group.title} className="admin-nav-group">
           <h2>{group.title}</h2>
@@ -67,7 +67,7 @@ export function AdminDashboard({ displayName, onSignOut }: { displayName: string
       </div>
     </aside>
     <section className="admin-console-main">
-      <header className="admin-console-topbar"><div className="admin-topbar-inner"><div className="admin-topbar-crumb"><span><LucideIcon name="zap" size={13} /> CENTRAL SYSTEM</span><i>/</i><strong>{title}</strong></div><AdminTopbarActions/></div></header>
+      <header className="admin-console-topbar"><div className="admin-topbar-inner"><div className="admin-topbar-crumb"><span><LucideIcon name="zap" size={13} /> QUẢN TRỊ SÀN</span><i>/</i><strong>{title}</strong></div><AdminTopbarActions/></div></header>
       <main className="admin-console-content" id="admin-main" tabIndex={-1}><div className="admin-page-wrapper"><Routes>
         <Route path="finance" element={<FinancePage/>}/><Route path="claims" element={<ClaimsPage/>}/>
         <Route path="quality" element={<QualityPage/>}/><Route path="approvals" element={<ApprovalsPage/>}/>

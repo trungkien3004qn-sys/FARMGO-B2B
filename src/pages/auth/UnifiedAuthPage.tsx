@@ -226,8 +226,8 @@ export function UnifiedAuthPage({
       desc: 'Thực hiện các chuyến đã được ĐVVC điều phối, xác nhận từng mốc kèm ảnh, video, GPS và đồng xác nhận OTP.',
     },
     ADMIN: {
-      title: 'Ban điều hành hệ thống sàn FARMGO',
-      desc: 'Thẩm định hồ sơ nhà vườn 4 lớp, điều phối đơn hàng, kiểm soát sản lượng và đối soát ví Escrow.',
+      title: 'Quản trị sàn FARMGO',
+      desc: 'Thẩm định hồ sơ nhà vườn 4 lớp, duyệt giá & lô hàng, xử lý khiếu nại và đối soát tài chính sàn.',
     },
   };
 
@@ -236,6 +236,7 @@ export function UnifiedAuthPage({
     { role: 'SUPPLIER', icon: 'leaf', label: 'Nhà vườn / HTX', description: 'Đăng bán & xác minh 4 lớp' },
     { role: 'CARRIER', icon: 'truck', label: 'Đơn vị vận chuyển', description: 'Nhận đơn & điều phối tài xế' },
     { role: 'DRIVER', icon: 'truck', label: 'Tài xế', description: 'Chạy tuyến & xác nhận mốc' },
+    { role: 'ADMIN', icon: 'shield', label: 'Quản trị sàn', description: 'Thẩm định & đối soát' },
   ];
 
   return (
