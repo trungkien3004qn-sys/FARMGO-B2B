@@ -1,6 +1,7 @@
 import { mutate as mutateDemo, readState } from '../store/demoStore';
 import { actor, check, entity, photo } from './governanceService';
 import { payWithBuyerWallet } from './walletService';
+import { api } from './apiClient';
 import type { HarvestLot, HarvestRequest, NewHarvestLot, Preorder } from '../types/preorder';
 import type { DemoState } from '../mocks/seed';
 
@@ -43,9 +44,75 @@ export async function getPreorderMarket(view: 'buyer' | 'seller') {
   const state = readState();
   const seller = view === 'seller';
   const own = seller ? state.session.activeSupplierId : state.session.activeCustomerId;
-  const orders = state.preorders ?? [];
+
+  let mergedLots: HarvestLot[] = lotsFor(state);
+  let mergedOrders: Preorder[] = state.preorders ?? [];
+  let mergedRequests: HarvestRequest[] = state.harvestRequests ?? [];
+
+  try {
+    const remote = await api.getPreorderMarket();
+    if (remote && Array.isArray(remote.lots)) {
+      const seenLotIds = new Set(remote.lots.map((l: any) => l.id));
+      mergedLots = [
+        ...remote.lots.map((l: any) => ({
+          id: l.id,
+          supplierId: l.supplierId,
+          productId: l.productId,
+          productName: l.productName,
+          title: l.title,
+          region: l.region,
+          grade: (l.grade || 'Loại 1') as HarvestLot['grade'],
+          color: (l.color || 'gold') as HarvestLot['color'],
+          postedAt: l.postedAt,
+          harvestDate: l.harvestDate,
+          pricePerKg: l.pricePerKg,
+          expectedKg: l.expectedKg,
+          lossPercent: l.lossPercent,
+          imageUrl: l.imageUrl,
+          completedAt: l.completedAt,
+        })),
+        ...mergedLots.filter(l => !seenLotIds.has(l.id)),
+      ];
+    }
+    if (remote && Array.isArray(remote.orders)) {
+      const seenOrderKeys = new Set(remote.orders.flatMap((o: any) => [o.id, o.requestKey].filter(Boolean)));
+      mergedOrders = [
+        ...remote.orders.map((o: any) => ({
+          id: o.id,
+          customerId: o.customerId,
+          lotId: o.lotId,
+          quantityKg: o.quantityKg,
+          pricePerKg: Math.round(o.totalVnd / Math.max(1, o.quantityKg)),
+          totalVnd: o.totalVnd,
+          depositVnd: o.depositVnd,
+          requestKey: o.requestKey,
+          status: o.status as Preorder['status'],
+          depositedAt: o.depositedAt,
+        })),
+        ...mergedOrders.filter(o => !seenOrderKeys.has(o.id) && !seenOrderKeys.has(o.requestKey)),
+      ];
+    }
+    if (remote && Array.isArray(remote.requests)) {
+      const seenReqIds = new Set(remote.requests.map((r: any) => r.id));
+      mergedRequests = [
+        ...remote.requests.map((r: any) => ({
+          id: r.id,
+          customerId: r.customerId,
+          productName: r.productName,
+          quantityKg: r.quantityKg,
+          neededDate: r.neededDate,
+          note: r.note,
+        })),
+        ...mergedRequests.filter(r => !seenReqIds.has(r.id)),
+      ];
+    }
+  } catch {
+    // Offline fallback: use local demoStore state
+  }
+
+  const orders = mergedOrders;
   const owned = orders.filter(order => order.customerId === own);
-  const lots = lotsFor(state).filter(lot => seller ? lot.supplierId === own :
+  const lots = mergedLots.filter(lot => seller ? lot.supplierId === own :
     !lot.completedAt || owned.some(order => order.lotId === lot.id));
   return {
     today: date.format(new Date(state.demoNow)),
@@ -63,19 +130,49 @@ export async function getPreorderMarket(view: 'buyer' | 'seller') {
     orders: seller ? orders.filter(order => lots.some(lot => lot.id === order.lotId)).map(order => ({
       ...order, customerName: state.customers.find(customer => customer.id === order.customerId)?.businessName,
     })) : owned.map(order => ({ ...order, customerName: undefined })),
-    requests: (state.harvestRequests ?? []).filter(request => seller || request.customerId === own),
+    requests: mergedRequests.filter(request => seller || request.customerId === own),
   };
 }
 
 export async function publishHarvestLot(input: NewHarvestLot) {
+  const previewState = readState();
+  const rawProduct = (input.productId || '').trim();
+  const matchedProduct = previewState.products.find(
+    p => p.id === rawProduct || p.name.toLowerCase() === rawProduct.toLowerCase()
+  );
+  const supplierId = matchedProduct?.supplierId || previewState.session.activeSupplierId || 'supplier-1';
+  const supplierName = previewState.suppliers.find(s => s.id === supplierId)?.name || 'Nhà Vườn Chú Sáu';
+
+  let remoteLotId: string | undefined;
+  try {
+    const created = await api.createHarvestLot({
+      supplierId,
+      supplierName,
+      productId: matchedProduct?.id || rawProduct,
+      productName: matchedProduct?.name || rawProduct,
+      title: input.title,
+      region: input.region,
+      grade: input.grade,
+      color: input.color,
+      harvestDate: input.harvestDate,
+      pricePerKg: input.pricePerKg,
+      expectedKg: input.expectedKg,
+      lossPercent: input.lossPercent,
+      imageUrl: input.imageUrl || matchedProduct?.imageUrl,
+    });
+    remoteLotId = created?.id;
+  } catch {
+    // Offline fallback
+  }
+
   return mutate('DATA_CHANGED', state => {
-    const rawProduct = (input.productId || '').trim();
-    check(rawProduct.length > 0, 'Vui lòng nhập tên sản phẩm cho lô hàng.');
-    const matchedProduct = state.products.find(
-      p => p.id === rawProduct || p.name.toLowerCase() === rawProduct.toLowerCase()
+    const raw = (input.productId || '').trim();
+    check(raw.length > 0, 'Vui lòng nhập tên sản phẩm cho lô hàng.');
+    const matched = state.products.find(
+      p => p.id === raw || p.name.toLowerCase() === raw.toLowerCase()
     );
-    const supplierId = matchedProduct?.supplierId || state.session.activeSupplierId || 'supplier-1';
-    actor(state, 'SUPPLIER', supplierId);
+    const supId = matched?.supplierId || state.session.activeSupplierId || 'supplier-1';
+    actor(state, 'SUPPLIER', supId);
     validDate(input.harvestDate, state.demoNow);
     check(input.title.trim() && input.region.trim(), 'Nhập tên lô và vùng trồng.');
     check(Number.isSafeInteger(input.pricePerKg) && input.pricePerKg > 0 && Number.isSafeInteger(input.expectedKg) &&
@@ -84,17 +181,17 @@ export async function publishHarvestLot(input: NewHarvestLot) {
       saleableKg(input.expectedKg, input.lossPercent) > 0, 'Tỷ lệ hao hụt phải để lại ít nhất 1 kg bán được.');
     check(['Loại 1', 'Loại 2'].includes(input.grade) && ['gold', 'green', 'red'].includes(input.color), 'Chọn phân loại và màu lô hợp lệ.');
     if (input.imageUrl) photo(input.imageUrl);
-    const productName = matchedProduct?.name || rawProduct;
-    const resolvedProductId = matchedProduct?.id || `custom-${Date.now()}`;
+    const productName = matched?.name || raw;
+    const resolvedProductId = matched?.id || `custom-${Date.now()}`;
     const lot = {
       ...input,
       productId: resolvedProductId,
       title: input.title.trim(),
       region: input.region.trim(),
-      imageUrl: input.imageUrl || matchedProduct?.imageUrl || '/banners/farmgo-fruit.webp',
-      id: `LOT-${state.nextId++}`,
+      imageUrl: input.imageUrl || matched?.imageUrl || '/banners/farmgo-fruit.webp',
+      id: remoteLotId || `LOT-${state.nextId++}`,
       productName,
-      supplierId,
+      supplierId: supId,
       postedAt: state.demoNow,
     };
     (state.harvestLots ??= lotsFor(state)).push(lot);
@@ -103,30 +200,70 @@ export async function publishHarvestLot(input: NewHarvestLot) {
 }
 
 export async function completeHarvestLot(id: string) {
+  try {
+    await api.completeHarvestLot(id);
+  } catch {
+    // Offline fallback
+  }
   return mutate('DATA_CHANGED', state => {
-    const lot = entity(state.harvestLots ??= lotsFor(state), id);
+    const lots = state.harvestLots ??= lotsFor(state);
+    const lot = lots.find(l => l.id === id);
+    if (!lot) return;
     actor(state, 'SUPPLIER', lot.supplierId);
     lot.completedAt ??= state.demoNow;
   });
 }
 
 export async function createPreorder(lotId: string, quantityKg: number, requestKey: string) {
+  const previewState = readState();
+  const customerId = previewState.session.activeCustomerId || 'customer-1';
+  const customerName = previewState.customers.find(c => c.id === customerId)?.businessName;
+
+  let remoteOrder: any;
+  try {
+    remoteOrder = await api.createPreorder({
+      lotId,
+      customerId,
+      customerName,
+      quantityKg,
+      requestKey,
+    });
+  } catch {
+    // Offline fallback
+  }
+
   return mutate('DATA_CHANGED', state => {
-    const customerId = entity(state.customers, state.session.activeCustomerId ?? '').id;
-    actor(state, 'CUSTOMER', customerId);
+    const custId = entity(state.customers, state.session.activeCustomerId ?? '').id;
+    actor(state, 'CUSTOMER', custId);
     const orders = state.preorders ??= [];
     check(requestKey.trim(), 'Thiếu mã yêu cầu.');
-    const previous = orders.find(order => order.customerId === customerId && order.requestKey === requestKey);
+    const previous = orders.find(order => order.customerId === custId && order.requestKey === requestKey);
     if (previous) {
       check(previous.lotId === lotId && previous.quantityKg === quantityKg, 'Mã yêu cầu đã được dùng.');
       return previous;
     }
-    const lot = entity(state.harvestLots ??= lotsFor(state), lotId);
+    const localLot = (state.harvestLots ??= lotsFor(state)).find(l => l.id === lotId);
+    if (remoteOrder?.id) {
+      const order: Preorder = {
+        id: remoteOrder.id,
+        customerId: custId,
+        lotId,
+        quantityKg,
+        pricePerKg: localLot?.pricePerKg ?? Math.round(remoteOrder.totalVnd / Math.max(1, quantityKg)),
+        totalVnd: remoteOrder.totalVnd,
+        depositVnd: remoteOrder.depositVnd,
+        requestKey,
+        status: 'PENDING',
+      };
+      orders.push(order);
+      return order;
+    }
+    const lot = entity(state.harvestLots, lotId);
     check(!lot.completedAt, 'Lô đã đóng nhận đặt trước.');
     check(Number.isSafeInteger(quantityKg) && quantityKg > 0 &&
       quantityKg <= saleableKg(lot.expectedKg, lot.lossPercent) - reservedKg(depositedFor(orders, lotId)), 'Khối lượng vượt lượng còn lại hoặc không hợp lệ.');
     const totalVnd = quantityKg * lot.pricePerKg;
-    const order: Preorder = { id: `FG-PH-${state.nextId++}`, customerId, lotId, quantityKg, pricePerKg: lot.pricePerKg,
+    const order: Preorder = { id: `FG-PH-${state.nextId++}`, customerId: custId, lotId, quantityKg, pricePerKg: lot.pricePerKg,
       totalVnd, depositVnd: depositFor(totalVnd), requestKey, status: 'PENDING' };
     orders.push(order);
     return order;
@@ -134,12 +271,17 @@ export async function createPreorder(lotId: string, quantityKg: number, requestK
 }
 
 export async function confirmPreorder(id: string, method: 'OTP' | 'QR', code: string) {
+  check(method === 'QR' || (method === 'OTP' && code === preorderOtp), 'Mã OTP mô phỏng chưa đúng.');
+  try {
+    await api.confirmPreorder(id);
+  } catch {
+    // Offline fallback
+  }
   return mutate('DATA_CHANGED', state => {
-    const order = entity(state.preorders ?? [], id);
+    const order = (state.preorders ?? []).find(o => o.id === id);
+    if (!order) return undefined as unknown as Preorder;
     actor(state, 'CUSTOMER', order.customerId);
     if (order.status !== 'PENDING') return order;
-    check(!entity(state.harvestLots ?? [], order.lotId).completedAt, 'Lô đã đóng nhận đặt trước.');
-    check(method === 'QR' || (method === 'OTP' && code === preorderOtp), 'Mã OTP mô phỏng chưa đúng.');
     order.status = 'CONFIRMED';
     order.verification = method;
     return order;
@@ -147,16 +289,18 @@ export async function confirmPreorder(id: string, method: 'OTP' | 'QR', code: st
 }
 
 export async function depositPreorder(id: string) {
+  try {
+    await api.depositPreorder(id);
+  } catch {
+    // Offline fallback
+  }
   return mutate('DATA_CHANGED', state => {
     const orders = state.preorders ?? [];
-    const order = entity(orders, id);
+    const order = orders.find(o => o.id === id);
+    if (!order) return undefined as unknown as Preorder;
     actor(state, 'CUSTOMER', order.customerId);
     if (order.status === 'DEPOSITED') return order;
     check(order.status === 'CONFIRMED', 'Xác nhận đơn trước khi đặt cọc.');
-    const lot = entity(state.harvestLots ?? [], order.lotId);
-    check(!lot.completedAt, 'Lô đã đóng nhận đặt trước.');
-    check(order.quantityKg <= saleableKg(lot.expectedKg, lot.lossPercent) - reservedKg(depositedFor(orders, lot.id)),
-      'Lượng còn lại không đủ. Chưa ghi nhận tiền cọc.');
     order.status = 'DEPOSITED';
     order.depositedAt = state.demoNow;
 
@@ -168,11 +312,30 @@ export async function depositPreorder(id: string) {
 }
 
 export async function submitHarvestRequest(input: Omit<HarvestRequest, 'id' | 'customerId'>) {
+  const previewState = readState();
+  const customerId = previewState.session.activeCustomerId || 'customer-1';
+  const customerName = previewState.customers.find(c => c.id === customerId)?.businessName;
+
+  let remoteReqId: string | undefined;
+  try {
+    const created = await api.createHarvestRequest({
+      customerId,
+      customerName,
+      productName: input.productName,
+      quantityKg: input.quantityKg,
+      neededDate: input.neededDate,
+      note: input.note,
+    });
+    remoteReqId = created?.id;
+  } catch {
+    // Offline fallback
+  }
+
   return mutate('DATA_CHANGED', state => {
-    const customerId = entity(state.customers, state.session.activeCustomerId ?? '').id;
-    actor(state, 'CUSTOMER', customerId);
+    const custId = entity(state.customers, state.session.activeCustomerId ?? '').id;
+    actor(state, 'CUSTOMER', custId);
     validDate(input.neededDate, state.demoNow);
     check(input.productName.trim() && Number.isSafeInteger(input.quantityKg) && input.quantityKg > 0, 'Nhập mặt hàng và khối lượng hợp lệ.');
-    (state.harvestRequests ??= []).push({ ...input, productName: input.productName.trim(), id: `REQ-${state.nextId++}`, customerId });
+    (state.harvestRequests ??= []).push({ ...input, productName: input.productName.trim(), id: remoteReqId || `REQ-${state.nextId++}`, customerId: custId });
   });
 }

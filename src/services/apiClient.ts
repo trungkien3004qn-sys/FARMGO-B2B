@@ -109,7 +109,7 @@ export const api = {
   // 1. Kiểm tra trạng thái Backend
   async checkHealth(): Promise<boolean> {
     try {
-      const res = await fetch(`${API_BASE_URL}/products`, { method: 'GET', signal: AbortSignal.timeout(1500) });
+      const res = await fetch(`${API_BASE_URL}/products`, { method: 'GET', signal: AbortSignal.timeout(5000) });
       return res.ok;
     } catch {
       return false;
@@ -294,6 +294,50 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(config),
       signal: AbortSignal.timeout(3000),
+    });
+  },
+
+  // 9. Đăng bán trước thu hoạch (Pre-harvest Lots, Preorders & Requests)
+  async getPreorderMarket(): Promise<{ lots: any[]; orders: any[]; requests: any[] }> {
+    return request('/preorders/market');
+  },
+
+  async createHarvestLot(lotData: any): Promise<any> {
+    return request('/preorders/lots', {
+      method: 'POST',
+      body: JSON.stringify(lotData),
+    });
+  },
+
+  async completeHarvestLot(id: string): Promise<any> {
+    return request(`/preorders/lots/${encodeURIComponent(id)}/complete`, {
+      method: 'PATCH',
+    });
+  },
+
+  async createPreorder(orderData: any): Promise<any> {
+    return request('/preorders/orders', {
+      method: 'POST',
+      body: JSON.stringify(orderData),
+    });
+  },
+
+  async confirmPreorder(id: string): Promise<any> {
+    return request(`/preorders/orders/${encodeURIComponent(id)}/confirm`, {
+      method: 'PATCH',
+    });
+  },
+
+  async depositPreorder(id: string): Promise<any> {
+    return request(`/preorders/orders/${encodeURIComponent(id)}/deposit`, {
+      method: 'PATCH',
+    });
+  },
+
+  async createHarvestRequest(reqData: any): Promise<any> {
+    return request('/preorders/requests', {
+      method: 'POST',
+      body: JSON.stringify(reqData),
     });
   },
 };

@@ -96,10 +96,21 @@ export function CarrierDashboard({
     const unsubDemo = subscribeDemoData(() => void loadData());
     const unsubJourney = subscribeOrderJourneys(() => setJourneyTick(t => t + 1));
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    const syncTimer = window.setInterval(() => {
+      void loadData();
+      void syncAllJourneysFromBackend();
+    }, 5000);
+    const onFocus = () => {
+      void loadData();
+      void syncAllJourneysFromBackend();
+    };
+    window.addEventListener('focus', onFocus);
     return () => {
       unsubDemo();
       unsubJourney();
       window.clearInterval(timer);
+      window.clearInterval(syncTimer);
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
 

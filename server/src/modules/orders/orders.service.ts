@@ -107,6 +107,30 @@ export class OrdersService {
         },
       });
 
+      // e. Khởi tạo sẵn Hành trình 7 mốc (OrderJourney) để các máy đồng bộ tức thì
+      const milestoneKeys = [
+        'SELLER_PACKING',
+        'CARRIER_DISPATCHED',
+        'DRIVER_ACCEPTED',
+        'PICKED_UP',
+        'IN_TRANSIT',
+        'DELIVERED',
+        'COMPLETED',
+      ];
+      await tx.orderJourney.create({
+        data: {
+          orderCode: order.orderCode,
+          placedAt: order.createdAt,
+          carrierWaitExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
+          milestones: {
+            create: milestoneKeys.map((key, idx) => ({
+              milestoneKey: key,
+              stepNumber: idx + 1,
+            })),
+          },
+        },
+      });
+
       return {
         message: 'Đặt đơn và thanh toán ký quỹ thành công vào Database',
         order,

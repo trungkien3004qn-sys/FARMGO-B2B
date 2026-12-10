@@ -524,12 +524,15 @@ export async function syncAllJourneysFromBackend(): Promise<void> {
     const list = (await res.json()) as OrderJourneyState[];
     if (!Array.isArray(list) || !list.length) return;
     const all = readAllJourneys();
+    const before = JSON.stringify(all);
     for (const item of list) {
       if (item?.orderId && item?.milestones) {
         all[normalizeOrderId(item.orderId)] = item;
       }
     }
-    writeAllJourneys(all);
+    if (JSON.stringify(all) !== before) {
+      writeAllJourneys(all);
+    }
   } catch {
     // Offline fallback
   }

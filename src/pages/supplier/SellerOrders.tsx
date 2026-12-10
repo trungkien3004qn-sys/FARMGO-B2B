@@ -67,7 +67,19 @@ export function SellerOrders() {
 
   useEffect(() => {
     void syncAllJourneysFromBackend();
-    return subscribeOrderJourneys(() => setJourneyRev(r => r + 1));
+    const unsub = subscribeOrderJourneys(() => setJourneyRev(r => r + 1));
+    const syncTimer = window.setInterval(() => {
+      void syncAllJourneysFromBackend();
+    }, 5000);
+    const onFocus = () => {
+      void syncAllJourneysFromBackend();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      unsub();
+      window.clearInterval(syncTimer);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
   const s = useDemoData(async () => {
     const session = await api.getDemoSession();
@@ -108,7 +120,10 @@ export function SellerOrders() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <button
             type="button"
-            onClick={() => void s.refresh()}
+            onClick={() => {
+              void syncAllJourneysFromBackend();
+              void s.refresh();
+            }}
             style={{
               cursor: 'pointer',
               padding: '6px 12px',

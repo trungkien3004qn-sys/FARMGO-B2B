@@ -1,8 +1,8 @@
 // FARMGO B2B Enterprise Database Schema
-// Optimized for zero-config SQLite development, switchable to PostgreSQL via env
+// Configured for Supabase PostgreSQL (cloud persistence & cross-device sync)
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -374,6 +374,62 @@ model SupplierProfileRecord {
   updatedAt    DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id])
+}
+
+// 13. ĐĂNG BÁN TRƯỚC THU HOẠCH (PRE-HARVEST LOTS, PREORDERS & REQUESTS)
+model HarvestLot {
+  id               String     @id @default(uuid())
+  lotCode          String     @unique
+  supplierId       String
+  supplierName     String
+  productId        String
+  productName      String
+  title            String
+  region           String
+  grade            String     @default("Loại 1")
+  color            String     @default("gold")
+  postedAt         DateTime   @default(now())
+  harvestDate      String
+  pricePerKg       Int
+  expectedKg       Int
+  lossPercent      Int        @default(10)
+  sellerDepositVnd Int        @default(0)
+  imageUrl         String?
+  completedAt      DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  preorders        Preorder[]
+}
+
+model Preorder {
+  id           String     @id @default(uuid())
+  preorderCode String     @unique
+  lotId        String
+  customerId   String
+  customerName String?
+  requestKey   String     @unique
+  quantityKg   Int
+  totalVnd     Int
+  depositVnd   Int
+  status       String     @default("PENDING") // PENDING | CONFIRMED | DEPOSITED
+  placedAt     DateTime   @default(now())
+  confirmedAt  DateTime?
+  depositedAt  DateTime?
+
+  lot          HarvestLot @relation(fields: [lotId], references: [id], onDelete: Cascade)
+}
+
+model HarvestRequest {
+  id           String   @id @default(uuid())
+  requestCode  String   @unique
+  customerId   String
+  customerName String?
+  productName  String
+  quantityKg   Int
+  neededDate   String
+  note         String?
+  createdAt    DateTime @default(now())
 }
 
 

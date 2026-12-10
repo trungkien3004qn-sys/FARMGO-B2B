@@ -98,6 +98,30 @@ if (typeof window !== 'undefined') {
   });
 }
 export function readState(): DemoState { return structuredClone(current()); }
+export function syncOrdersIntoStore(dbOrders: DemoState['orders']): void {
+  if (!dbOrders.length) return;
+  const live = current();
+  let changed = false;
+  for (const dbo of dbOrders) {
+    const idx = live.orders.findIndex(
+      o => o.id === dbo.id || (o.paymentRequestKey && o.paymentRequestKey === dbo.paymentRequestKey)
+    );
+    if (idx >= 0) {
+      const merged = { ...live.orders[idx], ...dbo };
+      if (JSON.stringify(live.orders[idx]) !== JSON.stringify(merged)) {
+        live.orders[idx] = merged;
+        changed = true;
+      }
+    } else {
+      live.orders.unshift(dbo);
+      changed = true;
+    }
+  }
+  if (changed) {
+    storage()?.setItem(KEY, JSON.stringify(live));
+    state = live;
+  }
+}
 export function mutate<T>(type: DemoDataEvent['type'], action: (draft: DemoState) => T, reloadSaved = false): T {
   if (reloadSaved) {
     const saved = storage()?.getItem(KEY);

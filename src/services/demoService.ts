@@ -6,7 +6,7 @@ export * from './pricingService';
 import { syncAllPricingLotsFromBackend } from './pricingService';
 import type * as T from '../types/index';
 import { createSeed, shippingFees, type DemoState } from '../mocks/seed';
-import { mutate, readState, subscribe } from '../store/demoStore';
+import { mutate, readState, subscribe, syncOrdersIntoStore } from '../store/demoStore';
 import { updateGreenCheckout } from './greenService';
 import { api } from './apiClient';
 import { distributeEscrowSettlement } from './walletService';
@@ -777,17 +777,10 @@ export async function getAllOrders(): Promise<T.Order[]> {
         };
       });
 
-      // Đồng bộ đơn hàng từ database vào state.orders để các hàm local không bị lỗi NOT_FOUND
-      for (const dbo of dbMapped) {
-        const idx = state.orders.findIndex(o => o.id === dbo.id || (o.paymentRequestKey && o.paymentRequestKey === dbo.paymentRequestKey));
-        if (idx >= 0) {
-          state.orders[idx] = { ...state.orders[idx], ...dbo };
-        } else {
-          state.orders.unshift(dbo);
-        }
-      }
+      // Đồng bộ đơn hàng từ database vào demoStore để các hàm local không bị lỗi NOT_FOUND
+      syncOrdersIntoStore(dbMapped);
 
-      // Đưa các đơn hàng thật từ SQLite dev.db lên đầu danh sách
+      // Đưa các đơn hàng thật từ Database lên đầu danh sách
       const seenKeys = new Set(dbMapped.flatMap(d => [d.paymentRequestKey, d.id].filter(Boolean) as string[]));
       const remainingLocal = localOrders.filter(o => !seenKeys.has(o.id) && (!o.paymentRequestKey || !seenKeys.has(o.paymentRequestKey)));
       return [...dbMapped, ...remainingLocal];

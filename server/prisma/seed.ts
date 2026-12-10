@@ -7,6 +7,9 @@ async function main() {
   console.log('🌱 Bắt đầu thiết lập cơ sở dữ liệu thực tế cho FARMGO B2B Enterprise...');
 
   // 1. Xóa toàn bộ đơn hàng, lịch sử hành trình, đánh giá, hồ sơ và tài khoản cũ
+  await prisma.preorder.deleteMany();
+  await prisma.harvestLot.deleteMany();
+  await prisma.harvestRequest.deleteMany();
   await prisma.milestoneMedia.deleteMany();
   await prisma.orderMilestone.deleteMany();
   await prisma.orderJourney.deleteMany();
