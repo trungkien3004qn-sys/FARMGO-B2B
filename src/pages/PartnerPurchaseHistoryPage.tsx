@@ -173,7 +173,6 @@ export function PartnerPurchaseHistoryPage() {
     return {
       id: matched?.id || resolvedBuyerId,
       name: matched?.name || CANONICAL_ACCOUNTS.BUYER.name,
-      companyName: matched?.companyName || CANONICAL_ACCOUNTS.BUYER.name,
       phone: matched?.phone || CANONICAL_ACCOUNTS.BUYER.phone,
       address: matched?.address || CANONICAL_ACCOUNTS.BUYER.address,
     };
@@ -270,155 +269,66 @@ export function PartnerPurchaseHistoryPage() {
 
   return (
     <section className="pph-page">
-      <div className="pph-toolbar">
-        <div className="pph-toolbar-left">
-          <Link to="/order-history" className="btn-secondary pph-action-btn">
-            <LucideIcon name="chevronLeft" size={16} /> Kho hồ sơ đơn hàng
-          </Link>
-          <Link to={`/farm/${encodeURIComponent(supplierInfo.id)}`} className="btn-secondary pph-action-btn">
-            <LucideIcon name="leaf" size={15} /> Hồ sơ {supplierInfo.name}
-          </Link>
+      {/* Header gọn cho trải nghiệm quét QR trên điện thoại: thấy ngay tên đối tác + thống kê + danh sách đơn */}
+      <header className="pph-header-card">
+        <div className="pph-header-top">
+          <span className="pph-live-tag">
+            <LucideIcon name="shieldCheck" size={14} /> Truy xuất đơn hàng FARMGO
+          </span>
+          <div className="pph-header-actions">
+            <button
+              type="button"
+              className="pph-icon-btn"
+              onClick={() => void loadFromSupabase()}
+              disabled={loading}
+              title="Đồng bộ dữ liệu mới nhất"
+              aria-label="Đồng bộ dữ liệu mới nhất"
+            >
+              <LucideIcon name="refreshCw" size={15} />
+            </button>
+            <button
+              type="button"
+              className="pph-qr-pill-btn"
+              onClick={() => setShowQrModal(true)}
+            >
+              <LucideIcon name="qrCode" size={15} /> Mã QR / In tem
+            </button>
+          </div>
         </div>
-        <div className="pph-toolbar-right">
-          <button
-            type="button"
-            className="btn-secondary pph-action-btn"
-            onClick={() => void loadFromSupabase()}
-            disabled={loading}
-          >
-            <LucideIcon name="refreshCw" size={15} /> {loading ? 'Đang đồng bộ...' : 'Đồng bộ Supabase'}
-          </button>
-          <button
-            type="button"
-            className="btn-primary pph-action-btn"
-            onClick={() => setShowQrModal(true)}
-          >
-            <LucideIcon name="qrCode" size={16} /> Mở mã QR lớn / In tem
-          </button>
-        </div>
-      </div>
 
-      <div className="pph-top-layout">
-        <header className="pph-hero-card">
-          <div className="pph-source-row">
-            <span className="pph-live-tag">
-              <LucideIcon name="shieldCheck" size={14} /> Dữ liệu đối chiếu trực tiếp từ Supabase
-            </span>
-            {lastSyncedAt && (
-              <span className="pph-sync-time">Cập nhật: {formatDateTime(lastSyncedAt)}</span>
-            )}
+        <h1 className="pph-title">
+          Lịch sử đơn hàng: {buyerInfo.name} &amp; {supplierInfo.name}
+        </h1>
+
+        <dl className="pph-metrics-row" aria-label="Tổng hợp đơn hàng">
+          <div className="pph-metric-item">
+            <dt>Tổng đơn</dt>
+            <dd>{summary.orderCount} đơn</dd>
           </div>
-
-          <h1 className="pph-title">
-            Lịch sử mua hàng: {buyerInfo.name} &amp; {supplierInfo.name}
-          </h1>
-          <p className="pph-lead">
-            Trang truy xuất công khai dành cho đối tác F&amp;B và thực khách quét mã QR tại quán,
-            hiển thị toàn bộ đơn hàng thực tế đã giao dịch giữa hai bên trên hệ thống FARMGO B2B.
-          </p>
-
-          <div className="pph-partners-strip">
-            <div className="pph-partner-box">
-              <span className="pph-partner-role">
-                <LucideIcon name="store" size={14} /> Bên mua (F&amp;B)
-              </span>
-              <strong>{buyerInfo.name}</strong>
-              <p className="pph-partner-meta">
-                <LucideIcon name="mapPin" size={13} /> {buyerInfo.address}
-              </p>
-              <p className="pph-partner-meta">
-                <LucideIcon name="phone" size={13} /> {buyerInfo.phone}
-              </p>
-            </div>
-
-            <div className="pph-partner-box">
-              <span className="pph-partner-role">
-                <LucideIcon name="leaf" size={14} /> Nhà cung ứng vùng trồng
-              </span>
-              <strong>{supplierInfo.name}</strong>
-              <p className="pph-partner-meta">
-                <LucideIcon name="mapPin" size={13} /> {supplierInfo.address}
-              </p>
-              <p className="pph-partner-meta">
-                <LucideIcon name="phone" size={13} /> {supplierInfo.phone}
-              </p>
-            </div>
+          <div className="pph-metric-item">
+            <dt>Sản lượng</dt>
+            <dd>{summary.totalKg.toLocaleString('vi-VN')} kg</dd>
           </div>
-
-          <dl className="pph-metrics-row" aria-label="Thống kê lịch sử mua hàng">
-            <div className="pph-metric-item">
-              <dt>Tổng đơn giao dịch</dt>
-              <dd>{summary.orderCount} đơn</dd>
-            </div>
-            <div className="pph-metric-item">
-              <dt>Tổng sản lượng</dt>
-              <dd>{summary.totalKg.toLocaleString('vi-VN')} kg</dd>
-            </div>
-            <div className="pph-metric-item">
-              <dt>Tổng giá trị</dt>
-              <dd>{formatVnd(summary.totalVnd)}</dd>
-            </div>
-            <div className="pph-metric-item">
-              <dt>Đơn gần nhất</dt>
-              <dd className="pph-metric-date">
-                {summary.latestOrderDate ? formatDateTime(summary.latestOrderDate) : 'Chưa có'}
-              </dd>
-            </div>
-          </dl>
-        </header>
-
-        <aside className="pph-qr-panel" aria-label="Mã QR truy xuất lịch sử mua hàng">
-          <div className="pph-qr-panel-head">
-            <h2>Mã QR Lịch sử mua hàng</h2>
-            <p>
-              Quét bằng camera điện thoại hoặc Zalo để mở trực tiếp lịch sử nhập hàng của{' '}
-              <strong>{buyerInfo.name}</strong> từ <strong>{supplierInfo.name}</strong>.
-            </p>
+          <div className="pph-metric-item">
+            <dt>Tổng giá trị</dt>
+            <dd>{formatVnd(summary.totalVnd)}</dd>
           </div>
-
-          <SmartQrCode
-            url={qrTargetUrl}
-            farmName={qrLabelTitle}
-            size={210}
-            badgeText="LỊCH SỬ MUA HÀNG ĐỐI TÁC"
-            calloutTitle="QUÉT MÃ XEM LỊCH SỬ NHẬP NÔNG SẢN"
-            calloutSubtitle={`Đối chiếu trực tiếp các đợt nhập hàng giữa ${buyerInfo.name} và ${supplierInfo.name} trên FARMGO.`}
-            footerNote="Mã QR truy xuất minh bạch FARMGO B2B · Đồng bộ dữ liệu Supabase"
-            printButtonLabel="In tem QR đặt tại quán"
-            showDownloadButton
-            downloadFileName={`qr-lich-su-${resolvedBuyerId}-${resolvedSupplierId}.png`}
-          />
-
-          <div className="pph-origin-control">
-            <label htmlFor="pph-origin-input">Tên miền công khai gắn vào mã QR:</label>
-            <div className="pph-origin-row">
-              <input
-                id="pph-origin-input"
-                type="url"
-                value={publicOrigin}
-                onChange={e => setPublicOrigin(e.target.value)}
-                placeholder={DEFAULT_PUBLIC_ORIGIN}
-              />
-              {cleanOrigin !== DEFAULT_PUBLIC_ORIGIN && (
-                <button
-                  type="button"
-                  className="btn-secondary pph-origin-reset"
-                  onClick={() => setPublicOrigin(DEFAULT_PUBLIC_ORIGIN)}
-                >
-                  Mặc định
-                </button>
-              )}
-            </div>
+          <div className="pph-metric-item">
+            <dt>Đơn gần nhất</dt>
+            <dd className="pph-metric-date">
+              {summary.latestOrderDate ? formatDateTime(summary.latestOrderDate) : 'Chưa có'}
+            </dd>
           </div>
-        </aside>
-      </div>
+        </dl>
+      </header>
 
+      {/* Khối chính: Danh sách lịch sử đơn hàng xuất hiện ngay đầu trang */}
       <section className="pph-ledger-section" aria-label="Danh sách đơn hàng chi tiết">
         <div className="pph-ledger-header">
-          <div>
-            <h2>Nhật ký đơn hàng thực tế ({filteredOrders.length}/{pairOrders.length})</h2>
-            <p>Mỗi đơn hàng đều gắn hồ sơ 7 mốc vận chuyển, ảnh/video bằng chứng và tọa độ GPS.</p>
-          </div>
+          <h2>Danh sách đơn hàng ({filteredOrders.length}/{pairOrders.length})</h2>
+          {lastSyncedAt && (
+            <span className="pph-sync-time">Đồng bộ: {formatDateTime(lastSyncedAt)}</span>
+          )}
         </div>
 
         <div className="pph-controls">
@@ -429,7 +339,7 @@ export function PartnerPurchaseHistoryPage() {
               className="pph-search-input"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Tìm theo mã đơn (FG-...), tên trái cây, tài xế hoặc trạng thái..."
+              placeholder="Tìm mã đơn (FG-...), tên trái cây hoặc trạng thái..."
               aria-label="Tìm kiếm đơn hàng"
             />
           </div>
@@ -461,15 +371,15 @@ export function PartnerPurchaseHistoryPage() {
 
         {loading && pairOrders.length === 0 ? (
           <div className="pph-state-box">
-            <LoadingSpinner text="Đang tải lịch sử mua hàng thật từ Supabase..." />
+            <LoadingSpinner text="Đang tải lịch sử đơn hàng từ Supabase..." />
             <p className="pph-state-hint">
-              Nếu máy chủ Render vừa khởi động lại, quá trình đồng bộ có thể mất khoảng 5 đến 10 giây.
+              Nếu máy chủ vừa khởi động lại, quá trình đồng bộ có thể mất khoảng 5 đến 10 giây.
             </p>
           </div>
         ) : error && pairOrders.length === 0 ? (
           <div className="pph-state-box is-error" role="alert">
             <LucideIcon name="alertTriangle" size={26} />
-            <h3>Không thể tải lịch sử mua hàng</h3>
+            <h3>Không thể tải lịch sử đơn hàng</h3>
             <p>{error}</p>
             <button
               type="button"
@@ -485,8 +395,8 @@ export function PartnerPurchaseHistoryPage() {
             <h3>Chưa tìm thấy đơn hàng phù hợp</h3>
             <p>
               {pairOrders.length === 0
-                ? 'Hiện chưa có đơn hàng nào giữa hai đối tác này trên hệ thống Supabase.'
-                : 'Không có đơn hàng nào khớp với từ khóa hoặc bộ lọc trạng thái bạn vừa chọn.'}
+                ? 'Hiện chưa có đơn hàng nào giữa hai đối tác này trên hệ thống.'
+                : 'Không có đơn hàng nào khớp với từ khóa hoặc bộ lọc bạn vừa chọn.'}
             </p>
             {(searchQuery || statusFilter !== 'ALL') && (
               <button
@@ -514,22 +424,22 @@ export function PartnerPurchaseHistoryPage() {
                         {statusMeta.label}
                       </span>
                       <span className="pph-step-pill">
-                        Tiến độ {order.completedSteps}/{order.totalSteps || 7} mốc
+                        {order.completedSteps}/{order.totalSteps || 7} mốc
                       </span>
                     </div>
 
                     <p className="pph-order-items">
-                      <strong>Nông sản ({order.totalKg.toLocaleString('vi-VN')} kg):</strong>{' '}
+                      <strong>{order.totalKg.toLocaleString('vi-VN')} kg:</strong>{' '}
                       {order.itemSummary || 'Đang cập nhật danh mục hàng hóa'}
                     </p>
 
                     <div className="pph-order-meta-grid">
                       <span>
-                        <LucideIcon name="calendar" size={14} /> Đặt lúc: {formatDateTime(order.createdAt)}
+                        <LucideIcon name="calendar" size={14} /> Đặt: {formatDateTime(order.createdAt)}
                       </span>
                       {order.deliveredAt && (
                         <span>
-                          <LucideIcon name="checkCircle" size={14} /> Giao xong: {formatDateTime(order.deliveredAt)}
+                          <LucideIcon name="checkCircle" size={14} /> Giao: {formatDateTime(order.deliveredAt)}
                         </span>
                       )}
                       <span>
@@ -541,14 +451,12 @@ export function PartnerPurchaseHistoryPage() {
 
                     <div className="pph-evidence-row">
                       <span>
-                        <LucideIcon name="camera" size={13} /> {order.photoCount} ảnh chứng từ
+                        <LucideIcon name="camera" size={13} /> {order.photoCount} ảnh
                       </span>
                       <span>
                         <LucideIcon name="mapPin" size={13} /> {order.gpsCount} mốc GPS
                       </span>
-                      {order.videoCount > 0 && (
-                        <span>{order.videoCount} video bàn giao</span>
-                      )}
+                      {order.videoCount > 0 && <span>{order.videoCount} video</span>}
                     </div>
                   </div>
 
@@ -558,7 +466,7 @@ export function PartnerPurchaseHistoryPage() {
                       to={`/order-dossier/${encodeURIComponent(order.orderCode)}`}
                       className="btn-primary pph-order-cta"
                     >
-                      <LucideIcon name="shieldCheck" size={15} /> Xem hồ sơ đơn
+                      <LucideIcon name="shieldCheck" size={15} /> Hồ sơ đơn
                     </Link>
                   </div>
                 </article>
@@ -566,6 +474,43 @@ export function PartnerPurchaseHistoryPage() {
             })}
           </div>
         )}
+      </section>
+
+      {/* Thông tin hai bên đối tác đặt phía dưới danh sách đơn */}
+      <section className="pph-partners-footer" aria-label="Thông tin đối tác">
+        <div className="pph-partners-strip">
+          <div className="pph-partner-box">
+            <span className="pph-partner-role">
+              <LucideIcon name="store" size={14} /> Bên mua (F&amp;B)
+            </span>
+            <strong>{buyerInfo.name}</strong>
+            <p className="pph-partner-meta">
+              <LucideIcon name="mapPin" size={13} /> {buyerInfo.address}
+            </p>
+            <p className="pph-partner-meta">
+              <LucideIcon name="phone" size={13} /> {buyerInfo.phone}
+            </p>
+          </div>
+
+          <div className="pph-partner-box">
+            <span className="pph-partner-role">
+              <LucideIcon name="leaf" size={14} /> Nhà cung ứng vùng trồng
+            </span>
+            <strong>{supplierInfo.name}</strong>
+            <p className="pph-partner-meta">
+              <LucideIcon name="mapPin" size={13} /> {supplierInfo.address}
+            </p>
+            <p className="pph-partner-meta">
+              <LucideIcon name="phone" size={13} /> {supplierInfo.phone}
+            </p>
+            <Link
+              to={`/farm/${encodeURIComponent(supplierInfo.id)}`}
+              className="pph-farm-link"
+            >
+              Xem hồ sơ nông trại {supplierInfo.name} →
+            </Link>
+          </div>
+        </div>
       </section>
 
       {showQrModal && (
@@ -578,7 +523,7 @@ export function PartnerPurchaseHistoryPage() {
         >
           <div className="pph-modal-card" onClick={e => e.stopPropagation()}>
             <div className="pph-modal-head">
-              <h3 id="pph-modal-title">Mã QR Lịch sử mua hàng đối tác</h3>
+              <h3 id="pph-modal-title">Mã QR Lịch sử đơn hàng</h3>
               <button
                 type="button"
                 className="pph-modal-close"
@@ -589,21 +534,43 @@ export function PartnerPurchaseHistoryPage() {
               </button>
             </div>
             <p className="pph-modal-desc">
-              Dán mã QR này tại quầy của <strong>{buyerInfo.name}</strong> để khách hàng hoặc quản lý
-              quét và xem toàn bộ lịch sử nhập nông sản từ <strong>{supplierInfo.name}</strong>.
+              Quét mã QR để mở trực tiếp lịch sử đơn hàng giữa <strong>{buyerInfo.name}</strong> và{' '}
+              <strong>{supplierInfo.name}</strong>.
             </p>
             <SmartQrCode
               url={qrTargetUrl}
               farmName={qrLabelTitle}
-              size={250}
-              badgeText="LỊCH SỬ MUA HÀNG ĐỐI TÁC"
-              calloutTitle="QUÉT MÃ XEM LỊCH SỬ NHẬP NÔNG SẢN"
-              calloutSubtitle={`Đối chiếu trực tiếp các đợt nhập hàng giữa ${buyerInfo.name} và ${supplierInfo.name} trên FARMGO.`}
+              size={240}
+              badgeText="LỊCH SỬ ĐƠN HÀNG ĐỐI TÁC"
+              calloutTitle="QUÉT MÃ XEM LỊCH SỬ ĐƠN HÀNG"
+              calloutSubtitle={`Đối chiếu trực tiếp các đơn nhập nông sản giữa ${buyerInfo.name} và ${supplierInfo.name} trên FARMGO.`}
               footerNote="Mã QR truy xuất minh bạch FARMGO B2B · Đồng bộ dữ liệu Supabase"
               printButtonLabel="In tem QR A6"
               showDownloadButton
               downloadFileName={`qr-lich-su-${resolvedBuyerId}-${resolvedSupplierId}.png`}
             />
+
+            <div className="pph-origin-control">
+              <label htmlFor="pph-origin-input">Tên miền công khai gắn vào mã QR:</label>
+              <div className="pph-origin-row">
+                <input
+                  id="pph-origin-input"
+                  type="url"
+                  value={publicOrigin}
+                  onChange={e => setPublicOrigin(e.target.value)}
+                  placeholder={DEFAULT_PUBLIC_ORIGIN}
+                />
+                {cleanOrigin !== DEFAULT_PUBLIC_ORIGIN && (
+                  <button
+                    type="button"
+                    className="btn-secondary pph-origin-reset"
+                    onClick={() => setPublicOrigin(DEFAULT_PUBLIC_ORIGIN)}
+                  >
+                    Mặc định
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}
