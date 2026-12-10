@@ -59,9 +59,9 @@ export function CarrierDashboard({
 
   const activeCarrier = getActiveUserForRole('CARRIER');
   const carrierId = activeCarrier?.id || 'carrier-1';
-  const carrierName = activeCarrier?.name || session.displayName || 'GHN Nông Sản Express';
+  const carrierName = activeCarrier?.name || session.displayName || 'Đội Xe Lạnh Cao Nguyên Gia Lai';
   const carrierAddress =
-    activeCarrier?.address || '212 Trần Thị Kỷ, Phường 10, Quận 10, TP.HCM';
+    activeCarrier?.address || '456 Phạm Văn Đồng, P. Thống Nhất, TP. Pleiku, Gia Lai';
 
   const showToast = (msg: string) => {
     setNotice(msg);
@@ -354,7 +354,7 @@ export function CarrierDashboard({
                               <small className="fg-ol-col-title">Người mua nhận hàng</small>
                               <p><strong>{item.customer?.businessName || 'Khách hàng F&B'}</strong></p>
                               <p style={{ color: '#64748b', fontSize: '0.8rem' }}>
-                                {item.address?.address || 'TP. Hồ Chí Minh'}
+                                {item.address?.address || 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai'}
                               </p>
                             </div>
                             <div>

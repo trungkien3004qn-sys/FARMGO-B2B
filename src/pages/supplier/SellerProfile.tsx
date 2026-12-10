@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useDemoData } from '../../components/shared/useDemoData';
 import * as api from '../../services/demoService';
-import { getActiveUserForRole } from '../../services/authService';
+import { getActiveUserForRole, updateStoredUserProfile } from '../../services/authService';
 import { API_BASE_URL } from '../../services/apiClient';
 import { getSupplierYieldSummary, submitSupplierOnboarding } from '../../services/governanceService';
 import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
@@ -145,13 +145,28 @@ export function SellerProfile() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           businessName: f.farmName,
-          contactName: f.ownerName,
+          contactName: f.farmName,
           phone: f.phone,
           taxCode: f.taxCode,
           address: f.gardenAddress,
           description: f.story,
         }),
       }).catch(() => {});
+      void api.saveBusinessProfile({
+        id: supplier?.id || 'supplier-1',
+        changes: {
+          businessName: f.farmName,
+          contactName: f.farmName,
+          address: f.gardenAddress,
+          taxCode: f.taxCode,
+        },
+      }).catch(() => {});
+      updateStoredUserProfile({
+        name: f.farmName,
+        address: f.gardenAddress,
+        phone: f.phone,
+        taxCode: f.taxCode,
+      });
       setMessage('Đã lưu cập nhật hồ sơ trang trại & mã QR thành công!');
       setTimeout(() => setMessage(''), 4000);
     } catch {

@@ -64,13 +64,13 @@ async function main() {
       passwordHash,
       name: 'Đội Xe Lạnh Cao Nguyên Gia Lai',
       role: 'CARRIER',
-      companyName: 'HTX Vận Tải Lạnh Cao Nguyên Gia Lai',
+      companyName: 'Đội Xe Lạnh Cao Nguyên Gia Lai',
       phone: '02693888999',
       address: '456 Phạm Văn Đồng, P. Thống Nhất, TP. Pleiku, Gia Lai',
     },
   });
 
-  // Nhà vườn duy nhất: Nhà Vườn Chú Sáu (Đak Đoa, Gia Lai)
+  // Nhà vườn duy nhất: Nhà Vườn Chú Sáu (Ia Băng, Gia Lai)
   const supplier1 = await prisma.user.create({
     data: {
       id: 'supplier-1',
@@ -78,7 +78,7 @@ async function main() {
       passwordHash,
       name: 'Nhà Vườn Chú Sáu',
       role: 'SUPPLIER',
-      companyName: 'Nông Trại Trái Cây & Rau Củ Gia Lai – Chú Sáu',
+      companyName: 'Nhà Vườn Chú Sáu',
       phone: '0918234567',
       address: 'Thôn 2, Xã Ia Băng, Tỉnh Gia Lai',
     },
@@ -92,7 +92,7 @@ async function main() {
       passwordHash,
       name: 'Bốn Mùa – Four Seasons Quy Nhơn',
       role: 'BUYER',
-      companyName: 'Bốn Mùa – Four Seasons Quy Nhơn Restaurant & Coffee',
+      companyName: 'Bốn Mùa – Four Seasons Quy Nhơn',
       phone: '02563822888',
       address: 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
     },

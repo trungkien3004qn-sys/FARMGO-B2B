@@ -263,7 +263,7 @@ export class SyncService {
     } = body || {};
 
     const payloadJson = JSON.stringify(extra);
-    return this.prisma.businessProfileRecord.upsert({
+    const saved = await this.prisma.businessProfileRecord.upsert({
       where: { id },
       create: {
         id,
@@ -303,6 +303,20 @@ export class SyncService {
         payloadJson,
       },
     });
+    // Đồng bộ tên & địa chỉ chuẩn vào bảng User để nhất quán trên toàn hệ thống
+    if (businessName || address || phone) {
+      await this.prisma.user
+        .updateMany({
+          where: { id },
+          data: {
+            ...(businessName ? { name: businessName, companyName: businessName } : {}),
+            ...(address ? { address } : {}),
+            ...(phone ? { phone } : {}),
+          },
+        })
+        .catch(() => {});
+    }
+    return saved;
   }
 
   async upsertQualityReview(productId: string, body: any) {

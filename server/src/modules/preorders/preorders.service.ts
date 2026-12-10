@@ -15,7 +15,7 @@ export class PreordersService implements OnModuleInit {
         where: { email: 'buyer1@farmgo.vn' },
         data: {
           name: 'Bốn Mùa – Four Seasons Quy Nhơn',
-          companyName: 'Bốn Mùa – Four Seasons Quy Nhơn Restaurant & Coffee',
+          companyName: 'Bốn Mùa – Four Seasons Quy Nhơn',
           phone: '02563822888',
           address: 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
         },
@@ -23,7 +23,17 @@ export class PreordersService implements OnModuleInit {
       await this.prisma.user.updateMany({
         where: { email: 'nhavuonchusau@farmgo.vn' },
         data: {
+          name: 'Nhà Vườn Chú Sáu',
+          companyName: 'Nhà Vườn Chú Sáu',
           address: 'Thôn 2, Xã Ia Băng, Tỉnh Gia Lai',
+        },
+      });
+      await this.prisma.user.updateMany({
+        where: { email: 'driver@farmgo.vn' },
+        data: {
+          name: 'Tài xế Nguyễn Văn Minh',
+          companyName: 'Xe tải lạnh 81C-128.92',
+          address: 'Bến xe Đức Long Gia Lai, 43 Lý Nam Đế, P. Trà Bá, TP. Pleiku, Gia Lai',
         },
       });
       await this.prisma.user.updateMany({
@@ -46,8 +56,17 @@ export class PreordersService implements OnModuleInit {
             passwordHash: bcrypt.hashSync('123456', 10),
             name: 'Đội Xe Lạnh Cao Nguyên Gia Lai',
             role: 'CARRIER',
-            companyName: 'HTX Vận Tải Lạnh Cao Nguyên Gia Lai',
+            companyName: 'Đội Xe Lạnh Cao Nguyên Gia Lai',
             phone: '02693888999',
+            address: '456 Phạm Văn Đồng, P. Thống Nhất, TP. Pleiku, Gia Lai',
+          },
+        });
+      } else {
+        await this.prisma.user.update({
+          where: { email: 'gialai.carrier@farmgo.vn' },
+          data: {
+            name: 'Đội Xe Lạnh Cao Nguyên Gia Lai',
+            companyName: 'Đội Xe Lạnh Cao Nguyên Gia Lai',
             address: '456 Phạm Văn Đồng, P. Thống Nhất, TP. Pleiku, Gia Lai',
           },
         });

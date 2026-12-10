@@ -806,7 +806,7 @@ export function SellerOrders() {
                   orderId={order.id}
                   role="SELLER"
                   supplierId={items[0]?.supplierId || id}
-                  actorName={suppliers.find(sup => sup.id === (items[0]?.supplierId || id))?.name || 'Nhà vườn FARMGO'}
+                  actorName={suppliers.find(sup => sup.id === (items[0]?.supplierId || id))?.name || 'Nhà Vườn Chú Sáu'}
                   orderStatus={isCancelledOrder ? 'CANCELLED' : order.status}
                   placedAt={order.placedAt}
                   cancelReason={order.cancelReason}

@@ -1,4 +1,5 @@
-import { api, clearStoredAuth, getStoredUser, setStoredAuth, type BackendUser } from './apiClient';
+import { api, clearStoredAuth, getStoredToken, getStoredUser, setStoredAuth, type BackendUser } from './apiClient';
+import { CANONICAL_ACCOUNTS } from '../constants/canonicalAccounts';
 import { setDemoSession } from './demoService';
 import { signInDemoPortal, signOutDemoPortal } from './portalSessionService';
 import { readState } from '../store/demoStore';
@@ -15,52 +16,52 @@ const AUTH_EVENT = 'farmgo-auth-changed';
 
 const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
   {
-    id: 'customer-1',
-    email: 'buyer1@farmgo.vn',
+    id: CANONICAL_ACCOUNTS.BUYER.id,
+    email: CANONICAL_ACCOUNTS.BUYER.email,
     password: '123456',
-    name: 'Bốn Mùa – Four Seasons Quy Nhơn',
+    name: CANONICAL_ACCOUNTS.BUYER.name,
     role: 'BUYER',
-    companyName: 'Bốn Mùa – Four Seasons Quy Nhơn Restaurant & Coffee',
-    taxCode: '4101586717',
-    phone: '02563822888',
-    address: 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
+    companyName: CANONICAL_ACCOUNTS.BUYER.name,
+    taxCode: CANONICAL_ACCOUNTS.BUYER.taxCode,
+    phone: CANONICAL_ACCOUNTS.BUYER.phone,
+    address: CANONICAL_ACCOUNTS.BUYER.address,
   },
   {
-    id: 'supplier-1',
-    email: 'nhavuonchusau@farmgo.vn',
+    id: CANONICAL_ACCOUNTS.SUPPLIER.id,
+    email: CANONICAL_ACCOUNTS.SUPPLIER.email,
     password: '123456',
-    name: 'Nhà Vườn Chú Sáu',
+    name: CANONICAL_ACCOUNTS.SUPPLIER.name,
     role: 'SUPPLIER',
-    companyName: 'Nông Trại Trái Cây & Rau Củ Gia Lai – Chú Sáu',
-    phone: '0918234567',
-    address: 'Thôn 2, Xã Ia Băng, Tỉnh Gia Lai',
+    companyName: CANONICAL_ACCOUNTS.SUPPLIER.name,
+    phone: CANONICAL_ACCOUNTS.SUPPLIER.phone,
+    address: CANONICAL_ACCOUNTS.SUPPLIER.address,
   },
   {
     id: 'carrier-2',
-    email: 'gialai.carrier@farmgo.vn',
+    email: CANONICAL_ACCOUNTS.CARRIER.email,
     password: '123456',
-    name: 'Đội Xe Lạnh Cao Nguyên Gia Lai',
+    name: CANONICAL_ACCOUNTS.CARRIER.name,
     role: 'CARRIER',
-    companyName: 'HTX Vận Tải Lạnh Cao Nguyên Gia Lai',
-    taxCode: '5901122334',
-    phone: '02693888999',
-    address: '456 Phạm Văn Đồng, P. Thống Nhất, TP. Pleiku, Gia Lai',
+    companyName: CANONICAL_ACCOUNTS.CARRIER.name,
+    taxCode: CANONICAL_ACCOUNTS.CARRIER.taxCode,
+    phone: CANONICAL_ACCOUNTS.CARRIER.phone,
+    address: CANONICAL_ACCOUNTS.CARRIER.address,
   },
   {
     id: 'usr-driver-01',
-    email: 'driver@farmgo.vn',
+    email: CANONICAL_ACCOUNTS.DRIVER.email,
     password: '123456',
-    name: 'Tài xế Nguyễn Văn Minh',
+    name: CANONICAL_ACCOUNTS.DRIVER.name,
     role: 'DRIVER',
-    companyName: 'Xe tải lạnh 81C-128.92',
-    phone: '0908246888',
-    address: 'Bến xe Đức Long Gia Lai, 43 Lý Nam Đế, P. Trà Bá, TP. Pleiku, Gia Lai',
+    companyName: CANONICAL_ACCOUNTS.DRIVER.vehiclePlate,
+    phone: CANONICAL_ACCOUNTS.DRIVER.phone,
+    address: CANONICAL_ACCOUNTS.DRIVER.address,
   },
   {
     id: 'usr-admin-01',
-    email: 'admin@farmgo.vn',
+    email: CANONICAL_ACCOUNTS.ADMIN.email,
     password: '123456',
-    name: 'Quản trị sàn',
+    name: CANONICAL_ACCOUNTS.ADMIN.name,
     role: 'ADMIN',
   },
 ];
@@ -433,6 +434,19 @@ export async function registerSupplierAccount(
   await syncRoleSession(user);
   notifyAuthChanged();
   return { user, supplierId: user.id, source };
+}
+
+export function updateStoredUserProfile(patch: Partial<BackendUser>): void {
+  const current = getStoredUser();
+  if (!current) return;
+  const updated: BackendUser = {
+    ...current,
+    ...patch,
+    ...(patch.name ? { companyName: current.role === 'ADMIN' ? undefined : patch.name } : {}),
+  };
+  const token = getStoredToken() || `demo-token-${current.id}`;
+  setStoredAuth(token, updated);
+  notifyAuthChanged();
 }
 
 export async function signOutAll(): Promise<void> {

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as api from '../services/demoService';
-import { getActiveUserForRole, signOutAll } from '../services/authService';
+import { getActiveUserForRole, signOutAll, updateStoredUserProfile } from '../services/authService';
+import { CANONICAL_ACCOUNTS } from '../constants/canonicalAccounts';
 import { getBuyerWallet } from '../services/walletService';
 import type { BusinessProfile } from '../types';
 import { useDemoData } from '../components/shared/useDemoData';
@@ -42,15 +43,12 @@ export function BusinessProfilePage() {
   const [form, setForm] = useState<BusinessProfile>();
   const [businessType, setBusinessType] = useState('Chuỗi Cà phê & Trà sữa');
   const [businessLicense, setBusinessLicense] = useState('GPKD-5901286717/SKHĐT-GL');
-  const [vatEmail, setVatEmail] = useState('ketoan.pleiku@farmgo.vn');
+  const [vatEmail, setVatEmail] = useState('ketoan@farmgo.vn');
   const [oldPass, setOldPass] = useState('');
   const [newPass, setNewPass] = useState('');
   const [confirmPass, setConfirmPass] = useState('');
 
   const [addrList, setAddrList] = useState<SavedAddressItem[]>([]);
-  const [newAddrLabel, setNewAddrLabel] = useState('');
-  const [newAddrText, setNewAddrText] = useState('');
-  const [newAddrPhone, setNewAddrPhone] = useState('');
 
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState('');
@@ -70,54 +68,56 @@ export function BusinessProfilePage() {
       /* ignore */
     }
 
+    const sanitizeAddress = (raw?: string) => {
+      if (!raw || raw.includes('Cao Thắng') || raw.includes('Nguyễn Tất Thành')) return '';
+      return raw.trim();
+    };
+    const canonicalName =
+      activeBuyer?.name || current?.businessName || CANONICAL_ACCOUNTS.BUYER.name;
+    const canonicalAddress =
+      sanitizeAddress(activeBuyer?.address) ||
+      sanitizeAddress(current?.address) ||
+      CANONICAL_ACCOUNTS.BUYER.address;
+    const canonicalPhone = activeBuyer?.phone || current?.phone || CANONICAL_ACCOUNTS.BUYER.phone;
+
     if (current) {
       setForm({
         ...current,
-        businessName: activeBuyer?.name || current.businessName,
-        address: current.address || activeBuyer?.address || '302 Nguyễn Tất Thành, P. Phù Đổng, TP. Pleiku, Gia Lai',
-        phone: activeBuyer?.phone || current.phone,
+        businessName: canonicalName,
+        contactName: canonicalName,
+        address: canonicalAddress,
+        phone: canonicalPhone,
       });
-    } else if (activeBuyer) {
+    } else {
       setForm({
-        id: activeBuyer.id,
-        businessName: activeBuyer.name,
-        taxCode: activeBuyer.taxCode || '5901286717',
-        contactName: activeBuyer.companyName || activeBuyer.name,
-        address: activeBuyer.address || '302 Nguyễn Tất Thành, P. Phù Đổng, TP. Pleiku, Gia Lai',
-        phone: activeBuyer.phone || '02693882828',
+        id: activeBuyer?.id || customerId,
+        businessName: canonicalName,
+        taxCode: activeBuyer?.taxCode || CANONICAL_ACCOUNTS.BUYER.taxCode,
+        contactName: canonicalName,
+        address: canonicalAddress,
+        phone: canonicalPhone,
         role: 'CUSTOMER',
         status: 'APPROVED',
         legacy: false,
       });
     }
 
+    // Xóa cache địa chỉ cũ trong localStorage để luôn đồng bộ 1 địa chỉ duy nhất từ tài khoản
     try {
-      const savedAddrs = JSON.parse(localStorage.getItem(ADDR_STORAGE_KEY) || 'null');
-      if (Array.isArray(savedAddrs) && savedAddrs.length > 0) {
-        setAddrList(savedAddrs);
-      } else {
-        const seeded: SavedAddressItem[] = (state.data.addresses || []).map((a, idx) => ({
-          id: a.id,
-          label: a.label,
-          address: a.address,
-          contactPhone: activeBuyer?.phone || '0269 388 2828',
-          isDefault: idx === 0,
-        }));
-        if (seeded.length === 0) {
-          seeded.push({
-            id: 'addr-gl-1',
-            label: activeBuyer?.name || 'Bốn Mùa – Four Seasons Quy Nhơn',
-            address: activeBuyer?.address || '302 Nguyễn Tất Thành, P. Phù Đổng, TP. Pleiku, Gia Lai',
-            contactPhone: activeBuyer?.phone || '0269 388 2828',
-            isDefault: true,
-          });
-        }
-        setAddrList(seeded);
-      }
+      localStorage.removeItem(ADDR_STORAGE_KEY);
     } catch {
       /* ignore */
     }
-  }, [current, activeBuyer, state.data]);
+    setAddrList([
+      {
+        id: state.data.addresses?.[0]?.id || `addr-${customerId}`,
+        label: canonicalName,
+        address: canonicalAddress,
+        contactPhone: canonicalPhone,
+        isDefault: true,
+      },
+    ]);
+  }, [current, activeBuyer, state.data, customerId]);
 
   const showSuccess = (msg: string) => {
     setSaveError('');
@@ -136,56 +136,35 @@ export function BusinessProfilePage() {
         changes: {
           businessName: form.businessName,
           taxCode: form.taxCode,
-          contactName: form.contactName,
+          contactName: form.businessName,
           address: form.address,
         },
       });
+      updateStoredUserProfile({
+        name: form.businessName,
+        address: form.address,
+        phone: form.phone,
+        taxCode: form.taxCode,
+      });
+      setAddrList([
+        {
+          id: addrList[0]?.id || `addr-${customerId}`,
+          label: form.businessName,
+          address: form.address,
+          contactPhone: form.phone || CANONICAL_ACCOUNTS.BUYER.phone,
+          isDefault: true,
+        },
+      ]);
       localStorage.setItem(
         EXTRA_PROFILE_KEY,
         JSON.stringify({ businessType, businessLicense, vatEmail })
       );
-      showSuccess('Đã lưu thông tin hồ sơ doanh nghiệp & hóa đơn VAT thành công!');
+      showSuccess('Đã lưu và đồng bộ tên & địa chỉ chuẩn của tài khoản trên toàn hệ thống!');
     } catch (cause) {
       setSaveError(cause instanceof Error ? cause.message : 'Không lưu được hồ sơ. Hãy thử lại.');
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleAddAddress = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newAddrLabel.trim() || !newAddrText.trim()) return;
-    const next: SavedAddressItem[] = [
-      ...addrList,
-      {
-        id: `addr-${Date.now()}`,
-        label: newAddrLabel.trim(),
-        address: newAddrText.trim(),
-        contactPhone: newAddrPhone.trim() || form?.phone || '0269 388 2828',
-        isDefault: addrList.length === 0,
-      },
-    ];
-    setAddrList(next);
-    localStorage.setItem(ADDR_STORAGE_KEY, JSON.stringify(next));
-    setNewAddrLabel('');
-    setNewAddrText('');
-    setNewAddrPhone('');
-    showSuccess('Đã thêm địa chỉ nhận hàng mới tại Gia Lai.');
-  };
-
-  const handleSetDefaultAddress = (id: string) => {
-    const next = addrList.map(a => ({ ...a, isDefault: a.id === id }));
-    setAddrList(next);
-    localStorage.setItem(ADDR_STORAGE_KEY, JSON.stringify(next));
-    showSuccess('Đã cập nhật địa chỉ giao hàng mặc định.');
-  };
-
-  const handleDeleteAddress = (id: string) => {
-    const next = addrList.filter(a => a.id !== id);
-    if (next.length > 0 && !next.some(a => a.isDefault)) next[0].isDefault = true;
-    setAddrList(next);
-    localStorage.setItem(ADDR_STORAGE_KEY, JSON.stringify(next));
-    showSuccess('Đã xóa địa chỉ khỏi sổ địa chỉ.');
   };
 
   const handleChangePassword = (e: React.FormEvent) => {
@@ -214,7 +193,7 @@ export function BusinessProfilePage() {
   const wallet = getBuyerWallet(customerId);
   const totalOrders = state.data?.orders.length ?? 0;
   const totalSpend = (state.data?.orders ?? []).reduce((s, o) => s + o.totalVnd, 0);
-  const displayName = form?.businessName || activeBuyer?.name || 'Khách hàng F&B Gia Lai';
+  const displayName = form?.businessName || activeBuyer?.name || CANONICAL_ACCOUNTS.BUYER.name;
 
   return (
     <section className="bp-shell">
@@ -364,94 +343,53 @@ export function BusinessProfilePage() {
         </form>
       )}
 
-      {/* TAB 2: SỔ ĐỊA CHỈ NHẬN HÀNG */}
-      {activeTab === 'addresses' && (
-        <div className="bp-card">
+      {/* TAB 2: ĐỊA CHỈ NHẬN HÀNG DUY NHẤT */}
+      {activeTab === 'addresses' && form && (
+        <form className="bp-card" onSubmit={e => void handleSaveProfile(e)}>
           <div className="bp-card-head">
             <div>
-              <h2>Sổ địa chỉ giao nhận tại Gia Lai</h2>
-              <p>Quản lý điểm nhận hàng của các chi nhánh / bếp trung tâm.</p>
+              <h2>Địa chỉ giao nhận chuẩn của tài khoản</h2>
+              <p>Mỗi tài khoản dùng thống nhất 1 địa chỉ duy nhất trên Hồ sơ, Đặt hàng và Hồ sơ vận chuyển.</p>
             </div>
           </div>
 
           <div className="bp-addr-list">
             {addrList.map(item => (
-              <article key={item.id} className={`bp-addr-item ${item.isDefault ? 'is-default' : ''}`}>
+              <article key={item.id} className="bp-addr-item is-default">
                 <div>
                   <strong style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     {item.label}
-                    {item.isDefault && (
-                      <span style={{ fontSize: '0.72rem', background: '#15803d', color: '#fff', padding: '2px 8px', borderRadius: '999px' }}>
-                        Mặc định
-                      </span>
-                    )}
+                    <span style={{ fontSize: '0.72rem', background: '#15803d', color: '#fff', padding: '2px 8px', borderRadius: '999px' }}>
+                      Địa chỉ duy nhất
+                    </span>
                   </strong>
                   <p style={{ margin: '4px 0 2px', fontSize: '0.85rem', color: '#334155' }}>{item.address}</p>
                   <small style={{ color: '#64748b' }}>SĐT nhận hàng: {item.contactPhone}</small>
-                </div>
-                <div className="bp-addr-actions">
-                  {!item.isDefault && (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => handleSetDefaultAddress(item.id)}
-                    >
-                      Đặt làm mặc định
-                    </button>
-                  )}
-                  {addrList.length > 1 && (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      style={{ color: '#b91c1c' }}
-                      onClick={() => handleDeleteAddress(item.id)}
-                    >
-                      Xóa
-                    </button>
-                  )}
                 </div>
               </article>
             ))}
           </div>
 
-          <form onSubmit={handleAddAddress} style={{ borderTop: '1px solid #e2e8f0', paddingTop: '16px' }}>
-            <h3 style={{ margin: '0 0 12px', fontSize: '0.94rem' }}>+ Thêm địa chỉ chi nhánh mới</h3>
+          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '16px' }}>
+            <h3 style={{ margin: '0 0 12px', fontSize: '0.94rem' }}>Cập nhật địa chỉ nhận hàng</h3>
             <div className="bp-grid">
-              <label className="bp-field">
-                Tên chi nhánh / Điểm nhận *
-                <input
-                  required
-                  value={newAddrLabel}
-                  onChange={e => setNewAddrLabel(e.target.value)}
-                  placeholder="VD: Bốn Mùa – Four Seasons, Đường Xuân Diệu, Quy Nhơn"
-                />
-              </label>
-              <label className="bp-field">
-                SĐT người nhận
-                <input
-                  type="tel"
-                  value={newAddrPhone}
-                  onChange={e => setNewAddrPhone(e.target.value)}
-                  placeholder="0269 388 xxxx"
-                />
-              </label>
               <label className="bp-field is-full">
-                Địa chỉ chi tiết (Gia Lai) *
+                Địa chỉ nhận hàng duy nhất *
                 <input
                   required
-                  value={newAddrText}
-                  onChange={e => setNewAddrText(e.target.value)}
-                  placeholder="Số nhà, đường, phường/xã, TP. Pleiku, Gia Lai"
+                  value={form.address}
+                  onChange={e => setForm({ ...form, address: e.target.value })}
+                  placeholder="VD: Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai"
                 />
               </label>
             </div>
             <div className="bp-actions-end" style={{ marginTop: '12px' }}>
-              <button type="submit" className="btn-primary">
-                Thêm địa chỉ
+              <button type="submit" className="btn-primary" disabled={saving}>
+                {saving ? 'Đang đồng bộ...' : 'Lưu & Đồng bộ địa chỉ'}
               </button>
             </div>
-          </form>
-        </div>
+          </div>
+        </form>
       )}
 
       {/* TAB 3: HÓA ĐƠN VAT & BẢO MẬT */}

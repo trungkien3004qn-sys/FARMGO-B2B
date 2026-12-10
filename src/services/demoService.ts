@@ -8,7 +8,8 @@ import type * as T from '../types/index';
 import { createSeed, shippingFees, type DemoState } from '../mocks/seed';
 import { mutate, readState, subscribe } from '../store/demoStore';
 import { updateGreenCheckout } from './greenService';
-import { api } from './apiClient';
+import { api, getStoredUser } from './apiClient';
+import { CANONICAL_ACCOUNTS } from '../constants/canonicalAccounts';
 import { distributeEscrowSettlement, refundBuyerWallet } from './walletService';
 import { markJourneyCancelled } from './orderJourneyService';
 import {
@@ -156,12 +157,13 @@ function quote(state: DemoState, input: T.NewOrderInput): T.CheckoutQuote {
   }
   let address = state.addresses.find(a => a.id === input.deliveryAddressId);
   if (!address) {
+    const activeBuyer = getStoredUser()?.role === 'BUYER' ? getStoredUser() : null;
     address = {
       id: input.deliveryAddressId,
       customerId: input.customerId,
-      label: 'Địa chỉ nhận hàng (Nhập tay)',
-      address: 'TP. Hồ Chí Minh',
-      deliveryZone: 'Q1',
+      label: activeBuyer?.name || customer.businessName || CANONICAL_ACCOUNTS.BUYER.name,
+      address: activeBuyer?.address || CANONICAL_ACCOUNTS.BUYER.address,
+      deliveryZone: CANONICAL_ACCOUNTS.BUYER.deliveryZone,
     };
     state.addresses.push(address);
   }
@@ -566,28 +568,52 @@ export async function getCustomerProduct(productId: string): Promise<T.CustomerP
 export async function getDeliveryAddresses(customerId: string): Promise<T.DeliveryAddress[]> {
   await hydrateSharedStateFromBackend();
   const state = readState();
+  const stored = getStoredUser();
+  const activeBuyer = stored?.role === 'BUYER' ? stored : null;
+  const profile = state.profiles.find(p => p.id === customerId || p.role === 'CUSTOMER');
+  const canonicalName =
+    activeBuyer?.name ||
+    profile?.businessName ||
+    CANONICAL_ACCOUNTS.BUYER.name;
+  const canonicalAddress =
+    (activeBuyer?.address && !activeBuyer.address.includes('Cao Thắng') && !activeBuyer.address.includes('Nguyễn Tất Thành')
+      ? activeBuyer.address
+      : '') ||
+    (profile?.address && !profile.address.includes('Cao Thắng') && !profile.address.includes('Nguyễn Tất Thành')
+      ? profile.address
+      : '') ||
+    CANONICAL_ACCOUNTS.BUYER.address;
+
   let cust = state.customers.find(c => c.id === customerId);
   if (!cust) {
     cust = {
       id: customerId,
-      businessName: 'Doanh nghiệp ' + customerId,
-      phone: '',
-      taxCode: '',
-      deliveryAddressIds: ['address-1'],
+      businessName: canonicalName,
+      phone: activeBuyer?.phone || CANONICAL_ACCOUNTS.BUYER.phone,
+      taxCode: activeBuyer?.taxCode || CANONICAL_ACCOUNTS.BUYER.taxCode,
+      deliveryAddressIds: [`addr-${customerId}`],
     };
     state.customers.push(cust);
+  } else {
+    cust.businessName = canonicalName;
   }
-  const filtered = state.addresses.filter(address => address.customerId === customerId);
-  if (filtered.length > 0) return filtered;
-  const defaultAddr: T.DeliveryAddress = {
-    id: `addr-${customerId}`,
+
+  const existing = state.addresses.find(address => address.customerId === customerId);
+  const singleAddr: T.DeliveryAddress = {
+    id: existing?.id || `addr-${customerId}`,
     customerId,
-    label: 'Cơ sở chính (Quán F&B)',
-    address: '86-88 Cao Thắng, Phường 4, Quận 3, TP.HCM',
-    deliveryZone: 'Q3',
+    label: canonicalName,
+    address: canonicalAddress,
+    deliveryZone: CANONICAL_ACCOUNTS.BUYER.deliveryZone,
   };
-  state.addresses.push(defaultAddr);
-  return [defaultAddr];
+  if (existing) {
+    existing.label = singleAddr.label;
+    existing.address = singleAddr.address;
+    existing.deliveryZone = singleAddr.deliveryZone;
+  } else {
+    state.addresses.push(singleAddr);
+  }
+  return [singleAddr];
 }
 
 export async function saveCustomDeliveryAddress(input: {
@@ -934,9 +960,9 @@ export async function confirmOrderDirectly(orderId: string, supplierId: string):
 // Tài xế nhận đơn kiểu Grab / Shopee (Lựa chọn B)
 export async function driverAcceptOrder(
   orderId: string,
-  driverName = 'Nguyễn Văn Minh',
-  driverPhone = '0908 123 456',
-  vehiclePlate = '49C-128.92 (Xe tải lạnh nông sản)'
+  driverName: string = CANONICAL_ACCOUNTS.DRIVER.name,
+  driverPhone: string = CANONICAL_ACCOUNTS.DRIVER.phone,
+  vehiclePlate: string = CANONICAL_ACCOUNTS.DRIVER.vehiclePlate
 ): Promise<void> {
   void api.updateOrderStatus(orderId, 'TRANSIT').catch(() => {});
   return mutate('DATA_CHANGED', state => {

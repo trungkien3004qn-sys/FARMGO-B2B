@@ -311,7 +311,7 @@ export function OrderDossierPage() {
                   companyName: customer.businessName,
                   email: '',
                   phone: customer.phone,
-                  address: addr?.address || 'TP. Hồ Chí Minh',
+                  address: addr?.address || 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
                 }
               : null,
             suppliers: supIds.map(sid => {
@@ -319,13 +319,13 @@ export function OrderDossierPage() {
               const sItems = found.items.filter(it => (it.supplierId || 'supplier-1') === sid);
               return {
                 id: sid,
-                name: sup?.name || 'Nhà vườn FARMGO',
-                contactName: sup?.name || '',
-                companyName: sup?.name || '',
+                name: sup?.name || 'Nhà Vườn Chú Sáu',
+                contactName: sup?.name || 'Nhà Vườn Chú Sáu',
+                companyName: sup?.name || 'Nhà Vườn Chú Sáu',
                 email: '',
                 phone: sup?.phone || '',
-                address: sup?.gardenAddress || 'Gia Lai',
-                regionLabel: sup?.regionLabel || 'Gia Lai',
+                address: sup?.gardenAddress || 'Thôn 2, Xã Ia Băng, Tỉnh Gia Lai',
+                regionLabel: sup?.regionLabel || 'Thôn 2, Xã Ia Băng, Tỉnh Gia Lai',
                 taxCode: sup?.taxCode || '',
                 items: sItems.map(it => ({
                   productId: it.productId,

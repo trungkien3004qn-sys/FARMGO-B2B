@@ -114,124 +114,27 @@ const INITIAL_SHOWCASE_ORDERS: ShowcaseOrder[] = [
   {
     id: 'FSC-8801',
     category: 'grouped',
-    storeName: 'Tiệm Trà Lọt Lè',
-    address: '154 Nguyễn Trãi, Phường 3, Quận 5, TP.HCM',
-    items: '30kg Xoài Cát Hoà Lộc + 15kg Dưa Hấu',
+    storeName: 'Bốn Mùa – Four Seasons Quy Nhơn',
+    address: 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
+    items: '30kg Xoài Cát + 15kg Bơ Booth Gia Lai',
     weightKg: 45,
     fee: 25000,
     cod: 1450000,
-    status: 'delivering',
-  },
-  {
-    id: 'FSC-8802',
-    category: 'grouped',
-    storeName: 'Highlands Coffee',
-    address: '88 Lê Lai, Phường Bến Thành, Quận 1, TP.HCM',
-    items: '20kg Bưởi Da Xanh Ruột Hồng',
-    weightKg: 20,
-    fee: 20000,
-    cod: 980000,
-    status: 'delivering',
-  },
-  {
-    id: 'FSC-8803',
-    category: 'grouped',
-    storeName: 'Quán Sinh Tố Bơ Xanh',
-    address: '420 Cách Mạng Tháng 8, Phường 11, Quận 3, TP.HCM',
-    items: '25kg Bơ Sáp Đắk Lắk + 10kg Chanh Dây',
-    weightKg: 35,
-    fee: 22000,
-    cod: 1200000,
-    status: 'delivering',
-  },
-  {
-    id: 'FSC-8805',
-    category: 'single',
-    storeName: 'Nhà Hàng Chay Hum',
-    address: '32 Võ Văn Tần, Phường Võ Thị Sáu, Quận 3, TP.HCM',
-    items: '40kg Thanh Long Ruột Đỏ Xuất Khẩu',
-    weightKg: 40,
-    fee: 55000,
-    cod: 2100000,
-    status: 'delivering',
-  },
-  {
-    id: 'FSC-8806',
-    category: 'single',
-    storeName: 'Tiệm Bánh ABC Bakery',
-    address: '45 Lê Văn Sỹ, Phường 13, Quận Phú Nhuận, TP.HCM',
-    items: '48kg Dâu Tây Đà Lạt Tươi',
-    weightKg: 48,
-    fee: 60000,
-    cod: 3800000,
-    status: 'delivering',
-  },
-  {
-    id: 'FSC-8809',
-    category: 'bulk',
-    storeName: 'Vựa Trái Cây Sỉ Chợ Đầu Mối Thủ Đức',
-    address: 'Ô 45 Khu A, Chợ Đầu Mối Nông Sản Thủ Đức, TP.Thủ Đức',
-    items: '500kg Thanh Long Ruột Đỏ + 300kg Bưởi Da Xanh',
-    weightKg: 800,
-    fee: 580000,
-    cod: 28400000,
-    status: 'delivering',
-  },
-  {
-    id: 'FSC-8810',
-    category: 'bulk',
-    storeName: 'Siêu Thị Co.opmart Lý Thường Kiệt',
-    address: '497 Lý Thường Kiệt, Phường 8, Quận Tân Bình, TP.HCM',
-    items: '150kg Bơ Sáp + 100kg Cam Sành Vĩnh Long',
-    weightKg: 250,
-    fee: 210000,
-    cod: 9500000,
     status: 'delivering',
   },
 ];
 
 const INITIAL_REVIEWS = [
   {
-    storeName: 'Tiệm Trà Lọt Lè',
-    address: '154 Nguyễn Trãi, Phường 3, Quận 5, TP.HCM',
+    storeName: 'Bốn Mùa – Four Seasons Quy Nhơn',
+    address: 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
     rating: 5,
-    comment: 'Bác tài giao nhanh cực kỳ, phần lớn xoài tươi nguyên. Sẽ tiếp tục gom đơn FARMGO B2B!',
+    comment: 'Bác tài giao nhanh cực kỳ, nông sản Gia Lai tươi nguyên đúng chuẩn B2B. Sẽ tiếp tục đặt hàng qua FARMGO!',
     time: '10 phút trước',
-  },
-  {
-    storeName: 'Highlands Coffee',
-    address: '88 Lê Lai, Phường Bến Thành, Quận 1, TP.HCM',
-    rating: 5,
-    comment: 'Bưởi da xanh nhận lúc 7h sáng rất tươi mát, thùng đóng gói cẩn thận. Rất hài lòng với dịch vụ.',
-    time: '35 phút trước',
-  },
-  {
-    storeName: 'Chuỗi Buffet Hoàng Yến',
-    address: '148 Hai Bà Trưng, Phường Đa Kao, Quận 1, TP.HCM',
-    rating: 5,
-    comment: 'Giao đơn sỉ 300kg bằng xe tải đúng giờ khai trương nhà hàng. Bác tài hỗ trợ bốc dỡ nhiệt tình!',
-    time: '1 giờ trước',
-  },
-  {
-    storeName: 'Tiệm Bánh ABC Bakery',
-    address: '45 Lê Văn Sỹ, Phường 13, Quận Phú Nhuận, TP.HCM',
-    rating: 4,
-    comment: 'Dâu tây giữ lạnh tốt, tuy nhiên bị xóc nhẹ 2 hộp nhưng FARMGO đã hoàn tiền bồi thường nhanh chóng.',
-    time: '2 giờ trước',
   },
 ];
 
-const INITIAL_RETURNS: ReturnRequestItem[] = [
-  {
-    id: 'RET-9902',
-    orderId: 'FSC-8806',
-    storeName: 'Tiệm Bánh ABC Bakery',
-    address: '45 Lê Văn Sỹ, Q.Phú Nhuận, TP.HCM',
-    reason: 'Dâu tây bị trầy xước vỏ 1.5kg',
-    status: 'pending',
-    freightAction: 'ADMIN ĐANG ĐIỀU TRA NGUYÊN NHÂN (Vườn hay Nhà xe)',
-  },
-];
+const INITIAL_RETURNS: ReturnRequestItem[] = [];
 
 const APPEAL_CATEGORIES = [
   'Lỗi ẩn từ khâu thu hoạch / đóng gói của Nông dân (chín ép bên trong)',
@@ -287,11 +190,12 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
   const [watermarkTime, setWatermarkTime] = useState(() => new Date().toISOString().replace('T', ' ').slice(0, 19));
 
   const activeDriver = getActiveUserForRole('DRIVER');
-  const carrierName = activeDriver?.name || session.displayName || 'Tài xế FARMGO';
-  const carrierAddress = activeDriver?.address || 'Tuyến Gia Lai – TP.HCM';
+  const carrierName = activeDriver?.name || session.displayName || 'Tài xế Nguyễn Văn Minh';
+  const carrierAddress =
+    activeDriver?.address || 'Bến xe Đức Long Gia Lai, 43 Lý Nam Đế, P. Trà Bá, TP. Pleiku, Gia Lai';
   const carrierTax =
     [activeDriver?.companyName, activeDriver?.phone].filter(Boolean).join(' · ') ||
-    'Đội xe vận chuyển FARMGO';
+    'Xe tải lạnh 81C-128.92';
 
   const showToast = (msg: string) => {
     setNotice(msg);
@@ -356,8 +260,8 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
       return {
         id: order.id.toUpperCase(),
         category,
-        storeName: customer?.businessName || `Quán F&B (${order.customerId})`,
-        address: address?.address || 'TP. Hồ Chí Minh',
+        storeName: customer?.businessName || 'Bốn Mùa – Four Seasons Quy Nhơn',
+        address: address?.address || 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
         items: order.items.map(i => `${i.quantityKg}kg ${i.productName}`).join(' + '),
         weightKg,
         fee: order.shippingFeeVnd || 25000,
@@ -550,8 +454,8 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
       {
         id: `RET-${Math.floor(1000 + Math.random() * 9000)}`,
         orderId: returnOrderId,
-        storeName: matched?.storeName || 'Quán F&B FARMGO',
-        address: matched?.address || 'TP.HCM',
+        storeName: matched?.storeName || 'Bốn Mùa – Four Seasons Quy Nhơn',
+        address: matched?.address || 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
         reason: returnReason.trim() || 'Chờ kiểm duyệt tình trạng hàng hóa',
         status: 'pending',
         freightAction: 'ADMIN ĐANG ĐIỀU TRA NGUYÊN NHÂN (Vườn hay Nhà xe)',
@@ -787,19 +691,19 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                 </div>
                 <div className="logihub-stops-grid">
                   <div className="logihub-stop-box">
-                    <small>Vùng Thu Mua 1</small>
-                    <strong>Tiền Giang</strong>
-                    <span>Châu Thành (Xoài Cát, Bưởi)</span>
+                    <small>Điểm Lấy Hàng</small>
+                    <strong>Nhà Vườn Chú Sáu</strong>
+                    <span>Thôn 2, Xã Ia Băng, Tỉnh Gia Lai</span>
                   </div>
                   <div className="logihub-stop-box">
-                    <small>Vùng Thu Mua 2</small>
-                    <strong>Long An</strong>
-                    <span>Tân Thạnh (Thanh Long, Dưa Hấu)</span>
+                    <small>Đơn Vị Vận Chuyển</small>
+                    <strong>Đội Xe Lạnh Cao Nguyên Gia Lai</strong>
+                    <span>456 Phạm Văn Đồng, P. Thống Nhất, TP. Pleiku, Gia Lai</span>
                   </div>
                   <div className="logihub-stop-box">
                     <small>Điểm Giao Cuối</small>
-                    <strong>TP. Hồ Chí Minh</strong>
-                    <span>Chuỗi Nhà Hàng &amp; Quán F&amp;B</span>
+                    <strong>Bốn Mùa – Four Seasons Quy Nhơn</strong>
+                    <span>Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai</span>
                   </div>
                 </div>
                 <div className="logihub-callout">
@@ -1066,15 +970,15 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                   </div>
                   <div className="logihub-timeline-stop">
                     <span className="logihub-timeline-dot">2</span>
-                    <small>Vựa 2: Hợp Tác Xã Trái Cây Long An</small>
-                    <h4>QL62, Huyện Tân Thạnh, Tỉnh Long An</h4>
-                    <p style={{ color: '#059669', fontWeight: 600 }}>Lấy: 200kg Thanh Long Ruột Đỏ &amp; Dưa Hấu</p>
+                    <small>Điểm gom 1: Nhà Vườn Chú Sáu</small>
+                    <h4>Thôn 2, Xã Ia Băng, Tỉnh Gia Lai</h4>
+                    <p style={{ color: '#059669', fontWeight: 600 }}>Lấy: Nông sản tươi theo đơn đặt từ nhà vườn</p>
                   </div>
                   <div className="logihub-timeline-stop">
                     <span className="logihub-timeline-dot is-hub">H</span>
-                    <small style={{ color: '#2563eb' }}>Trạm Trung Chuyển FARMGO Hub</small>
-                    <h4>Kho Trung Chuyển FARMGO Bình Tân, TP.HCM</h4>
-                    <p>Dự kiến phân loại xong: 07:15 Sáng</p>
+                    <small style={{ color: '#2563eb' }}>Trạm Điều Phối Đội Xe Lạnh Cao Nguyên Gia Lai</small>
+                    <h4>456 Phạm Văn Đồng, P. Thống Nhất, TP. Pleiku, Gia Lai</h4>
+                    <p>Dự kiến xuất tuyến giao hàng trong ngày</p>
                   </div>
                 </div>
 
@@ -1102,20 +1006,20 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                 <div className="logihub-map-nodes">
                   <div className="logihub-map-node">
                     <LucideIcon name="truck" size={24} color="#059669" />
-                    <h5>Trụ Sở Nhà Xe</h5>
-                    <p>Quận 10, TP.HCM</p>
+                    <h5>Đội Xe Lạnh Cao Nguyên Gia Lai</h5>
+                    <p>456 Phạm Văn Đồng, TP. Pleiku, Gia Lai</p>
                   </div>
                   <div className="logihub-map-line" />
                   <div className="logihub-map-node">
                     <LucideIcon name="leaf" size={24} color="#d97706" />
-                    <h5>Vựa Nông Dân</h5>
-                    <p>Tiền Giang &amp; Long An</p>
+                    <h5>Nhà Vườn Chú Sáu</h5>
+                    <p>Thôn 2, Xã Ia Băng, Tỉnh Gia Lai</p>
                   </div>
                   <div className="logihub-map-line" />
                   <div className="logihub-map-node">
                     <LucideIcon name="store" size={24} color="#2563eb" />
-                    <h5>Các Quán / Chuỗi F&amp;B</h5>
-                    <p>TP.HCM (Giao hàng)</p>
+                    <h5>Bốn Mùa – Four Seasons Quy Nhơn</h5>
+                    <p>Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai</p>
                   </div>
                 </div>
 
@@ -1671,7 +1575,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                 <div className="logihub-watermark-overlay">
                   <div style={{ color: '#facc15', fontWeight: 700 }}>FARMGO GPS VERIFIED PROOF</div>
                   <div>Thời Gian: {watermarkTime}</div>
-                  <div>GPS: 10.762622, 106.682021 (Quận 5, TP.HCM)</div>
+                  <div>GPS: 13.776500, 109.223700 (P. Lê Lợi, TP. Quy Nhơn, Gia Lai)</div>
                   <div>Mã Đơn: {returnOrderId} | Chống Giả Mạo Chụp Cắt Mép</div>
                 </div>
               </div>

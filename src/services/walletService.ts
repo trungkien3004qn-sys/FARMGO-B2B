@@ -441,7 +441,7 @@ export function withdrawSupplierWallet(
 function initDefaultDriverWallet(driverId: string = 'usr-driver-01'): DriverWallet {
   return {
     driverId,
-    driverName: 'Nguyễn Văn Minh (Đội xe 1)',
+    driverName: 'Tài xế Nguyễn Văn Minh',
     availableBalanceVnd: 580000,
     totalEarnedVnd: 2850000,
     totalCommissionPaidVnd: 120000,

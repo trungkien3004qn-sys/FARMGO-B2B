@@ -305,7 +305,7 @@ export class JourneyService implements OnModuleInit {
             companyName: order.buyer.companyName || order.buyer.name,
             email: order.buyer.email,
             phone: order.buyer.phone || '',
-            address: order.buyer.address || 'TP. Hồ Chí Minh',
+            address: order.buyer.address || 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
           }
         : null,
       suppliers,

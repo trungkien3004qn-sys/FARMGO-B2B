@@ -53,7 +53,7 @@ const INITIAL_REVIEWS: CustomerReview[] = [
     sellerResponse: {
       message: 'Cảm ơn anh Trí và The Garden Coffee đã tin dùng nguồn xoài của vườn! Vườn luôn chọn thu hái đúng độ già 9 tuổi để khi chín tới quán giữ trọn vẹn hương vị và độ ngọt tự nhiên nhất.',
       respondedAt: '2026-10-28T14:30:00Z',
-      responderName: 'Nhà vườn Chú Sáu',
+      responderName: 'Nhà Vườn Chú Sáu',
     },
   },
   {
@@ -81,9 +81,9 @@ const INITIAL_REVIEWS: CustomerReview[] = [
     createdAt: '2026-10-25T08:30:00Z',
     tags: ['Trái mọng', 'Đỏ tươi tự nhiên'],
     sellerResponse: {
-      message: 'Nhà vườn Chú Sáu cảm ơn chị Mai ạ! Vườn luôn thu hoạch sáng sớm và chuyển ngay trong ngày để giữ độ tươi giòn tốt nhất cho các chuỗi món ăn healthy.',
+      message: 'Nhà Vườn Chú Sáu cảm ơn chị Mai ạ! Vườn luôn thu hoạch sáng sớm và chuyển ngay trong ngày để giữ độ tươi giòn tốt nhất cho các chuỗi món ăn healthy.',
       respondedAt: '2026-10-25T11:00:00Z',
-      responderName: 'Nhà vườn Chú Sáu',
+      responderName: 'Nhà Vườn Chú Sáu',
     },
   },
   {
@@ -113,7 +113,7 @@ const INITIAL_REVIEWS: CustomerReview[] = [
     sellerResponse: {
       message: 'Dạ vườn cảm ơn chị Lan Hương nhiều ạ! Vườn cam kết luôn ưu tiên đóng sọt cẩn thận cho quán chuẩn bị nguyên liệu mỗi sáng.',
       respondedAt: '2026-10-22T13:20:00Z',
-      responderName: 'Nhà vườn Chú Sáu',
+      responderName: 'Nhà Vườn Chú Sáu',
     },
   },
 ];
@@ -145,7 +145,7 @@ export function saveAllReviews(reviews: CustomerReview[]): void {
 export function saveReviewResponse(
   reviewId: string,
   message: string,
-  responderName = 'Nhà vườn Chú Sáu'
+  responderName = 'Nhà Vườn Chú Sáu'
 ): CustomerReview | undefined {
   const reviews = getStoredReviews();
   const index = reviews.findIndex(r => r.id === reviewId);

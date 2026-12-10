@@ -346,7 +346,7 @@ export function OrdersPage() {
                     ...new Set(order.items.map(i => i.supplierName).filter(Boolean)),
                   ];
                   const supplierLabel =
-                    supplierNames.length > 0 ? supplierNames.join(', ') : 'Nhà vườn FARMGO';
+                    supplierNames.length > 0 ? supplierNames.join(', ') : 'Nhà Vườn Chú Sáu';
                   const placedDate = order.placedAt
                     ? fullDate.format(new Date(order.placedAt))
                     : '—';

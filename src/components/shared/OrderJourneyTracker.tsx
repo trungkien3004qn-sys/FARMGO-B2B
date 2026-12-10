@@ -751,8 +751,8 @@ export function OrderJourneyTracker({
           } else {
             map.set(sid, {
               supplierId: sid,
-              name: sup?.name || it.supplierName || 'Nhà vườn FARMGO',
-              region: sup?.regionLabel || 'Gia Lai',
+              name: sup?.name || it.supplierName || 'Nhà Vườn Chú Sáu',
+              region: sup?.regionLabel || 'Thôn 2, Xã Ia Băng, Tỉnh Gia Lai',
               products: [label],
             });
           }
@@ -763,7 +763,7 @@ export function OrderJourneyTracker({
           suppliers.slice(0, 3).map(s => ({
             supplierId: s.id,
             name: s.name,
-            region: s.regionLabel || 'Gia Lai',
+            region: s.regionLabel || 'Thôn 2, Xã Ia Băng, Tỉnh Gia Lai',
             products: [],
           }))
         );
@@ -820,7 +820,7 @@ export function OrderJourneyTracker({
     try {
       const updated = carrierAcceptAndAssignDriver(orderId, {
         carrierId: actorId || 'carrier-1',
-        carrierName: actorName || 'GHN Nông Sản Express',
+        carrierName: actorName || 'Đội Xe Lạnh Cao Nguyên Gia Lai',
         driverId: selectedDriverId,
       });
       setJourney(updated);
@@ -835,7 +835,7 @@ export function OrderJourneyTracker({
     try {
       const updated = await sellerConfirmPacking(
         orderId,
-        actorName || 'Nhà vườn FARMGO',
+        actorName || 'Nhà Vườn Chú Sáu',
         supplierId || 'supplier-1'
       );
       setJourney(updated);
@@ -1326,7 +1326,7 @@ export function OrderJourneyTracker({
                   <PartnerCoConfirmForm
                     orderId={orderId}
                     party="SELLER"
-                    actorName={actorName || 'Nhà vườn FARMGO'}
+                    actorName={actorName || 'Nhà Vườn Chú Sáu'}
                     onSuccess={updated => {
                       setJourney(updated);
                       onOrderUpdated?.();

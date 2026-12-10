@@ -569,7 +569,7 @@ export function CheckoutPage() {
                     <input
                       value={manualAddress.label}
                       onChange={e => handleCustomAddressChange('label', e.target.value)}
-                      placeholder="Ví dụ: The Coffee House - Chi nhánh Hai Bà Trưng"
+                      placeholder="Ví dụ: Bốn Mùa – Four Seasons Quy Nhơn"
                       style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', boxSizing: 'border-box' }}
                     />
                   </div>
@@ -592,7 +592,7 @@ export function CheckoutPage() {
                   <input
                     value={manualAddress.address}
                     onChange={e => handleCustomAddressChange('address', e.target.value)}
-                    placeholder="Ví dụ: 123 Hai Bà Trưng, Phường Bến Nghé, Quận 1, TP.HCM"
+                    placeholder="Ví dụ: Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai"
                     style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', boxSizing: 'border-box' }}
                   />
                   <small style={{ color: '#16a34a', display: 'block', marginTop: '6px', fontWeight: 500 }}>
