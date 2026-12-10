@@ -131,11 +131,6 @@ function AdminReviewModal({
               <strong style={{ fontSize: '1.1rem', color: '#0f172a' }}>
                 {(lot.totalKg ?? lot.availableKg).toLocaleString('vi-VN')} kg
               </strong>
-              {lot.lotDepositVnd != null && lot.lotDepositVnd > 0 && (
-                <div style={{ marginTop: '4px', fontSize: '0.8rem', color: '#0f766e', fontWeight: 600 }}>
-                  Đặt cọc cả lô ({Math.round((lot.lotDepositRate ?? 0.1) * 100)}%): {money(lot.lotDepositVnd)}
-                </div>
-              )}
             </div>
           </div>
 

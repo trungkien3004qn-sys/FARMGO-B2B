@@ -29,9 +29,10 @@ export class PreordersService implements OnModuleInit {
       await this.prisma.user.updateMany({
         where: { email: 'admin@farmgo.vn' },
         data: {
-          name: 'Quản trị sàn FARMGO',
-          companyName: 'Ban Quản Trị Sàn Giao Dịch FARMGO',
-          address: 'TP. Pleiku, Tỉnh Gia Lai',
+          name: 'Quản trị sàn',
+          companyName: null,
+          address: null,
+          phone: null,
         },
       });
       const existingCarrier = await this.prisma.user.findUnique({

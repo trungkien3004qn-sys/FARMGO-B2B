@@ -2,10 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Commodity, LotGrade, MarketPriceSnapshot, ReferencePriceBand, WholesalePriceTier } from '../../types';
 import {
   CERTIFICATION_OPTIONS,
-  DEFAULT_LOT_DEPOSIT_RATE,
   GRADE_META,
   buildDefaultWholesaleTiers,
-  calculateLotDepositVnd,
   evaluatePriceBand,
   getMarketPriceFeed,
   getReferencePriceBands,
@@ -71,7 +69,6 @@ export function SetLotPricingModal({
   );
   const [certifications, setCertifications] = useState<string[]>([]);
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string>('');
-  const [lotDepositConfirmed, setLotDepositConfirmed] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
@@ -80,8 +77,6 @@ export function SetLotPricingModal({
   const refMax = Number(refMaxText) || 0;
   const proposedPrice = Number(priceText) || 0;
   const totalKg = Number(totalKgText) || 0;
-  const totalLotValueVnd = Math.max(0, Math.round(totalKg) * Math.round(proposedPrice));
-  const lotDepositVnd = calculateLotDepositVnd(totalKg, proposedPrice, DEFAULT_LOT_DEPOSIT_RATE);
 
   const onlyDigits = (raw: string) => raw.replace(/[^\d]/g, '');
 
@@ -208,10 +203,6 @@ export function SetLotPricingModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!lotDepositConfirmed) {
-      setError('Vui lòng xác nhận cam kết đặt cọc 10% cho cả lô nông sản trước khi gửi duyệt.');
-      return;
-    }
     setSaving(true);
     setError(undefined);
     try {
@@ -230,11 +221,8 @@ export function SetLotPricingModal({
         wholesaleTiers: tiers,
         certifications,
         imageUrl: uploadedImageUrl || COMMODITY_IMAGES[commodityId] || '/product-photos/avocado-034.webp',
-        lotDepositRate: DEFAULT_LOT_DEPOSIT_RATE,
-        lotDepositConfirmed: true,
       });
       setUploadedImageUrl('');
-      setLotDepositConfirmed(false);
       onSubmitted();
       onClose();
     } catch (err) {
@@ -685,47 +673,15 @@ export function SetLotPricingModal({
               ))}
             </div>
           </div>
-          <div className="fg-lot-deposit-box" role="region" aria-label="Đặt cọc cam kết cho cả lô hàng">
-            <div className="fg-lot-deposit-head">
-              <strong>
-                <LucideIcon name="shieldCheck" size={16} /> Đặt cọc cam kết cho cả lô nông sản (10%)
-              </strong>
-              <span className="fg-lot-deposit-badge">Bắt buộc khi đăng lô mới</span>
-            </div>
-            <div className="fg-lot-deposit-grid">
-              <div>
-                <span>Tổng sản lượng cả lô</span>
-                <strong>{totalKg.toLocaleString('vi-VN')} kg</strong>
-              </div>
-              <div>
-                <span>Tổng giá trị cả lô (tạm tính)</span>
-                <strong>{money(totalLotValueVnd)}</strong>
-              </div>
-              <div>
-                <span>Tiền đặt cọc cả lô (10%)</span>
-                <strong className="fg-lot-deposit-amount">{money(lotDepositVnd)}</strong>
-              </div>
-            </div>
-            <label className="fg-lot-deposit-check">
-              <input
-                type="checkbox"
-                checked={lotDepositConfirmed}
-                onChange={e => setLotDepositConfirmed(e.target.checked)}
-              />
-              <span>
-                Tôi xác nhận đặt cọc cam kết <strong>{money(lotDepositVnd)}</strong> (10% tổng giá trị cả lô) để đảm bảo nguồn hàng đúng sản lượng &amp; chất lượng khi Admin duyệt mở bán (giao dịch ký quỹ mô phỏng demo).
-              </span>
-            </label>
-          </div>
         </div>
 
         <div className="fg-modal-footer">
           <button type="button" className="fg-btn-outline" onClick={onClose} disabled={saving}>
             Hủy
           </button>
-          <button type="submit" className="fg-btn-approve" disabled={saving || !lotDepositConfirmed}>
+          <button type="submit" className="fg-btn-approve" disabled={saving}>
             <LucideIcon name="arrowRight" size={14} />
-            {saving ? 'Đang gửi...' : `Xác Nhận Đặt Cọc ${money(lotDepositVnd)} & Đăng Lô`}
+            {saving ? 'Đang gửi...' : 'Gửi Admin Duyệt & Đăng Lô'}
           </button>
         </div>
       </form>

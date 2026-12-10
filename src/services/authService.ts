@@ -60,11 +60,8 @@ const DEFAULT_DEMO_ACCOUNTS: StoredLocalAccount[] = [
     id: 'usr-admin-01',
     email: 'admin@farmgo.vn',
     password: '123456',
-    name: 'Quản trị sàn FARMGO',
+    name: 'Quản trị sàn',
     role: 'ADMIN',
-    companyName: 'Ban Quản Trị Sàn Giao Dịch FARMGO',
-    phone: '02693899999',
-    address: 'TP. Pleiku, Tỉnh Gia Lai',
   },
 ];
 

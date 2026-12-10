@@ -380,10 +380,10 @@ export function UnifiedAuthPage({
                 <div className="unified-account-grid" key={selectedRole}>
                   {roleAccounts.map(acc => (
                     <article className="unified-account" key={`${acc.role}-${acc.id}-${acc.email}`}>
-                      <h3>{acc.name}</h3>
-                      {acc.companyName && <p>{acc.companyName}</p>}
+                      <h3>{acc.role === 'ADMIN' ? 'Quản trị sàn' : acc.name}</h3>
+                      {acc.role !== 'ADMIN' && acc.companyName && <p>{acc.companyName}</p>}
                       <span>{acc.email}</span>
-                      {acc.address && <small>{acc.address}</small>}
+                      {acc.role !== 'ADMIN' && acc.address && <small>{acc.address}</small>}
                       <button
                         className="btn-primary"
                         type="button"

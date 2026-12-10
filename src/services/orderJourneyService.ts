@@ -238,13 +238,19 @@ function createEmptyJourney(
   let assignedVehiclePlate: string | undefined;
 
   // Sync baseline milestones if order already progressed past PLACED
+  // Lưu ý: SUPPLIER_CONFIRMED / AT_HUB chỉ hoàn thành Mốc 1 (Nhà vườn); Mốc 2 bắt buộc do ĐVVC nhận thật!
   if (
     orderStatus === 'SUPPLIER_CONFIRMED' ||
     orderStatus === 'AT_HUB' ||
     orderStatus === 'DISPATCHED' ||
     orderStatus === 'DELIVERED'
   ) {
-    carrierName = 'GHN Nông Sản Express';
+    milestones.SELLER_PACKING.completed = true;
+    milestones.SELLER_PACKING.completedAt = now;
+    milestones.SELLER_PACKING.completedBy = 'Nhà vườn (đã xác nhận)';
+  }
+  if (orderStatus === 'DISPATCHED' || orderStatus === 'DELIVERED') {
+    carrierName = 'Đội Xe Lạnh Cao Nguyên Gia Lai';
     assignedDriverId = DISPATCHABLE_DRIVERS[0].id;
     assignedDriverEmail = DISPATCHABLE_DRIVERS[0].email;
     assignedDriverName = DISPATCHABLE_DRIVERS[0].name;
@@ -252,12 +258,11 @@ function createEmptyJourney(
     milestones.CARRIER_DISPATCHED.completed = true;
     milestones.CARRIER_DISPATCHED.completedAt = now;
     milestones.CARRIER_DISPATCHED.completedBy = carrierName;
-    milestones.SELLER_PACKING.completed = true;
-    milestones.SELLER_PACKING.completedAt = now;
-    milestones.SELLER_PACKING.completedBy = 'Nhà vườn (đã xác nhận)';
+    milestones.DRIVER_ACCEPTED.completed = true;
+    milestones.DRIVER_ACCEPTED.completedAt = now;
+    milestones.DRIVER_ACCEPTED.completedBy = assignedDriverName;
   }
   if (orderStatus === 'DELIVERED') {
-    milestones.DRIVER_ACCEPTED.completed = true;
     milestones.PICKED_UP.completed = true;
     milestones.IN_TRANSIT.completed = true;
     milestones.DELIVERED.completed = true;
@@ -807,16 +812,24 @@ export async function driverConfirmMilestone(
   if (defIndex < 0) throw new Error('Mốc vận chuyển không hợp lệ.');
   const def = ORDER_MILESTONES[defIndex];
 
-  const journey = getOrderJourney(rawOrderId);
+  let journey = getOrderJourney(rawOrderId);
 
   if (defIndex > 0) {
     const prevDef = ORDER_MILESTONES[defIndex - 1];
+    if (!journey.milestones[prevDef.key]?.completed) {
+      const remote = await syncOrderJourneyFromBackend(rawOrderId);
+      if (remote) journey = remote;
+    }
     if (!journey.milestones[prevDef.key]?.completed) {
       throw new Error(`Cần hoàn thành mốc trước đó ("${prevDef.title}") trước khi xác nhận mốc này.`);
     }
   }
 
   if (def.requiresCoConfirmBy) {
+    if (!journey.milestones[milestoneKey].coConfirm?.confirmed) {
+      const remote = await syncOrderJourneyFromBackend(rawOrderId);
+      if (remote) journey = remote;
+    }
     const co = journey.milestones[milestoneKey].coConfirm;
     const partyLabel = def.requiresCoConfirmBy === 'SELLER' ? 'Người bán' : 'Người mua';
     if (!co?.confirmed || !co.otpCode) {
@@ -931,5 +944,5 @@ export async function driverConfirmMilestone(
     // Ignore if showcase-only order
   }
 
-  return journey;
+  return remoteJourney?.orderId ? remoteJourney : journey;
 }

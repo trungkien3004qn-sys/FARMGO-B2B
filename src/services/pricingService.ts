@@ -429,8 +429,6 @@ export async function submitLotPricing(input: T.SubmitLotPricingInput): Promise<
     const lotNumber = state.products.length + 1;
     const lotCode = `#${lotNumber}`;
     const newId = `lot-${Date.now().toString(36)}-${nextNum}`;
-    const depositRate = input.lotDepositRate ?? DEFAULT_LOT_DEPOSIT_RATE;
-    const depositVnd = calculateLotDepositVnd(input.totalKg, input.proposedPricePerKg, depositRate);
 
     const band = evaluatePriceBand(
       input.proposedPricePerKg,
@@ -472,9 +470,6 @@ export async function submitLotPricing(input: T.SubmitLotPricingInput): Promise<
           : `Đang chờ duyệt (${band.badgeText})`,
       priceDiscussion: [],
       priceSubmittedAt: state.demoNow,
-      lotDepositVnd: depositVnd,
-      lotDepositRate: depositRate,
-      lotDepositStatus: input.lotDepositConfirmed ? 'COMMITTED' : 'HELD',
       legacy: false,
     };
 
