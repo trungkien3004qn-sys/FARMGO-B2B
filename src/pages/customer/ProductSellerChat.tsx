@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { CustomerProduct } from '../../types';
 import { FruitPhoto } from '../../components/shared/FruitPhoto';
 import { money } from '../../components/shared/useCatalog';
+import { fetchChatMessages, sendChatMessageToBackend } from '../../services/syncClient';
+import { getStoredUser } from '../../services/apiClient';
 import './product-seller-chat.css';
 
 const questions = [
@@ -58,6 +60,26 @@ export function ProductSellerChat({ product, customerId, supplier = product?.sup
   }, [open]);
 
   useEffect(() => {
+    if (!open) return;
+    let active = true;
+    const loadRemote = async () => {
+      const remote = await fetchChatMessages(storageKey);
+      if (active && Array.isArray(remote) && remote.length > 0) {
+        setChat(current => ({
+          ...current,
+          messages: remote.map(m => ({ text: m.text, sentAt: m.sentAt })),
+        }));
+      }
+    };
+    void loadRemote();
+    const timer = setInterval(loadRemote, 4000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [open, storageKey]);
+
+  useEffect(() => {
     const panel = history.current;
     if (open && panel) panel.scrollTop = panel.scrollHeight;
   }, [open, chat.messages]);
@@ -71,6 +93,17 @@ export function ProductSellerChat({ product, customerId, supplier = product?.sup
       draft: '',
       messages: [...current.messages, { text, sentAt }],
     }));
+    const user = getStoredUser();
+    void sendChatMessageToBackend({
+      conversationKey: storageKey,
+      customerId,
+      supplierId: supplier?.id || 'supplier-1',
+      productId: product?.id ?? null,
+      senderRole: user?.role || 'BUYER',
+      senderName: user?.name || 'Khách hàng F&B',
+      text,
+      sentAt,
+    });
     composer.current?.focus();
   }
 
@@ -113,7 +146,7 @@ export function ProductSellerChat({ product, customerId, supplier = product?.sup
             </div>
           </div>}
 
-          <p id={noticeId} className="seller-chat-notice">Tin nhắn chưa được gửi tới nhà cung cấp.</p>
+          <p id={noticeId} className="seller-chat-notice">Tin nhắn được đồng bộ trực tiếp tới nhà cung cấp trên hệ thống FARMGO.</p>
           <div className="seller-chat-history" ref={history} role="log" aria-label="Tin nhắn" tabIndex={0}>
             {chat.messages.map((message, index) => (
               <div className="seller-chat-message" key={message.sentAt + '-' + index}>

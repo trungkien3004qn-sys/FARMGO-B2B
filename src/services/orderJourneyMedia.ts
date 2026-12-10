@@ -1,6 +1,6 @@
 /**
  * Media helper for Order Journey evidence (Photos & Videos).
- * Primary: uploads files to Backend (server/uploads/journey/) and stores URL in SQL Server MilestoneMedia.
+ * Primary: uploads files to Backend (server/uploads/journey/) and stores URL in Supabase PostgreSQL MilestoneMedia.
  * Fallback: IndexedDB local browser storage when backend is offline.
  */
 import { API_BASE_URL } from './apiClient';

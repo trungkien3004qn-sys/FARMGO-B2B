@@ -874,7 +874,7 @@ export async function driverConfirmMilestone(
     ]),
   ]);
 
-  // Upload real files + GPS + milestone directly to SQL Server Backend
+  // Upload real files + GPS + milestone directly to Supabase PostgreSQL Backend
   const remoteJourney = await postJourneyApi<OrderJourneyState>(
     `/journeys/${encodeURIComponent(journey.orderId)}/driver-confirm`,
     {

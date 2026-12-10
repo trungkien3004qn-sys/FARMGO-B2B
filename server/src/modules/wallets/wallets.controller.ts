@@ -2,7 +2,7 @@ import { Controller, Get, Post, Put, Param, Body, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { WalletsService } from './wallets.service';
 
-@ApiTags('Wallets, Reviews & Supplier Profiles (SQL Server Persistence)')
+@ApiTags('Wallets, Reviews & Supplier Profiles (Supabase PostgreSQL)')
 @Controller('api')
 export class WalletsController {
   constructor(private readonly walletsService: WalletsService) {}

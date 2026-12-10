@@ -1,6 +1,7 @@
 import { mutate, readState } from '../store/demoStore';
 import { actor, check, entity } from './governanceService';
 import { demoDate, requestKey } from './financeService';
+import { hydrateSharedStateFromBackend, pushGreenPickupToBackend, pushGreenVoucherToBackend } from './syncClient';
 import { organicTypes, type GreenPickup } from '../types/green';
 import type { DemoState } from '../mocks/seed';
 
@@ -28,6 +29,7 @@ function snapshot(state: DemoState, customerId: string) {
 }
 
 export async function getGreenAccount() {
+  await hydrateSharedStateFromBackend();
   const state = readState();
   return snapshot(state, state.session.activeCustomerId ?? '');
 }
@@ -46,11 +48,13 @@ export async function registerGreenPickup(customerId: string, input: PickupInput
     const row: GreenPickup = { ...input, otherType, types: [...new Set(types)], address: address.trim(),
       id: `FG-XANH-${state.nextId++}`, customerId, status: 'WAITING' };
     (state.greenPickups ??= []).push(row);
+    pushGreenPickupToBackend(row);
     return row;
   });
 }
 
 export async function getHtxPickups() {
+  await hydrateSharedStateFromBackend();
   const state = readState();
   return (state.greenPickups ?? []).map(row => ({
     ...row, customerName: state.customers.find(customer => customer.id === row.customerId)?.businessName ?? row.customerId,
@@ -62,6 +66,7 @@ export async function confirmGreenPickup(id: string) {
     const pickup = entity(state.greenPickups ?? [], id);
     check(pickup.status === 'WAITING', 'Yêu cầu không còn chờ xác nhận.');
     pickup.status = 'CONFIRMED';
+    pushGreenPickupToBackend(pickup);
   });
 }
 
@@ -70,6 +75,7 @@ export async function dispatchGreenPickup(id: string) {
     const pickup = entity(state.greenPickups ?? [], id);
     check(pickup.status === 'CONFIRMED', 'Xác nhận yêu cầu trước khi điều xe.');
     pickup.status = 'EN_ROUTE';
+    pushGreenPickupToBackend(pickup);
   });
 }
 
@@ -78,6 +84,7 @@ export async function receiveGreenPickup(id: string) {
     const pickup = entity(state.greenPickups ?? [], id);
     check(pickup.status === 'COMPLETE', 'Cần kiểm đếm trước khi nhập xưởng.');
     pickup.receivedAt ??= state.demoNow;
+    pushGreenPickupToBackend(pickup);
   });
 }
 
@@ -91,6 +98,7 @@ export async function completeGreenPickup(id: string, kg: number, method: 'OTP' 
     pickup.actualKg = kg;
     pickup.completedAt = state.demoNow;
     pickup.status = 'COMPLETE';
+    pushGreenPickupToBackend(pickup);
     return pickup;
   });
 }
@@ -109,6 +117,7 @@ export async function redeemGreenVoucher(customerId: string, valueVnd: number, k
     check(snapshot(state, customerId).points >= valueVnd, 'Số Điểm Xanh không đủ.');
     const voucher = { id: `XANH-${state.nextId++}`, customerId, valueVnd, requestKey: key };
     vouchers.push(voucher);
+    pushGreenVoucherToBackend(voucher);
     return voucher;
   });
 }

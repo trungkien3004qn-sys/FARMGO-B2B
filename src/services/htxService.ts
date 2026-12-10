@@ -1,6 +1,7 @@
 import { readState } from '../store/demoStore';
 import { check, entity, photo } from './governanceService';
 import { updateGreenCheckout } from './greenService';
+import { hydrateSharedStateFromBackend, pushHtxOrderToBackend, pushHtxProductToBackend } from './syncClient';
 import type { DemoState } from '../mocks/seed';
 import type { HtxOrder, HtxProduct, HtxProductInput } from '../types/htx';
 
@@ -26,6 +27,7 @@ function commerce(state: DemoState) {
 }
 
 export async function getHtxCommerce() {
+  await hydrateSharedStateFromBackend();
   const state = readState();
   return { ...commerce(state), now: state.demoNow };
 }
@@ -37,15 +39,23 @@ export async function saveHtxProduct(input: HtxProductInput, id?: string) {
     check(Number.isSafeInteger(input.priceVnd) && input.priceVnd > 0 && Number.isSafeInteger(input.stock) && input.stock >= 0, 'Giá và tồn kho phải là số nguyên hợp lệ.');
     if (input.imageUrl) photo(input.imageUrl);
     const values = { ...input, name: input.name.trim(), category: input.category.trim(), packaging: input.packaging.trim(), description: input.description.trim() };
-    if (id) Object.assign(entity(products, id), values);
-    else products.push({ ...values, id: `HTX-${state.nextId++}`, active: true });
+    if (id) {
+      const updated = Object.assign(entity(products, id), values);
+      pushHtxProductToBackend(updated);
+    } else {
+      const created = { ...values, id: `HTX-${state.nextId++}`, active: true };
+      products.push(created);
+      pushHtxProductToBackend(created);
+    }
   });
 }
 
 export async function setHtxProductActive(id: string, active: boolean) {
   return updateGreenCheckout(state => {
     const { products } = state.htxCommerce = commerce(state);
-    entity(products, id).active = active;
+    const prod = entity(products, id);
+    prod.active = active;
+    pushHtxProductToBackend(prod);
   });
 }
 
@@ -59,7 +69,9 @@ export async function advanceHtxOrder(id: string, status: 'SHIPPING' | 'CANCELLE
       const product = entity(products, order.productId);
       check(product.stock >= order.quantity, 'Sản phẩm không đủ tồn kho.');
       product.stock -= order.quantity;
+      pushHtxProductToBackend(product);
     }
     order.status = status;
+    pushHtxOrderToBackend(order);
   });
 }

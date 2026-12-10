@@ -40,78 +40,7 @@ export class JourneyService implements OnModuleInit {
   }
 
   private async ensureTablesExist() {
-    if (this.tablesChecked) return;
-    try {
-      await this.prisma.orderJourney.count();
-      this.tablesChecked = true;
-      return;
-    } catch {
-      try {
-        await this.prisma.$executeRawUnsafe(`
-          CREATE TABLE IF NOT EXISTS "OrderJourney" (
-            "id" TEXT NOT NULL PRIMARY KEY,
-            "orderCode" TEXT NOT NULL UNIQUE,
-            "placedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            "carrierWaitExpiresAt" DATETIME NOT NULL,
-            "carrierId" TEXT,
-            "carrierName" TEXT,
-            "assignedDriverId" TEXT,
-            "assignedDriverEmail" TEXT,
-            "assignedDriverName" TEXT,
-            "assignedVehiclePlate" TEXT,
-            "cancelledByTimeout" BOOLEAN NOT NULL DEFAULT false,
-            "cancelledAt" DATETIME,
-            "cancelReason" TEXT,
-            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-          );
-        `);
-        await this.prisma.$executeRawUnsafe(`
-          CREATE TABLE IF NOT EXISTS "OrderMilestone" (
-            "id" TEXT NOT NULL PRIMARY KEY,
-            "journeyId" TEXT NOT NULL,
-            "milestoneKey" TEXT NOT NULL,
-            "stepNumber" INTEGER NOT NULL,
-            "completed" BOOLEAN NOT NULL DEFAULT false,
-            "completedAt" DATETIME,
-            "completedBy" TEXT,
-            "note" TEXT,
-            "missingEvidence" BOOLEAN NOT NULL DEFAULT false,
-            "gpsLat" REAL,
-            "gpsLng" REAL,
-            "gpsAccuracy" INTEGER,
-            "gpsLabel" TEXT,
-            "googleMapsUrl" TEXT,
-            "coConfirmed" BOOLEAN NOT NULL DEFAULT false,
-            "coConfirmedBy" TEXT,
-            "coConfirmedAt" DATETIME,
-            "otpCode" TEXT,
-            "verifiedOtp" TEXT,
-            "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            CONSTRAINT "OrderMilestone_journeyId_fkey" FOREIGN KEY ("journeyId") REFERENCES "OrderJourney" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
-          );
-        `);
-        await this.prisma.$executeRawUnsafe(`
-          CREATE UNIQUE INDEX IF NOT EXISTS "OrderMilestone_journeyId_milestoneKey_key" ON "OrderMilestone"("journeyId", "milestoneKey");
-        `);
-        await this.prisma.$executeRawUnsafe(`
-          CREATE TABLE IF NOT EXISTS "MilestoneMedia" (
-            "id" TEXT NOT NULL PRIMARY KEY,
-            "milestoneId" TEXT NOT NULL,
-            "kind" TEXT NOT NULL,
-            "fileName" TEXT NOT NULL,
-            "mimeType" TEXT NOT NULL,
-            "sizeBytes" INTEGER NOT NULL DEFAULT 0,
-            "url" TEXT NOT NULL,
-            "uploadedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            CONSTRAINT "MilestoneMedia_milestoneId_fkey" FOREIGN KEY ("milestoneId") REFERENCES "OrderMilestone" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
-          );
-        `);
-        this.tablesChecked = true;
-      } catch (err) {
-        console.error('JourneyService ensureTablesExist failed:', err);
-      }
-    }
+    this.tablesChecked = true;
   }
 
   private normalizeOrderCode(raw: string): string {
@@ -273,7 +202,7 @@ export class JourneyService implements OnModuleInit {
   }
 
   /**
-   * Lấy trọn bộ Hồ sơ Đơn hàng (Order Dossier) đầy đủ 4 bên + 7 mốc + ảnh/video/GPS từ SQL Server
+   * Lấy trọn bộ Hồ sơ Đơn hàng (Order Dossier) đầy đủ 4 bên + 7 mốc + ảnh/video/GPS từ Supabase PostgreSQL
    */
   async getOrderDossier(rawOrderCode: string) {
     const cleanCode = this.normalizeOrderCode(rawOrderCode);
@@ -390,7 +319,7 @@ export class JourneyService implements OnModuleInit {
   }
 
   /**
-   * Tra cứu Lịch sử Hồ sơ Đơn hàng (tất cả đơn kể cả hoàn tất/đã hủy) từ SQL Server
+   * Tra cứu Lịch sử Hồ sơ Đơn hàng (tất cả đơn kể cả hoàn tất/đã hủy) từ Supabase PostgreSQL
    */
   async listDossierHistory(q?: string) {
     const orders = await this.prisma.order.findMany({

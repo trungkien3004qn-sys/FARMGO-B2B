@@ -19,10 +19,10 @@ cd "D:\Project cá nhân\B2B-main\B2B\server"
 # Cài đặt thư viện (nếu chưa cài)
 npm install
 
-# Đồng bộ mô hình dữ liệu vào SQLite cục bộ (dev.db)
+# Đồng bộ mô hình dữ liệu lên Supabase PostgreSQL (cấu hình DATABASE_URL & DIRECT_URL trong .env)
 npm run prisma:migrate
 
-# Nạp dữ liệu mẫu ban đầu (6 tài khoản mẫu, 8 nông sản chất lượng cao, 1 đơn hàng ký quỹ)
+# Nạp dữ liệu mẫu ban đầu lên Supabase PostgreSQL (5 tài khoản mẫu, 27 nông sản Gia Lai, ví FarmGoPay)
 npm run prisma:seed
 ```
 

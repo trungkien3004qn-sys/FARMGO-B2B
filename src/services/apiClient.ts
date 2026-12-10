@@ -11,6 +11,8 @@ export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
   (isLocalHost ? 'http://localhost:3000/api' : 'https://farmgo-b2b.onrender.com/api');
 
+export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
+
 const TOKEN_KEY = 'farmgo_jwt_token';
 const USER_KEY = 'farmgo_current_user';
 
@@ -106,13 +108,18 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 export const api = {
-  // 1. Kiểm tra trạng thái Backend
+  // 1. Kiểm tra trạng thái Backend & Supabase PostgreSQL
   async checkHealth(): Promise<boolean> {
     try {
-      const res = await fetch(`${API_BASE_URL}/products`, { method: 'GET', signal: AbortSignal.timeout(1500) });
+      const res = await fetch(`${API_BASE_URL}/health`, { method: 'GET', signal: AbortSignal.timeout(8000) });
       return res.ok;
     } catch {
-      return false;
+      try {
+        const fallback = await fetch(`${API_BASE_URL}/auth/accounts`, { method: 'GET', signal: AbortSignal.timeout(8000) });
+        return fallback.ok;
+      } catch {
+        return false;
+      }
     }
   },
 

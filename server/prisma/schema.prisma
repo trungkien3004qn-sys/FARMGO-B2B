@@ -1,9 +1,9 @@
-// FARMGO B2B Enterprise Database Schema
-// Optimized for zero-config SQLite development, switchable to PostgreSQL via env
+// FARMGO B2B Enterprise Database Schema — Supabase PostgreSQL
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 generator client {
@@ -426,6 +426,194 @@ model HarvestRequest {
   targetDate  String
   note        String?
   createdAt   DateTime @default(now())
+}
+
+// 14. ĐỒNG BỘ TOÀN DIỆN QUẢN TRỊ, KHIẾU NẠI, QC, TÀI CHÍNH, GREEN, HTX, ĐỊA CHỈ & CHAT (SUPABASE)
+model BusinessProfileRecord {
+  id              String   @id
+  role            String   // CUSTOMER | SUPPLIER
+  businessName    String
+  contactName     String   @default("")
+  phone           String   @default("")
+  taxCode         String   @default("")
+  address         String   @default("")
+  capacityKg      Int?
+  status          String   @default("APPROVED") // DRAFT | PENDING | APPROVED | REJECTED
+  layer1Status    String?
+  layer1Note      String?
+  layer2Status    String?
+  layer2Note      String?
+  rejectionReason String?
+  submittedAt     String?
+  reviewedAt      String?
+  payloadJson     String?  // mapPin, farmAreaHa, cccd, mainCrops, seasonalPlans, photos, certs, legacy
+  updatedAt       DateTime @updatedAt
+}
+
+model ProductQualityReview {
+  productId    String   @id
+  supplierId   String
+  grade        String   // A | B
+  yieldPercent Float?
+  brix         Float?
+  revision     Int      @default(1)
+  status       String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  note         String?
+  submittedAt  String
+  reviewedAt   String?
+  updatedAt    DateTime @updatedAt
+}
+
+model PlatformClaim {
+  id                String   @id
+  orderId           String
+  customerId        String
+  supplierId        String
+  linesJson         String   // ClaimLine[]
+  approvedLinesJson String?  // ClaimLine[]
+  reason            String
+  imagesJson        String   @default("[]")
+  response          String?
+  status            String   @default("OPEN") // OPEN | RESPONDED | APPROVED | REJECTED
+  refundVnd         Int?
+  decisionNote      String?
+  submittedAt       String
+  decidedAt         String?
+  updatedAt         DateTime @updatedAt
+}
+
+model PlatformWithdrawal {
+  id         String   @id
+  supplierId String
+  amountVnd  Int
+  requestKey String   @unique
+  status     String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  note       String?
+  createdAt  String
+  reviewedAt String?
+  updatedAt  DateTime @updatedAt
+}
+
+model PlatformGreenPickup {
+  id          String   @id
+  customerId  String
+  typesJson   String   @default("[]")
+  otherType   String?
+  expectedKg  Int
+  actualKg    Int?
+  appointment String
+  address     String
+  status      String   @default("WAITING") // WAITING | CONFIRMED | EN_ROUTE | COMPLETE
+  completedAt String?
+  receivedAt  String?
+  updatedAt   DateTime @updatedAt
+}
+
+model PlatformGreenVoucher {
+  id          String   @id
+  customerId  String
+  valueVnd    Int
+  requestKey  String   @unique
+  usedOrderId String?
+  createdAt   DateTime @default(now())
+}
+
+model HtxCatalogItem {
+  id          String   @id
+  name        String
+  category    String
+  description String
+  packaging   String
+  priceVnd    Int
+  stock       Int
+  imageUrl    String?
+  active      Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
+}
+
+model HtxCatalogOrder {
+  id          String   @id
+  customer    String
+  quantity    Int
+  productId   String
+  productName String
+  priceVnd    Int
+  placedAt    String
+  status      String   @default("PENDING") // PENDING | SHIPPING | DELIVERED | CANCELLED
+  updatedAt   DateTime @updatedAt
+}
+
+model CustomerAddress {
+  id           String   @id
+  customerId   String
+  label        String
+  address      String
+  deliveryZone String   @default("Q1")
+  createdAt    DateTime @default(now())
+}
+
+model PlatformShipment {
+  id            String   @id
+  deliveryDate  String?
+  deliverySlot  String?
+  orderIdsJson  String   @default("[]")
+  routeLabel    String
+  status        String   @default("PENDING") // PENDING | ASSIGNED | IN_TRANSIT | DELIVERED
+  driverName    String?
+  driverPhone   String?
+  vehiclePlate  String?
+  trackingLabel String   @default("")
+  updatedAt     DateTime @updatedAt
+}
+
+model SupplierConfirmationRecord {
+  id                 String   @id
+  supplierId         String
+  orderIdsJson       String   @default("[]")
+  confirmedAt        String
+  vehiclePlate       String?
+  estimatedArrivalAt String?
+  updatedAt          DateTime @updatedAt
+}
+
+model ChatMessage {
+  id              String   @id @default(uuid())
+  conversationKey String
+  customerId      String
+  supplierId      String
+  productId       String?
+  senderRole      String   @default("BUYER") // BUYER | SUPPLIER
+  senderName      String   @default("Khách hàng F&B")
+  text            String
+  sentAt          BigInt
+  createdAt       DateTime @default(now())
+
+  @@index([conversationKey])
+}
+
+model PlatformFundRecord {
+  id                          String           @id @default("default")
+  totalRevenueVnd             Int              @default(0)
+  totalSupplierCommissionsVnd Int              @default(0)
+  totalDriverCommissionsVnd   Int              @default(0)
+  totalInsuranceCommissionsVnd Int             @default(0)
+  totalOrganicCommissionsVnd  Int              @default(0)
+  updatedAt                   DateTime         @updatedAt
+  transactions                PlatformFundTx[]
+}
+
+model PlatformFundTx {
+  id                     String             @id
+  fundId                 String             @default("default")
+  orderCode              String
+  supplierCommissionVnd  Int                @default(0)
+  driverCommissionVnd    Int                @default(0)
+  insuranceCommissionVnd Int                @default(0)
+  organicCommissionVnd   Int                @default(0)
+  totalPlatformRevenueVnd Int               @default(0)
+  description            String
+  timestamp              String
+  fund                   PlatformFundRecord @relation(fields: [fundId], references: [id])
 }
 
 

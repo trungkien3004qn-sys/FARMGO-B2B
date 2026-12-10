@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { resetDemoData, subscribeDemoData } from '../../services/demoService';
 import { resetCartStorage } from './useBuyerCart';
-import { api } from '../../services/apiClient';
+import { api, API_ORIGIN } from '../../services/apiClient';
 import '../../styles/theme.css';
 
 export function DemoModeBanner() {
@@ -50,7 +50,7 @@ export function DemoModeBanner() {
         <span>Nền tảng Nông sản Chuẩn Hóa & Ký Quỹ Escrow</span>
         {backendOnline === true && (
           <a
-            href="http://localhost:3000/api/docs"
+            href={`${API_ORIGIN}/api/docs`}
             target="_blank"
             rel="noreferrer"
             style={{
@@ -69,7 +69,7 @@ export function DemoModeBanner() {
             title="Bấm để mở tài liệu Swagger API Backend"
           >
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
-            Backend: Online (NestJS :3000)
+            Backend: Online (Supabase PostgreSQL)
           </a>
         )}
         {backendOnline === false && (

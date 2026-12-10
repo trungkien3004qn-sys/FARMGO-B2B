@@ -1,5 +1,11 @@
 import { refundBuyerWallet } from './walletService';
 import { refundClaim } from './financeService';
+import {
+  hydrateSharedStateFromBackend,
+  pushClaimToBackend,
+  pushProfileToBackend,
+  pushQualityReviewToBackend,
+} from './syncClient';
 import type * as T from '../types/index';
 import type { DemoState } from '../mocks/seed';
 import { mutate, readState } from '../store/demoStore';
@@ -34,7 +40,10 @@ export function photo(value: string) {
   check(typeof value === 'string' && value.length <= 450000 && /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(value), 'Chọn ảnh JPG, PNG hoặc WebP đã nén (tối đa 450.000 ký tự).');
 }
 function nonblank(value: unknown): value is string { return typeof value === 'string' && value.trim().length > 0; }
-export async function getBusinessProfiles() { return readState().profiles; }
+export async function getBusinessProfiles() {
+  await hydrateSharedStateFromBackend();
+  return readState().profiles;
+}
 
 export function isSupplierApprovedToSell(s: DemoState, supplierId: string): { ok: boolean; reason?: string } {
   const p = s.profiles.find(row => row.id === supplierId && row.role === 'SUPPLIER');
@@ -324,6 +333,7 @@ export async function submitSupplierOnboarding(input: SupplierOnboardingInput): 
     if (supIdx >= 0) s.suppliers[supIdx] = { ...s.suppliers[supIdx], ...supRecord };
     else s.suppliers.push(supRecord);
 
+    pushProfileToBackend(nextProfile);
     return nextProfile;
   });
 }
@@ -359,6 +369,7 @@ export async function reviewBusinessProfileLayer(input: { id: string; layer: 1 |
       p.status = 'PENDING';
     }
     p.reviewedAt = s.demoNow;
+    pushProfileToBackend(p);
     return p;
   });
 }
@@ -398,6 +409,7 @@ export async function saveBusinessProfile(input: { id: string; changes: Partial<
     Object.assign(p, input.changes); p.status = 'DRAFT';
     if (p.role === 'SUPPLIER') Object.assign(entity(s.suppliers, p.id), { name: p.businessName, taxCode: p.taxCode, gardenAddress: p.address });
     else { Object.assign(entity(s.customers, p.id), { businessName: p.businessName, taxCode: p.taxCode }); s.addresses.filter(a => a.customerId === p.id).forEach(a => { a.address = p.address; }); }
+    pushProfileToBackend(p);
     return p;
   });
 }
@@ -407,7 +419,7 @@ export async function submitBusinessProfile(id: string) {
     check(p.status === 'DRAFT' || p.status === 'REJECTED', 'Hồ sơ không ở trạng thái có thể nộp.');
     check([p.businessName, p.taxCode, p.contactName, p.address].every(nonblank), 'Điền tên doanh nghiệp, MST, người liên hệ và địa chỉ.');
     if (p.role === 'SUPPLIER') { check(Number.isSafeInteger(p.capacityKg) && p.capacityKg! > 0 && p.certificateImage, 'NCC cần năng lực cung ứng và ảnh VSATTP demo.'); photo(p.certificateImage!); }
-    p.status = 'PENDING'; p.legacy = false; p.submittedAt = s.demoNow; p.rejectionReason = undefined; return p;
+    p.status = 'PENDING'; p.legacy = false; p.submittedAt = s.demoNow; p.rejectionReason = undefined; pushProfileToBackend(p); return p;
   });
 }
 export async function reviewBusinessProfile(input: { id: string; approved: boolean; note: string }) {
@@ -423,10 +435,13 @@ export async function reviewBusinessProfile(input: { id: string; approved: boole
         p.layer2Note = input.note.trim();
       }
     }
-    p.reviewedAt = s.demoNow; p.rejectionReason = input.approved ? undefined : input.note.trim(); return p;
+    p.reviewedAt = s.demoNow; p.rejectionReason = input.approved ? undefined : input.note.trim(); pushProfileToBackend(p); return p;
   });
 }
-export async function getQualityReviews() { return readState().qualityReviews; }
+export async function getQualityReviews() {
+  await hydrateSharedStateFromBackend();
+  return readState().qualityReviews;
+}
 export async function submitProductQC(input: { productId: string; grade: 'A' | 'B'; yieldPercent?: number; brix?: number }) {
   return mutate('DATA_CHANGED', s => {
     const p = entity(s.products, input.productId); actor(s, 'SUPPLIER', p.supplierId);
@@ -435,7 +450,7 @@ export async function submitProductQC(input: { productId: string; grade: 'A' | '
     if (input.brix !== undefined) check(Number.isFinite(input.brix) && input.brix >= 0 && input.brix <= 100, 'Brix trong khoảng 0–100.');
     const previous = s.qualityReviews.find(q => q.productId === p.id);
     const q: T.QualityReview = { ...input, supplierId: p.supplierId, revision: (previous?.revision ?? 0) + 1, status: 'PENDING', submittedAt: s.demoNow };
-    s.qualityReviews = s.qualityReviews.filter(q => q.productId !== p.id); s.qualityReviews.push(q); p.legacy = false; return q;
+    s.qualityReviews = s.qualityReviews.filter(q => q.productId !== p.id); s.qualityReviews.push(q); p.legacy = false; pushQualityReviewToBackend(q); return q;
   });
 }
 export async function reviewProductQC(input: { productId: string; approved: boolean; note: string }) {
@@ -443,7 +458,7 @@ export async function reviewProductQC(input: { productId: string; approved: bool
     actor(s, 'ADMIN'); const q = s.qualityReviews.find(q => q.productId === input.productId); check(q && q.status === 'PENDING', 'QC không ở trạng thái chờ duyệt.');
     check(typeof input.approved === 'boolean' && nonblank(input.note), 'Nhập ghi chú QC.');
     if (input.approved) check(q.yieldPercent !== undefined && q.yieldPercent > 0 && q.yieldPercent <= 100, 'Cần Yield hợp lệ để duyệt QC.');
-    q.status = input.approved ? 'APPROVED' : 'REJECTED'; q.note = input.note.trim(); q.reviewedAt = s.demoNow; return q;
+    q.status = input.approved ? 'APPROVED' : 'REJECTED'; q.note = input.note.trim(); q.reviewedAt = s.demoNow; pushQualityReviewToBackend(q); return q;
   });
 }
 export function calculateTrueCost(price: number, kg: number, qc?: T.QualityReview) {
@@ -456,6 +471,7 @@ export async function advanceDemoClock(minutes: number) {
 }
 export const openClaim = (c: T.Claim) => ['OPEN', 'RESPONDED'].includes(c.status);
 export async function getClaims() {
+  await hydrateSharedStateFromBackend();
   const s = readState(); return s.claims.filter(c => s.session.role === 'ADMIN' || (s.session.role === 'CUSTOMER' ? c.customerId === s.session.activeCustomerId : c.supplierId === s.session.activeSupplierId));
 }
 export async function submitClaim(input: { orderId: string; supplierId: string; lines: T.ClaimLine[]; reason: string; images: string[] }) {
@@ -470,11 +486,11 @@ export async function submitClaim(input: { orderId: string; supplierId: string; 
       const reserved = s.claims.filter(c => c.orderId === o.id && (openClaim(c) || c.status === 'APPROVED')).reduce((sum, c) => sum + (c.status === 'APPROVED' ? c.approvedLines ?? [] : c.lines).filter(l => l.productId === line.productId).reduce((n, l) => n + l.quantityKg, 0), 0);
       check(reserved + line.quantityKg <= item.quantityKg, 'Kg khiếu nại và đã hoàn vượt kg mua.');
     }
-    const c: T.Claim = { ...input, id: `claim-${s.nextId++}`, customerId: o.customerId, submittedAt: s.demoNow, status: 'OPEN' }; s.claims.push(c); return c;
+    const c: T.Claim = { ...input, id: `claim-${s.nextId++}`, customerId: o.customerId, submittedAt: s.demoNow, status: 'OPEN' }; s.claims.push(c); pushClaimToBackend(c); return c;
   });
 }
 export async function respondToClaim(input: { claimId: string; response: string }) {
-  return mutate('DATA_CHANGED', s => { const c = entity(s.claims, input.claimId); actor(s, 'SUPPLIER', c.supplierId); check(openClaim(c) && nonblank(input.response), 'Chỉ phản hồi khiếu nại mở, nội dung không rỗng.'); c.response = input.response.trim(); c.status = 'RESPONDED'; return c; });
+  return mutate('DATA_CHANGED', s => { const c = entity(s.claims, input.claimId); actor(s, 'SUPPLIER', c.supplierId); check(openClaim(c) && nonblank(input.response), 'Chỉ phản hồi khiếu nại mở, nội dung không rỗng.'); c.response = input.response.trim(); c.status = 'RESPONDED'; pushClaimToBackend(c); return c; });
 }
 export function resolveClaim(s: DemoState, input: { claimId: string; approved: boolean; lines?: T.ClaimLine[]; note: string }) {
   actor(s, 'ADMIN'); const c = entity(s.claims, input.claimId);
@@ -500,6 +516,7 @@ export async function decideClaim(input: { claimId: string; approved: boolean; l
         console.error('Không thể tự động hoàn ví:', err);
       }
     }
+    pushClaimToBackend(c);
     return c;
   });
 }

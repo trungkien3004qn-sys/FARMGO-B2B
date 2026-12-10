@@ -13,8 +13,6 @@
     "start:dev": "ts-node -r tsconfig-paths/register src/main.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma db push",
-    "prisma:sqlserver:generate": "prisma generate --schema=prisma/schema.sqlserver.prisma",
-    "prisma:sqlserver:push": "prisma db push --schema=prisma/schema.sqlserver.prisma",
     "prisma:seed": "ts-node prisma/seed.ts",
     "prisma:studio": "prisma studio"
   },

@@ -130,8 +130,10 @@ export function saveBuyerWallet(wallet: BuyerWallet): void {
 }
 
 import { api, API_BASE_URL } from './apiClient';
+import { pushPlatformFundTxToBackend } from './syncClient';
 
 function syncWalletApi(path: string, body: unknown) {
+  if (typeof window === 'undefined' || typeof fetch !== 'function') return;
   void fetch(`${API_BASE_URL}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -326,6 +328,12 @@ export function purchaseBioFertilizerWithWallet(
     status: 'SUCCESS',
   });
   saveSupplierWallet(wallet);
+  syncWalletApi(`/wallets/${encodeURIComponent(supplierId)}/transaction`, {
+    type: 'FERTILIZER_PURCHASE',
+    amountVnd: -totalVnd,
+    deltaAvailableVnd: -totalVnd,
+    description: `Mua ${quantity} x ${productName} từ HTX`,
+  });
 
   // Ghi nhận 4% hoa hồng từ đối tác hữu cơ vào Quỹ sàn (Theo đúng Image 3: Dòng doanh thu)
   const organicFee = Math.round(totalVnd * 0.04);
@@ -380,6 +388,12 @@ export function withdrawSupplierWallet(
     status: 'SUCCESS',
   });
   saveSupplierWallet(wallet);
+  syncWalletApi(`/wallets/${encodeURIComponent(supplierId)}/transaction`, {
+    type: 'WITHDRAW',
+    amountVnd: -amountVnd,
+    deltaAvailableVnd: -amountVnd,
+    description: `Rút tiền về ${bankName} (${accountNumber})`,
+  });
   return {
     success: true,
     message: `Lệnh rút ${amountVnd.toLocaleString('vi-VN')}đ đã được chuyển khoản tức thì qua hệ thống liên ngân hàng NAPAS 24/7!`,
@@ -459,6 +473,12 @@ export function withdrawDriverWallet(
     status: 'SUCCESS',
   });
   saveDriverWallet(wallet);
+  syncWalletApi(`/wallets/${encodeURIComponent(driverId)}/transaction`, {
+    type: 'WITHDRAW',
+    amountVnd: -amountVnd,
+    deltaAvailableVnd: -amountVnd,
+    description: `Rút tiền thu nhập cước về ${bankName} (${accountNumber})`,
+  });
   return {
     success: true,
     message: `Đã chuyển khoản ${amountVnd.toLocaleString('vi-VN')}đ thu nhập về tài khoản ${bankName} (${accountNumber}) qua NAPAS 24/7!`,
@@ -582,6 +602,13 @@ export function distributeEscrowSettlement(params: {
     orderId: orderCode,
   });
   saveSupplierWallet(suppWallet);
+  syncWalletApi(`/wallets/${encodeURIComponent(supplierId)}/transaction`, {
+    type: 'SETTLEMENT',
+    amountVnd: supplierNet,
+    deltaAvailableVnd: supplierNet,
+    description: `Giải ngân tiền bán hàng đơn #${orderCode}: +${supplierNet.toLocaleString('vi-VN')}đ (Đã trừ 7% hoa hồng sàn)`,
+    referenceId: orderCode,
+  });
 
   // B. Cập nhật Ví Tài Xế (Driver Wallet)
   const dWallet = getDriverWallet(driverId);
@@ -598,6 +625,13 @@ export function distributeEscrowSettlement(params: {
     orderId: orderCode,
   });
   saveDriverWallet(dWallet);
+  syncWalletApi(`/wallets/${encodeURIComponent(driverId)}/transaction`, {
+    type: 'SETTLEMENT',
+    amountVnd: driverNet,
+    deltaAvailableVnd: driverNet,
+    description: `Nhận cước vận chuyển đơn #${orderCode}: +${driverNet.toLocaleString('vi-VN')}đ (Đã trừ 4% phí nền tảng)`,
+    referenceId: orderCode,
+  });
 
   // C. Cập nhật Quỹ Quản Lý Sàn Hub (Platform Fund: chỉ 7% NCC + 4% Vận chuyển)
   const fund = getPlatformFund();
@@ -605,7 +639,7 @@ export function distributeEscrowSettlement(params: {
   fund.totalSupplierCommissionsVnd += supplierFee;
   fund.totalDriverCommissionsVnd += driverFee;
   fund.totalInsuranceCommissionsVnd = 0;
-  fund.transactions.unshift({
+  const hubTx: PlatformFundTransaction = {
     id: `TXN-HUB-${Date.now().toString().slice(-6)}`,
     timestamp: new Date().toISOString(),
     orderCode,
@@ -614,8 +648,10 @@ export function distributeEscrowSettlement(params: {
     insuranceCommissionVnd: 0,
     totalPlatformRevenueVnd: platformTotal,
     description: `Thu hoa hồng đơn #${orderCode}: 7% NCC (+${supplierFee.toLocaleString('vi-VN')}đ) + 4% Vận chuyển (+${driverFee.toLocaleString('vi-VN')}đ)`,
-  });
+  };
+  fund.transactions.unshift(hubTx);
   savePlatformFund(fund);
+  pushPlatformFundTxToBackend(hubTx);
 
   return { supplierNet, supplierFee, driverNet, driverFee, insuranceFee: 0, platformTotal };
 }

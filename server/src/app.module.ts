@@ -11,6 +11,7 @@ import { MarketPricesModule } from './modules/market-prices/market-prices.module
 import { JourneyModule } from './modules/journey/journey.module';
 import { WalletsModule } from './modules/wallets/wallets.module';
 import { PreordersModule } from './modules/preorders/preorders.module';
+import { SyncModule } from './modules/sync/sync.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { PreordersModule } from './modules/preorders/preorders.module';
     JourneyModule,
     WalletsModule,
     PreordersModule,
+    SyncModule,
   ],
   controllers: [AppController],
 })

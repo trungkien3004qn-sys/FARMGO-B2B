@@ -4,6 +4,10 @@ import { RealUserHeader } from './components/shared/RealUserHeader';
 import { LoadingSpinner } from './components/shared/Feedback';
 import { getStoredUser } from './services/apiClient';
 import { getActiveUserForRole, subscribeAuth } from './services/authService';
+import { hydrateSharedStateFromBackend } from './services/syncClient';
+import { syncAllJourneysFromBackend } from './services/orderJourneyService';
+import { syncAllPricingLotsFromBackend } from './services/pricingService';
+import { hydrateBuyerWalletFromDb } from './services/walletService';
 
 const SupplierDashboard = lazy(() =>
   import('./pages/supplier/SupplierDashboard').then(m => ({ default: m.SupplierDashboard }))
@@ -74,6 +78,25 @@ export default function App() {
     const sync = () => setCurrentUser(getStoredUser());
     sync();
     return subscribeAuth(sync);
+  }, []);
+
+  // Tự động đồng bộ dữ liệu thời gian thực từ Supabase PostgreSQL giữa các thiết bị & phân hệ
+  useEffect(() => {
+    const runGlobalSync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void hydrateSharedStateFromBackend();
+      void syncAllJourneysFromBackend();
+      void syncAllPricingLotsFromBackend();
+      const user = getStoredUser();
+      if (user?.role === 'BUYER') {
+        void hydrateBuyerWalletFromDb(user.id);
+      }
+    };
+    void hydrateSharedStateFromBackend(true);
+    void syncAllJourneysFromBackend();
+    void syncAllPricingLotsFromBackend();
+    const timer = setInterval(runGlobalSync, 6000);
+    return () => clearInterval(timer);
   }, []);
 
   // 1. Trang Đăng nhập / Đăng ký chung

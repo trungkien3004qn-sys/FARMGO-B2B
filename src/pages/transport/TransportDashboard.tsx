@@ -344,7 +344,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
     };
   }, []);
 
-  // 100% real orders from SQL Server / demoService (no hardcoded FSC showcase orders)
+  // 100% real orders from Supabase PostgreSQL / demoService (no hardcoded FSC showcase orders)
   const combinedOrders = useMemo<ShowcaseOrder[]>(() => {
     void showcaseOrders;
     return data.orders.map(order => {

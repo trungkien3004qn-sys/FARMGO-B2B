@@ -20,7 +20,7 @@ export class MarketPricesController {
   }
 
   @Post('import-csv')
-  @ApiOperation({ summary: 'Import file CSV xuất từ thitruongnongsan.gov.vn vào SQLite' })
+  @ApiOperation({ summary: 'Import file CSV xuất từ thitruongnongsan.gov.vn vào Supabase PostgreSQL' })
   importCsv(@Body() body: { csvText: string }) {
     return this.marketPricesService.importCsv(body?.csvText || '');
   }

@@ -23,7 +23,7 @@ export class ProductsController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'Nhà vườn đăng bán lô hàng mới (Lưu trực tiếp vào SQLite dev.db)' })
+  @ApiOperation({ summary: 'Nhà vườn đăng bán lô hàng mới (Lưu trực tiếp vào Supabase PostgreSQL)' })
   create(@Request() req: any, @Body() dto: CreateProductDto) {
     const supplierId = req.user?.id || dto.supplierId || 'supplier-1';
     return this.productsService.create(supplierId, dto);

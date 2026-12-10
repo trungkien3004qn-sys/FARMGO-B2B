@@ -9,14 +9,14 @@ export class OrdersController {
   constructor(private ordersService: OrdersService) {}
 
   @Post('checkout')
-  @ApiOperation({ summary: 'Quán F&B đặt đơn hàng (Lưu trực tiếp vào SQLite dev.db + Khóa Escrow)' })
+  @ApiOperation({ summary: 'Quán F&B đặt đơn hàng (Lưu trực tiếp vào Supabase PostgreSQL + Khóa Escrow)' })
   checkout(@Request() req: any, @Body() dto: CreateOrderDto) {
     const buyerId = req.user?.id || dto.buyerId || 'customer-1';
     return this.ordersService.placeOrder(buyerId, dto);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Lấy danh sách đơn hàng từ Database SQLite dev.db' })
+  @ApiOperation({ summary: 'Lấy danh sách đơn hàng từ Supabase PostgreSQL' })
   findMyOrders(
     @Request() req: any,
     @Query('supplierId') supplierId?: string,

@@ -10,6 +10,12 @@ import { mutate, readState, subscribe } from '../store/demoStore';
 import { updateGreenCheckout } from './greenService';
 import { api } from './apiClient';
 import { distributeEscrowSettlement } from './walletService';
+import {
+  hydrateSharedStateFromBackend,
+  pushAddressToBackend,
+  pushConfirmationToBackend,
+  pushShipmentToBackend,
+} from './syncClient';
 
 function fail(code: T.ServiceErrorCode, message: string, details?: Record<string, unknown>): never {
   throw Object.assign(new Error(message), { code, details });
@@ -353,7 +359,7 @@ export async function createProduct(input: T.NewProductInput): Promise<T.Product
   
   const finalActive = gate.moderationStatus === 'PENDING_MODERATION' ? false : input.active !== false;
 
-  // Tự động đồng bộ lên Database SQLite dev.db
+  // Tự động đồng bộ lên Supabase PostgreSQL
   void api.createProduct({
     id: nextProdId,
     name: input.name,
@@ -365,7 +371,7 @@ export async function createProduct(input: T.NewProductInput): Promise<T.Product
     imageUrl: input.imageUrl,
     supplierId: input.supplierId,
     isActive: finalActive,
-  }).catch(err => console.warn('Product SQLite sync warning:', err));
+  }).catch(err => console.warn('Product Supabase sync warning:', err));
 
   return mutate('DATA_CHANGED', state => {
     const liveGate = validateSupplierListingGate(state, input.supplierId, {
@@ -463,7 +469,7 @@ export async function getCustomerCatalog(): Promise<T.CustomerProduct[]> {
     localMap.set(p.id, publicProduct(p, state));
   }
 
-  // 2. Đồng bộ kết hợp với Database SQLite dev.db
+  // 2. Đồng bộ kết hợp với Supabase PostgreSQL
   try {
     const backendProducts = await api.getProducts();
     if (backendProducts && backendProducts.length > 0) {
@@ -557,6 +563,7 @@ export async function getCustomerProduct(productId: string): Promise<T.CustomerP
   return publicProduct(product, state);
 }
 export async function getDeliveryAddresses(customerId: string): Promise<T.DeliveryAddress[]> {
+  await hydrateSharedStateFromBackend();
   const state = readState();
   let cust = state.customers.find(c => c.id === customerId);
   if (!cust) {
@@ -611,6 +618,7 @@ export async function saveCustomDeliveryAddress(input: {
     if (!cust.deliveryAddressIds.includes(id)) {
       cust.deliveryAddressIds.push(id);
     }
+    pushAddressToBackend(newAddress);
     return newAddress;
   });
 }
@@ -670,7 +678,7 @@ export async function placeOrder(input: T.NewOrderInput): Promise<T.Order> {
   const deliveryPreview = schedule(state, input, true);
   const resultPreview = quote(state, input);
 
-  // Đồng bộ trực tiếp sang Backend NestJS (SQL Server / SQLite) trước khi trả về để lấy đúng orderCode
+  // Đồng bộ trực tiếp sang Backend NestJS (Supabase PostgreSQL) trước khi trả về để lấy đúng orderCode
   let backendOrderCode: string | undefined;
   let backendDbId: string | undefined;
   try {
@@ -802,7 +810,7 @@ export async function getAllOrders(): Promise<T.Order[]> {
         }
       }
 
-      // Đưa các đơn hàng thật từ SQLite dev.db lên đầu danh sách
+      // Đưa các đơn hàng thật từ Supabase PostgreSQL lên đầu danh sách
       const seenKeys = new Set(dbMapped.flatMap(d => [d.paymentRequestKey, d.id].filter(Boolean) as string[]));
       const remainingLocal = localOrders.filter(o => !seenKeys.has(o.id) && (!o.paymentRequestKey || !seenKeys.has(o.paymentRequestKey)));
       return [...dbMapped, ...remainingLocal];
@@ -814,14 +822,23 @@ export async function getAllOrders(): Promise<T.Order[]> {
 }
 export async function aggregateDemand(): Promise<T.DemandLine[]> {
   return mutate('DATA_CHANGED', state => {
-    for (const order of state.orders) if (order.status === 'PLACED') order.status = 'AGGREGATED';
+    for (const order of state.orders) {
+      if (order.status === 'PLACED') {
+        order.status = 'AGGREGATED';
+        void api.updateOrderStatus(order.id, 'AGGREGATED').catch(() => {});
+      }
+    }
     return demand(state);
   });
 }
 export async function getSupplierDemand(supplierId: string): Promise<T.DemandLine[]> {
+  await hydrateSharedStateFromBackend();
   const state = readState(); find(state.suppliers, supplierId); return demand(state).filter(line => line.supplierId === supplierId);
 }
-export async function getSupplierConfirmations(): Promise<T.SupplierConfirmation[]> { return readState().confirmations; }
+export async function getSupplierConfirmations(): Promise<T.SupplierConfirmation[]> {
+  await hydrateSharedStateFromBackend();
+  return readState().confirmations;
+}
 export async function confirmSupplierDemand(input: { supplierId: string; orderIds: string[]; vehiclePlate?: string; estimatedArrivalAt?: string }): Promise<T.SupplierConfirmation> {
   return mutate('DATA_CHANGED', state => {
     find(state.suppliers, input.supplierId);
@@ -838,9 +855,13 @@ export async function confirmSupplierDemand(input: { supplierId: string; orderId
     }
     const confirmation = { supplierId: input.supplierId, orderIds: ids, confirmedAt: state.demoNow, vehiclePlate: input.vehiclePlate, estimatedArrivalAt: input.estimatedArrivalAt };
     state.confirmations.push(confirmation);
+    pushConfirmationToBackend(confirmation);
     for (const order of orders) {
       const suppliers = new Set(order.items.map(item => state.products.find(p => p.id === item.productId)?.supplierId || item.supplierId));
-      if ([...suppliers].every(id => state.confirmations.some(value => value.supplierId === id && value.orderIds.includes(order.id)))) order.status = 'SUPPLIER_CONFIRMED';
+      if ([...suppliers].every(id => state.confirmations.some(value => value.supplierId === id && value.orderIds.includes(order.id)))) {
+        order.status = 'SUPPLIER_CONFIRMED';
+        void api.updateOrderStatus(order.id, 'CONFIRMED').catch(() => {});
+      }
     }
     reconcileSupplierYieldAfterOrder(state, input.supplierId);
     return confirmation;
@@ -873,27 +894,32 @@ export async function confirmOrderDirectly(orderId: string, supplierId: string):
 
     const existingConfirm = state.confirmations.find(c => c.supplierId === supplierId && c.orderIds.includes(orderId));
     if (!existingConfirm) {
-      state.confirmations.push({
+      const conf = {
         supplierId,
         orderIds: [orderId],
         confirmedAt: state.demoNow,
         vehiclePlate: 'Chờ tài xế nhận',
-      });
+      };
+      state.confirmations.push(conf);
+      pushConfirmationToBackend(conf);
     }
 
     // Đưa đơn vào Pool chờ tài xế nhận
     const existingShipment = state.shipments.find(s => s.orderIds.includes(orderId));
     if (!existingShipment) {
-      state.shipments.push({
+      const createdShipment: T.Shipment = {
         id: `shipment-${state.nextId++}`,
         status: 'PENDING',
         orderIds: [orderId],
         routeLabel: 'Giao trực tiếp: Vườn đến Quán',
         trackingLabel: 'Nhà vườn đã xác nhận đóng gói · Đang chờ tài xế nhận chuyến',
-      });
+      };
+      state.shipments.push(createdShipment);
+      pushShipmentToBackend(createdShipment);
     } else {
       existingShipment.status = 'PENDING';
       existingShipment.trackingLabel = 'Nhà vườn đã xác nhận đóng gói · Đang chờ tài xế nhận chuyến';
+      pushShipmentToBackend(existingShipment);
     }
   });
 }
@@ -918,8 +944,9 @@ export async function driverAcceptOrder(
       shipment.driverPhone = driverPhone;
       shipment.vehiclePlate = vehiclePlate;
       shipment.trackingLabel = `Tài xế ${driverName} đang giao trực tiếp từ vườn đến quán`;
+      pushShipmentToBackend(shipment);
     } else {
-      state.shipments.push({
+      const created: T.Shipment = {
         id: `shipment-${state.nextId++}`,
         status: 'IN_TRANSIT',
         orderIds: [orderId],
@@ -928,7 +955,9 @@ export async function driverAcceptOrder(
         driverPhone,
         vehiclePlate,
         trackingLabel: `Tài xế ${driverName} đang giao trực tiếp từ vườn đến quán`,
-      });
+      };
+      state.shipments.push(created);
+      pushShipmentToBackend(created);
     }
   });
 }
@@ -946,6 +975,7 @@ export async function driverDeliverOrder(orderId: string): Promise<void> {
     if (shipment) {
       shipment.status = 'DELIVERED';
       shipment.trackingLabel = 'Đã giao tới quán · Chờ quán kiểm hàng QC & Mở khóa ký quỹ';
+      pushShipmentToBackend(shipment);
     }
   });
 }
@@ -962,7 +992,7 @@ export async function buyerApproveQCAndSettleEscrow(orderId: string): Promise<{ 
   const shippingFeeVnd = order?.shippingFeeVnd || 20000;
   const insuranceFeeVnd = (order as any)?.insuranceFeeVnd || Math.round(goodsVnd * 0.005);
 
-  // 1. Gọi backend giải ngân SQLite dev.db
+  // 1. Gọi backend giải ngân Supabase PostgreSQL
   try {
     await api.settleEscrow(orderCode, supplierId);
     await api.updateOrderStatus(orderCode, 'DELIVERED');
@@ -1013,11 +1043,17 @@ export async function advanceOrderStatus(orderId: string, next: T.OrderStatus): 
     const order = find(state.orders, orderId);
     if (order.status === next) return order;
     if (state.shipments.some(shipment => shipment.orderIds.includes(orderId)) || order.status !== 'SUPPLIER_CONFIRMED' || next !== 'AT_HUB') invalidTransition(orderId, order.status, next);
-    order.status = next; return order;
+    order.status = next;
+    void api.updateOrderStatus(orderId, next).catch(() => {});
+    return order;
   });
 }
-export async function getShipments(): Promise<T.Shipment[]> { return readState().shipments; }
+export async function getShipments(): Promise<T.Shipment[]> {
+  await hydrateSharedStateFromBackend();
+  return readState().shipments;
+}
 export async function getShipmentByOrderId(orderId: string): Promise<T.Shipment | null> {
+  await hydrateSharedStateFromBackend();
   const state = readState();
   return state.shipments.find(shipment =>
     shipment.orderIds.includes(orderId) ||
@@ -1035,7 +1071,7 @@ export async function assignDemoShipment(input: { orderIds: string[]; routeLabel
       if (order.status !== 'AT_HUB' || state.shipments.some(shipment => shipment.orderIds.includes(id))) invalidTransition(id, order.status, 'ASSIGNED');
     }
     const shipment: T.Shipment = { id: `shipment-${state.nextId++}`, deliveryDate: first.deliveryDate, deliverySlot: first.deliverySlot, orderIds: [...input.orderIds], routeLabel, status: 'ASSIGNED', driverName: 'Tài xế demo', driverPhone: '0900000099', vehiclePlate: 'DEMO-001', trackingLabel: 'Chuyến giao mô phỏng — chưa xuất phát' };
-    state.shipments.push(shipment); return shipment;
+    state.shipments.push(shipment); pushShipmentToBackend(shipment); return shipment;
   });
 }
 export async function advanceShipmentStatus(id: string, next: T.ShipmentStatus): Promise<T.Shipment> {
@@ -1046,9 +1082,14 @@ export async function advanceShipmentStatus(id: string, next: T.ShipmentStatus):
     const orders = shipment.orderIds.map(orderId => find(state.orders, orderId));
     const expected = next === 'IN_TRANSIT' ? 'AT_HUB' : 'DISPATCHED';
     for (const order of orders) if (order.status !== expected) invalidTransition(order.id, order.status, next);
-    for (const order of orders) { order.status = next === 'IN_TRANSIT' ? 'DISPATCHED' : 'DELIVERED'; if (next === 'DELIVERED') order.deliveredAt = state.demoNow; }
+    for (const order of orders) {
+      order.status = next === 'IN_TRANSIT' ? 'DISPATCHED' : 'DELIVERED';
+      if (next === 'DELIVERED') order.deliveredAt = state.demoNow;
+      void api.updateOrderStatus(order.id, next === 'IN_TRANSIT' ? 'TRANSIT' : 'DELIVERED').catch(() => {});
+    }
     shipment.status = next;
     shipment.trackingLabel = next === 'IN_TRANSIT' ? 'Đang giao — hành trình mô phỏng, không GPS thật' : 'Đã giao — xác nhận mô phỏng';
+    pushShipmentToBackend(shipment);
     return shipment;
   });
 }

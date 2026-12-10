@@ -796,7 +796,7 @@ export async function getMarketPriceFeed(): Promise<T.MarketPriceFeedResponse> {
     config: local.config,
     snapshots: local.snapshots,
     fetchStatus: 'LOCAL_FALLBACK',
-    message: 'Đang dùng bộ nhớ cục bộ (khởi chạy Backend bằng npm run dev:all để đồng bộ qua SQLite & server proxy).',
+    message: 'Đang dùng bộ nhớ cục bộ (khởi chạy Backend bằng npm run dev:all để đồng bộ qua Supabase PostgreSQL & server proxy).',
   };
 }
 

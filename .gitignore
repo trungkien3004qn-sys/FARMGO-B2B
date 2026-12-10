@@ -24,6 +24,7 @@ dist-ssr
 *.sw?
 
 .env
+server/.env
 .impeccable/
 .agents/
 .codex/
@@ -33,5 +34,4 @@ graphify-out/
 shots/
 *.docx
 generate_skills_doc.py
-server/prisma/dev.db*
 

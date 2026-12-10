@@ -2,6 +2,8 @@ import type * as T from '../types/index';
 import type { DemoState } from '../mocks/seed';
 import { readState, mutate } from '../store/demoStore';
 import { actor, check, entity, openClaim } from './governanceService';
+import { hydrateSharedStateFromBackend, pushWithdrawalToBackend } from './syncClient';
+import { api } from './apiClient';
 
 export function demoDate(now: string) { return new Date(Date.parse(now) + 7 * 3600000).toISOString().slice(0, 10); }
 export function nextDeliveryDate(now: string) { return new Date(Date.parse(`${demoDate(now)}T00:00:00Z`) + 86400000).toISOString().slice(0, 10); }
@@ -46,6 +48,7 @@ export function balance(s: DemoState, supplierId: string) {
   return { supplierId, availableVnd: earned - reservedVnd - paidVnd, reservedVnd, paidVnd };
 }
 export async function getFinance(): Promise<T.FinanceSnapshot> {
+  await hydrateSharedStateFromBackend();
   const s = readState(); const admin = s.session.role === 'ADMIN'; const supplier = s.session.role === 'SUPPLIER';
   const orderIds = new Set(s.orders.filter(o => o.customerId === s.session.activeCustomerId).map(o => o.id));
   const allocations = s.allocations.filter(a => admin || (supplier ? a.supplierId === s.session.activeSupplierId : orderIds.has(a.orderId)));
@@ -60,7 +63,9 @@ export async function settleEscrow(input: { orderId: string; supplierId: string 
     check(!s.claims.some(c => c.orderId === a.orderId && c.supplierId === a.supplierId && openClaim(c)), 'Phần NCC này đang có khiếu nại mở.');
     const net = a.goodsVnd - a.refundedVnd; const fee = Number((BigInt(net) * 3n + 50n) / 100n);
     a.status = 'SETTLED'; a.feeVnd = fee; a.supplierNetVnd = net - fee; a.settledAt = s.demoNow;
-    post(s, { key: `settle:${a.id}`, kind: 'SETTLEMENT', orderId: a.orderId, supplierId: a.supplierId, amountVnd: net, feeVnd: fee }); balance(s, a.supplierId); return a;
+    post(s, { key: `settle:${a.id}`, kind: 'SETTLEMENT', orderId: a.orderId, supplierId: a.supplierId, amountVnd: net, feeVnd: fee }); balance(s, a.supplierId);
+    void api.settleEscrow(a.orderId, a.supplierId).catch(() => {});
+    return a;
   });
 }
 export async function requestWithdrawal(input: { supplierId: string; amountVnd: number; requestKey: string }) {
@@ -68,7 +73,7 @@ export async function requestWithdrawal(input: { supplierId: string; amountVnd: 
     actor(s, 'SUPPLIER', input.supplierId); const key = `withdraw:${requestKey(input.requestKey)}`; const fingerprint = JSON.stringify([input.supplierId, input.amountVnd]);
     const old = s.operations[key]; if (old) { check(old.fingerprint === fingerprint, 'Mã giao dịch đã dùng cho yêu cầu khác.'); return entity(s.withdrawals, old.entityId); }
     check(Number.isSafeInteger(input.amountVnd) && input.amountVnd > 0 && input.amountVnd <= balance(s, input.supplierId).availableVnd, 'Số tiền rút phải nguyên dương và không vượt số dư khả dụng.');
-    const w: T.Withdrawal = { ...input, id: `withdrawal-${s.nextId++}`, status: 'PENDING', createdAt: s.demoNow }; s.withdrawals.push(w); s.operations[key] = { fingerprint, entityId: w.id }; return w;
+    const w: T.Withdrawal = { ...input, id: `withdrawal-${s.nextId++}`, status: 'PENDING', createdAt: s.demoNow }; s.withdrawals.push(w); s.operations[key] = { fingerprint, entityId: w.id }; pushWithdrawalToBackend(w); return w;
   });
 }
 export async function reviewWithdrawal(input: { withdrawalId: string; approved: boolean; note: string }) {
@@ -77,6 +82,6 @@ export async function reviewWithdrawal(input: { withdrawalId: string; approved: 
     const next = input.approved ? 'APPROVED' : 'REJECTED';
     if (w.status !== 'PENDING') { check(w.status === next && w.note === input.note, 'Yêu cầu đã được xử lý với quyết định khác.'); return w; }
     w.status = next; w.note = input.note; w.reviewedAt = s.demoNow;
-    if (input.approved) post(s, { key: `withdraw:${w.id}`, kind: 'WITHDRAWAL', supplierId: w.supplierId, withdrawalId: w.id, amountVnd: w.amountVnd }); return w;
+    if (input.approved) post(s, { key: `withdraw:${w.id}`, kind: 'WITHDRAWAL', supplierId: w.supplierId, withdrawalId: w.id, amountVnd: w.amountVnd }); pushWithdrawalToBackend(w); return w;
   });
 }
