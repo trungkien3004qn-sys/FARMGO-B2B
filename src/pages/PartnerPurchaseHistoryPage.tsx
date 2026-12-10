@@ -20,17 +20,7 @@ interface DossierHistoryRecord {
   itemSummary: string;
   buyerName: string;
   supplierNames: string[];
-  carrierName: string | null;
-  driverName: string | null;
-  completedSteps: number;
-  totalSteps: number;
-  photoCount: number;
-  videoCount: number;
-  gpsCount: number;
-  hasMissingEvidence: boolean;
 }
-
-type StatusFilter = 'ALL' | 'ACTIVE' | 'DELIVERED' | 'CANCELLED';
 
 function normalizeText(value: string): string {
   return value
@@ -62,13 +52,13 @@ function formatDateTime(iso?: string | null): string {
 
 function getStatusMeta(status: string): { label: string; tone: 'active' | 'done' | 'cancelled' } {
   const upper = (status || '').toUpperCase();
-  if (upper === 'DELIVERED') return { label: 'Đã giao hoàn tất', tone: 'done' };
+  if (upper === 'DELIVERED') return { label: 'Đã giao', tone: 'done' };
   if (upper === 'CANCELLED') return { label: 'Đã hủy', tone: 'cancelled' };
-  if (upper === 'TRANSIT' || upper === 'DISPATCHED') return { label: 'Đang vận chuyển', tone: 'active' };
-  if (upper === 'CONFIRMED' || upper === 'SUPPLIER_CONFIRMED') return { label: 'Nhà vườn đã xác nhận', tone: 'active' };
-  if (upper === 'AGGREGATED') return { label: 'Đã gom đơn', tone: 'active' };
-  if (upper === 'PAID' || upper === 'PLACED') return { label: 'Đã thanh toán', tone: 'active' };
-  return { label: status || 'Đang xử lý', tone: 'active' };
+  if (upper === 'TRANSIT' || upper === 'DISPATCHED') return { label: 'Đang giao', tone: 'active' };
+  if (upper === 'CONFIRMED' || upper === 'SUPPLIER_CONFIRMED') return { label: 'Đã xác nhận', tone: 'active' };
+  if (upper === 'AGGREGATED') return { label: 'Đang chuẩn bị', tone: 'active' };
+  if (upper === 'PAID' || upper === 'PLACED') return { label: 'Đã đặt mua', tone: 'active' };
+  return { label: 'Đã đặt mua', tone: 'active' };
 }
 
 function getInitialPublicOrigin(): string {
@@ -80,29 +70,33 @@ function getInitialPublicOrigin(): string {
   return window.location.origin;
 }
 
-async function fetchJsonWithFallback<T>(path: string): Promise<{ data: T; sourceBase: string }> {
+async function fetchPublicJson<T>(path: string): Promise<T> {
   const candidates =
-    API_BASE_URL === PROD_API_BASE ? [API_BASE_URL] : [API_BASE_URL, PROD_API_BASE];
+    API_BASE_URL === PROD_API_BASE ? [PROD_API_BASE] : [API_BASE_URL, PROD_API_BASE];
 
   let lastError: Error | null = null;
   for (const base of candidates) {
     const isLocal = base.includes('localhost') || base.includes('127.0.0.1');
+    const maxAttempts = isLocal ? 1 : 2;
     const timeoutMs = isLocal ? 2000 : 25000;
-    try {
-      const res = await fetch(`${base}${path}`, {
-        method: 'GET',
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (!res.ok) {
-        throw new Error(`Máy chủ trả về mã ${res.status}`);
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const res = await fetch(`${base}${path}`, {
+          method: 'GET',
+          cache: 'no-store',
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (!res.ok) {
+          throw new Error(`Máy chủ trả về mã ${res.status}`);
+        }
+        return (await res.json()) as T;
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error('Không thể kết nối máy chủ');
       }
-      const data = (await res.json()) as T;
-      return { data, sourceBase: base };
-    } catch (err) {
-      lastError = err instanceof Error ? err : new Error('Không thể kết nối máy chủ');
     }
   }
-  throw lastError || new Error('Không thể tải dữ liệu từ Supabase.');
+  throw lastError || new Error('Không thể tải lịch sử đơn hàng. Vui lòng thử lại.');
 }
 
 export function PartnerPurchaseHistoryPage() {
@@ -118,7 +112,6 @@ export function PartnerPurchaseHistoryPage() {
   const requestSeqRef = useRef(0);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [publicOrigin, setPublicOrigin] = useState<string>(getInitialPublicOrigin);
   const [showQrModal, setShowQrModal] = useState(false);
 
@@ -127,24 +120,21 @@ export function PartnerPurchaseHistoryPage() {
     setLoading(true);
     setError(null);
     try {
-      const [historyRes, accountsRes] = await Promise.all([
-        fetchJsonWithFallback<DossierHistoryRecord[]>('/journeys/dossiers/history'),
-        fetchJsonWithFallback<BackendUser[]>('/auth/accounts').catch(() => ({
-          data: [] as BackendUser[],
-          sourceBase: API_BASE_URL,
-        })),
+      const [historyData, accountsData] = await Promise.all([
+        fetchPublicJson<DossierHistoryRecord[]>('/journeys/dossiers/history'),
+        fetchPublicJson<BackendUser[]>('/auth/accounts').catch(() => [] as BackendUser[]),
       ]);
 
       if (seq !== requestSeqRef.current) return;
-      setRecords(Array.isArray(historyRes.data) ? historyRes.data : []);
-      setAccounts(Array.isArray(accountsRes.data) ? accountsRes.data : []);
+      setRecords(Array.isArray(historyData) ? historyData : []);
+      setAccounts(Array.isArray(accountsData) ? accountsData : []);
       setLastSyncedAt(new Date().toISOString());
     } catch (err) {
       if (seq !== requestSeqRef.current) return;
       setError(
         err instanceof Error
           ? err.message
-          : 'Không thể kết nối cơ sở dữ liệu Supabase. Vui lòng thử lại sau vài giây.'
+          : 'Không thể kết nối dữ liệu đơn hàng. Vui lòng bấm Thử lại.'
       );
     } finally {
       if (seq === requestSeqRef.current) {
@@ -219,44 +209,22 @@ export function PartnerPurchaseHistoryPage() {
 
   const filteredOrders = useMemo(() => {
     const q = normalizeText(searchQuery);
+    if (!q) return pairOrders;
     return pairOrders.filter(order => {
-      const upper = (order.status || '').toUpperCase();
-      if (statusFilter === 'DELIVERED' && upper !== 'DELIVERED') return false;
-      if (statusFilter === 'CANCELLED' && upper !== 'CANCELLED') return false;
-      if (statusFilter === 'ACTIVE' && (upper === 'DELIVERED' || upper === 'CANCELLED')) return false;
-
-      if (!q) return true;
       const haystack = normalizeText(
-        [
-          order.orderCode,
-          order.itemSummary,
-          order.carrierName || '',
-          order.driverName || '',
-          getStatusMeta(order.status).label,
-        ].join(' ')
+        [order.orderCode, order.itemSummary, getStatusMeta(order.status).label].join(' ')
       );
       return haystack.includes(q);
     });
-  }, [pairOrders, searchQuery, statusFilter]);
+  }, [pairOrders, searchQuery]);
 
   const summary = useMemo(() => {
-    const activeCount = pairOrders.filter(
-      o => !['DELIVERED', 'CANCELLED'].includes((o.status || '').toUpperCase())
-    ).length;
-    const deliveredCount = pairOrders.filter(
-      o => (o.status || '').toUpperCase() === 'DELIVERED'
-    ).length;
     const totalKg = pairOrders.reduce((sum, o) => sum + (o.totalKg || 0), 0);
     const totalVnd = pairOrders.reduce((sum, o) => sum + (o.totalVnd || 0), 0);
-    const latestOrderDate = pairOrders[0]?.createdAt || null;
-
     return {
       orderCount: pairOrders.length,
-      activeCount,
-      deliveredCount,
       totalKg,
       totalVnd,
-      latestOrderDate,
     };
   }, [pairOrders]);
 
@@ -264,74 +232,74 @@ export function PartnerPurchaseHistoryPage() {
   const qrTargetUrl = `${cleanOrigin}/partner-history/${encodeURIComponent(
     resolvedBuyerId
   )}/${encodeURIComponent(resolvedSupplierId)}`;
-
   const qrLabelTitle = `${buyerInfo.name} · ${supplierInfo.name}`;
 
   return (
-    <section className="pph-page">
-      {/* Header gọn cho trải nghiệm quét QR trên điện thoại: thấy ngay tên đối tác + thống kê + danh sách đơn */}
-      <header className="pph-header-card">
-        <div className="pph-header-top">
-          <span className="pph-live-tag">
-            <LucideIcon name="shieldCheck" size={14} /> Truy xuất đơn hàng FARMGO
-          </span>
-          <div className="pph-header-actions">
+    <div className="pph-shell">
+      {/* Thanh thương hiệu tối giản cho trang công khai khi quét QR (không hiển thị tài khoản đăng nhập) */}
+      <nav className="pph-brand-bar" aria-label="Thanh thương hiệu FARMGO">
+        <div className="pph-brand-inner">
+          <div className="pph-brand-left">
+            <img src="/farmgo-logo.png" width={58} height={32} alt="FARMGO" />
+            <span className="pph-brand-caption">Truy xuất nguồn gốc nông sản</span>
+          </div>
+          <div className="pph-brand-actions">
             <button
               type="button"
               className="pph-icon-btn"
               onClick={() => void loadFromSupabase()}
               disabled={loading}
-              title="Đồng bộ dữ liệu mới nhất"
-              aria-label="Đồng bộ dữ liệu mới nhất"
+              title="Cập nhật dữ liệu mới nhất"
+              aria-label="Cập nhật dữ liệu mới nhất"
             >
-              <LucideIcon name="refreshCw" size={15} />
+              <LucideIcon name="refreshCw" size={16} />
             </button>
             <button
               type="button"
               className="pph-qr-pill-btn"
               onClick={() => setShowQrModal(true)}
             >
-              <LucideIcon name="qrCode" size={15} /> Mã QR / In tem
+              <LucideIcon name="qrCode" size={15} /> Mã QR
             </button>
           </div>
         </div>
+      </nav>
 
-        <h1 className="pph-title">
-          Lịch sử đơn hàng: {buyerInfo.name} &amp; {supplierInfo.name}
-        </h1>
+      <section className="pph-page">
+        <header className="pph-header-card">
+          <span className="pph-live-tag">
+            <LucideIcon name="shieldCheck" size={14} /> Chứng nhận lịch sử nhập hàng FARMGO
+          </span>
 
-        <dl className="pph-metrics-row" aria-label="Tổng hợp đơn hàng">
-          <div className="pph-metric-item">
-            <dt>Tổng đơn</dt>
-            <dd>{summary.orderCount} đơn</dd>
-          </div>
-          <div className="pph-metric-item">
-            <dt>Sản lượng</dt>
-            <dd>{summary.totalKg.toLocaleString('vi-VN')} kg</dd>
-          </div>
-          <div className="pph-metric-item">
-            <dt>Tổng giá trị</dt>
-            <dd>{formatVnd(summary.totalVnd)}</dd>
-          </div>
-          <div className="pph-metric-item">
-            <dt>Đơn gần nhất</dt>
-            <dd className="pph-metric-date">
-              {summary.latestOrderDate ? formatDateTime(summary.latestOrderDate) : 'Chưa có'}
-            </dd>
-          </div>
-        </dl>
-      </header>
+          <h1 className="pph-title">Lịch sử mua hàng của {buyerInfo.name}</h1>
+          <p className="pph-subtitle">
+            Nguồn nông sản cung ứng trực tiếp từ <strong>{supplierInfo.name}</strong> ({supplierInfo.address}).
+          </p>
 
-      {/* Khối chính: Danh sách lịch sử đơn hàng xuất hiện ngay đầu trang */}
-      <section className="pph-ledger-section" aria-label="Danh sách đơn hàng chi tiết">
-        <div className="pph-ledger-header">
-          <h2>Danh sách đơn hàng ({filteredOrders.length}/{pairOrders.length})</h2>
-          {lastSyncedAt && (
-            <span className="pph-sync-time">Đồng bộ: {formatDateTime(lastSyncedAt)}</span>
-          )}
-        </div>
+          <dl className="pph-metrics-row" aria-label="Tổng hợp mua hàng">
+            <div className="pph-metric-item">
+              <dt>Số đơn đã mua</dt>
+              <dd>{summary.orderCount} đơn</dd>
+            </div>
+            <div className="pph-metric-item">
+              <dt>Tổng khối lượng</dt>
+              <dd>{summary.totalKg.toLocaleString('vi-VN')} kg</dd>
+            </div>
+            <div className="pph-metric-item">
+              <dt>Tổng giá trị</dt>
+              <dd>{formatVnd(summary.totalVnd)}</dd>
+            </div>
+          </dl>
+        </header>
 
-        <div className="pph-controls">
+        <section className="pph-ledger-section" aria-label="Danh sách đơn hàng đã mua">
+          <div className="pph-ledger-header">
+            <h2>Tất cả đơn đã mua ({filteredOrders.length})</h2>
+            {lastSyncedAt && (
+              <span className="pph-sync-time">Cập nhật: {formatDateTime(lastSyncedAt)}</span>
+            )}
+          </div>
+
           <div className="pph-search-wrap">
             <LucideIcon name="search" size={16} className="pph-search-icon" />
             <input
@@ -339,178 +307,126 @@ export function PartnerPurchaseHistoryPage() {
               className="pph-search-input"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Tìm mã đơn (FG-...), tên trái cây hoặc trạng thái..."
+              placeholder="Tìm theo tên trái cây, rau củ hoặc mã đơn..."
               aria-label="Tìm kiếm đơn hàng"
             />
           </div>
 
-          <div className="pph-filter-group" role="group" aria-label="Lọc theo trạng thái đơn hàng">
-            {(
-              [
-                ['ALL', `Tất cả (${pairOrders.length})`],
-                ['ACTIVE', `Đang xử lý (${summary.activeCount})`],
-                ['DELIVERED', `Hoàn tất (${summary.deliveredCount})`],
-                [
-                  'CANCELLED',
-                  `Đã hủy (${pairOrders.filter(o => (o.status || '').toUpperCase() === 'CANCELLED').length})`,
-                ],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                className={`pph-filter-btn ${statusFilter === key ? 'is-active' : ''}`}
-                onClick={() => setStatusFilter(key)}
-                aria-pressed={statusFilter === key}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {loading && pairOrders.length === 0 ? (
-          <div className="pph-state-box">
-            <LoadingSpinner text="Đang tải lịch sử đơn hàng từ Supabase..." />
-            <p className="pph-state-hint">
-              Nếu máy chủ vừa khởi động lại, quá trình đồng bộ có thể mất khoảng 5 đến 10 giây.
-            </p>
-          </div>
-        ) : error && pairOrders.length === 0 ? (
-          <div className="pph-state-box is-error" role="alert">
-            <LucideIcon name="alertTriangle" size={26} />
-            <h3>Không thể tải lịch sử đơn hàng</h3>
-            <p>{error}</p>
-            <button
-              type="button"
-              className="btn-primary pph-action-btn"
-              onClick={() => void loadFromSupabase()}
-            >
-              <LucideIcon name="refreshCw" size={15} /> Thử kết nối lại
-            </button>
-          </div>
-        ) : filteredOrders.length === 0 ? (
-          <div className="pph-state-box">
-            <LucideIcon name="package" size={26} />
-            <h3>Chưa tìm thấy đơn hàng phù hợp</h3>
-            <p>
-              {pairOrders.length === 0
-                ? 'Hiện chưa có đơn hàng nào giữa hai đối tác này trên hệ thống.'
-                : 'Không có đơn hàng nào khớp với từ khóa hoặc bộ lọc bạn vừa chọn.'}
-            </p>
-            {(searchQuery || statusFilter !== 'ALL') && (
+          {loading && pairOrders.length === 0 ? (
+            <div className="pph-state-box">
+              <LoadingSpinner text="Đang tải danh sách đơn hàng đã mua..." />
+              <p className="pph-state-hint">
+                Đang đồng bộ trực tiếp từ cơ sở dữ liệu FARMGO, vui lòng đợi trong giây lát.
+              </p>
+            </div>
+          ) : error && pairOrders.length === 0 ? (
+            <div className="pph-state-box is-error" role="alert">
+              <LucideIcon name="alertTriangle" size={26} />
+              <h3>Chưa tải được lịch sử đơn hàng</h3>
+              <p>{error}</p>
               <button
                 type="button"
-                className="btn-secondary pph-action-btn"
-                onClick={() => {
-                  setSearchQuery('');
-                  setStatusFilter('ALL');
-                }}
+                className="btn-primary pph-action-btn"
+                onClick={() => void loadFromSupabase()}
               >
-                Xóa bộ lọc
+                <LucideIcon name="refreshCw" size={15} /> Thử tải lại
               </button>
-            )}
-          </div>
-        ) : (
-          <div className="pph-order-list">
-            {filteredOrders.map(order => {
-              const statusMeta = getStatusMeta(order.status);
-              return (
-                <article key={order.orderCode} className="pph-order-card">
-                  <div className="pph-order-main">
-                    <div className="pph-order-top">
-                      <strong className="pph-order-code">#{order.orderCode}</strong>
-                      <span className={`pph-status-pill is-${statusMeta.tone}`}>
-                        {statusMeta.label}
-                      </span>
-                      <span className="pph-step-pill">
-                        {order.completedSteps}/{order.totalSteps || 7} mốc
-                      </span>
-                    </div>
-
-                    <p className="pph-order-items">
-                      <strong>{order.totalKg.toLocaleString('vi-VN')} kg:</strong>{' '}
-                      {order.itemSummary || 'Đang cập nhật danh mục hàng hóa'}
-                    </p>
-
-                    <div className="pph-order-meta-grid">
-                      <span>
-                        <LucideIcon name="calendar" size={14} /> Đặt: {formatDateTime(order.createdAt)}
-                      </span>
-                      {order.deliveredAt && (
-                        <span>
-                          <LucideIcon name="checkCircle" size={14} /> Giao: {formatDateTime(order.deliveredAt)}
+            </div>
+          ) : filteredOrders.length === 0 ? (
+            <div className="pph-state-box">
+              <LucideIcon name="package" size={26} />
+              <h3>Chưa có đơn hàng phù hợp</h3>
+              <p>
+                {pairOrders.length === 0
+                  ? 'Hiện chưa có đơn hàng nào được ghi nhận giữa hai đối tác này.'
+                  : 'Không có đơn hàng nào khớp với từ khóa bạn vừa nhập.'}
+              </p>
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="btn-secondary pph-action-btn"
+                  onClick={() => setSearchQuery('')}
+                >
+                  Xem tất cả đơn
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="pph-order-list">
+              {filteredOrders.map(order => {
+                const statusMeta = getStatusMeta(order.status);
+                return (
+                  <article key={order.orderCode} className="pph-order-card">
+                    <div className="pph-order-main">
+                      <div className="pph-order-top">
+                        <strong className="pph-order-code">#{order.orderCode}</strong>
+                        <span className={`pph-status-pill is-${statusMeta.tone}`}>
+                          {statusMeta.label}
                         </span>
-                      )}
-                      <span>
-                        <LucideIcon name="truck" size={14} />{' '}
-                        {order.carrierName || 'Chờ điều phối ĐVVC'}
-                        {order.driverName ? ` (${order.driverName})` : ''}
-                      </span>
+                      </div>
+
+                      <p className="pph-order-items">
+                        <strong>{order.totalKg.toLocaleString('vi-VN')} kg</strong> ·{' '}
+                        {order.itemSummary || 'Nông sản tươi Gia Lai'}
+                      </p>
+
+                      <div className="pph-order-meta-grid">
+                        <span>
+                          <LucideIcon name="calendar" size={14} /> Ngày đặt: {formatDateTime(order.createdAt)}
+                        </span>
+                        {order.deliveredAt && (
+                          <span>
+                            <LucideIcon name="checkCircle" size={14} /> Ngày giao: {formatDateTime(order.deliveredAt)}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="pph-evidence-row">
-                      <span>
-                        <LucideIcon name="camera" size={13} /> {order.photoCount} ảnh
-                      </span>
-                      <span>
-                        <LucideIcon name="mapPin" size={13} /> {order.gpsCount} mốc GPS
-                      </span>
-                      {order.videoCount > 0 && <span>{order.videoCount} video</span>}
+                    <div className="pph-order-side">
+                      <div className="pph-order-amount">{formatVnd(order.totalVnd)}</div>
                     </div>
-                  </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
-                  <div className="pph-order-side">
-                    <div className="pph-order-amount">{formatVnd(order.totalVnd)}</div>
-                    <Link
-                      to={`/order-dossier/${encodeURIComponent(order.orderCode)}`}
-                      className="btn-primary pph-order-cta"
-                    >
-                      <LucideIcon name="shieldCheck" size={15} /> Hồ sơ đơn
-                    </Link>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
+        <section className="pph-partners-footer" aria-label="Thông tin đối tác">
+          <div className="pph-partners-strip">
+            <div className="pph-partner-box">
+              <span className="pph-partner-role">
+                <LucideIcon name="store" size={14} /> Nhà hàng / Quán (Bên mua)
+              </span>
+              <strong>{buyerInfo.name}</strong>
+              <p className="pph-partner-meta">
+                <LucideIcon name="mapPin" size={13} /> {buyerInfo.address}
+              </p>
+              <p className="pph-partner-meta">
+                <LucideIcon name="phone" size={13} /> {buyerInfo.phone}
+              </p>
+            </div>
 
-      {/* Thông tin hai bên đối tác đặt phía dưới danh sách đơn */}
-      <section className="pph-partners-footer" aria-label="Thông tin đối tác">
-        <div className="pph-partners-strip">
-          <div className="pph-partner-box">
-            <span className="pph-partner-role">
-              <LucideIcon name="store" size={14} /> Bên mua (F&amp;B)
-            </span>
-            <strong>{buyerInfo.name}</strong>
-            <p className="pph-partner-meta">
-              <LucideIcon name="mapPin" size={13} /> {buyerInfo.address}
-            </p>
-            <p className="pph-partner-meta">
-              <LucideIcon name="phone" size={13} /> {buyerInfo.phone}
-            </p>
+            <div className="pph-partner-box">
+              <span className="pph-partner-role">
+                <LucideIcon name="leaf" size={14} /> Nhà vườn cung ứng
+              </span>
+              <strong>{supplierInfo.name}</strong>
+              <p className="pph-partner-meta">
+                <LucideIcon name="mapPin" size={13} /> {supplierInfo.address}
+              </p>
+              <p className="pph-partner-meta">
+                <LucideIcon name="phone" size={13} /> {supplierInfo.phone}
+              </p>
+              <Link
+                to={`/farm/${encodeURIComponent(supplierInfo.id)}`}
+                className="pph-farm-link"
+              >
+                Xem hồ sơ {supplierInfo.name} →
+              </Link>
+            </div>
           </div>
-
-          <div className="pph-partner-box">
-            <span className="pph-partner-role">
-              <LucideIcon name="leaf" size={14} /> Nhà cung ứng vùng trồng
-            </span>
-            <strong>{supplierInfo.name}</strong>
-            <p className="pph-partner-meta">
-              <LucideIcon name="mapPin" size={13} /> {supplierInfo.address}
-            </p>
-            <p className="pph-partner-meta">
-              <LucideIcon name="phone" size={13} /> {supplierInfo.phone}
-            </p>
-            <Link
-              to={`/farm/${encodeURIComponent(supplierInfo.id)}`}
-              className="pph-farm-link"
-            >
-              Xem hồ sơ nông trại {supplierInfo.name} →
-            </Link>
-          </div>
-        </div>
+        </section>
       </section>
 
       {showQrModal && (
@@ -523,7 +439,7 @@ export function PartnerPurchaseHistoryPage() {
         >
           <div className="pph-modal-card" onClick={e => e.stopPropagation()}>
             <div className="pph-modal-head">
-              <h3 id="pph-modal-title">Mã QR Lịch sử đơn hàng</h3>
+              <h3 id="pph-modal-title">Mã QR Lịch sử mua hàng</h3>
               <button
                 type="button"
                 className="pph-modal-close"
@@ -534,17 +450,17 @@ export function PartnerPurchaseHistoryPage() {
               </button>
             </div>
             <p className="pph-modal-desc">
-              Quét mã QR để mở trực tiếp lịch sử đơn hàng giữa <strong>{buyerInfo.name}</strong> và{' '}
+              Quét mã QR bằng điện thoại để xem lịch sử mua hàng của <strong>{buyerInfo.name}</strong> từ{' '}
               <strong>{supplierInfo.name}</strong>.
             </p>
             <SmartQrCode
               url={qrTargetUrl}
               farmName={qrLabelTitle}
               size={240}
-              badgeText="LỊCH SỬ ĐƠN HÀNG ĐỐI TÁC"
-              calloutTitle="QUÉT MÃ XEM LỊCH SỬ ĐƠN HÀNG"
-              calloutSubtitle={`Đối chiếu trực tiếp các đơn nhập nông sản giữa ${buyerInfo.name} và ${supplierInfo.name} trên FARMGO.`}
-              footerNote="Mã QR truy xuất minh bạch FARMGO B2B · Đồng bộ dữ liệu Supabase"
+              badgeText="LỊCH SỬ MUA HÀNG"
+              calloutTitle="QUÉT MÃ XEM LỊCH SỬ MUA HÀNG"
+              calloutSubtitle={`Nông sản cung ứng từ ${supplierInfo.name} cho ${buyerInfo.name}.`}
+              footerNote="FARMGO B2B · Minh bạch nguồn gốc nông sản"
               printButtonLabel="In tem QR A6"
               showDownloadButton
               downloadFileName={`qr-lich-su-${resolvedBuyerId}-${resolvedSupplierId}.png`}
@@ -574,6 +490,6 @@ export function PartnerPurchaseHistoryPage() {
           </div>
         </div>
       )}
-    </section>
+    </div>
   );
 }

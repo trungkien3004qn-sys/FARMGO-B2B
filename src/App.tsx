@@ -121,13 +121,28 @@ export default function App() {
     );
   }
 
-  // 2. Trang Farm Bio, QR Nhà vườn, Hồ sơ Đơn hàng & Lịch sử truy xuất
+  // 2a. Trang công khai quét QR lịch sử mua hàng đối tác (không hiện header đăng nhập / tài xế)
+  if (location.pathname.startsWith('/partner-history')) {
+    return (
+      <div className="app-container">
+        <main className="app-main">
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              <Route path="/partner-history/:buyerId/:supplierId" element={<PartnerPurchaseHistoryPage />} />
+              <Route path="/partner-history" element={<PartnerPurchaseHistoryPage />} />
+            </Routes>
+          </Suspense>
+        </main>
+      </div>
+    );
+  }
+
+  // 2b. Trang Farm Bio, QR Nhà vườn, Hồ sơ Đơn hàng & Lịch sử truy xuất
   if (
     location.pathname.startsWith('/farm') ||
     location.pathname.startsWith('/order-farms') ||
     location.pathname.startsWith('/order-dossier') ||
-    location.pathname.startsWith('/order-history') ||
-    location.pathname.startsWith('/partner-history')
+    location.pathname.startsWith('/order-history')
   ) {
     return (
       <div className="app-container">
@@ -140,8 +155,6 @@ export default function App() {
               <Route path="/order-farms/:orderId" element={<OrderFarmsQrPage />} />
               <Route path="/order-dossier/:orderId" element={<OrderDossierPage />} />
               <Route path="/order-history" element={<OrderHistoryArchivePage />} />
-              <Route path="/partner-history/:buyerId/:supplierId" element={<PartnerPurchaseHistoryPage />} />
-              <Route path="/partner-history" element={<PartnerPurchaseHistoryPage />} />
             </Routes>
           </Suspense>
         </main>
