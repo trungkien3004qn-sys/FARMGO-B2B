@@ -800,15 +800,17 @@ export async function getAllOrders(): Promise<T.Order[]> {
         };
       });
 
-      // Đồng bộ đơn hàng từ database vào state.orders để các hàm local không bị lỗi NOT_FOUND
-      for (const dbo of dbMapped) {
-        const idx = state.orders.findIndex(o => o.id === dbo.id || (o.paymentRequestKey && o.paymentRequestKey === dbo.paymentRequestKey));
-        if (idx >= 0) {
-          state.orders[idx] = { ...state.orders[idx], ...dbo };
-        } else {
-          state.orders.unshift(dbo);
+      // Đồng bộ đơn hàng từ Supabase vào demoStore để các hàm local (khiếu nại, đối soát, xác nhận) không bị lỗi NOT_FOUND
+      mutate('DATA_CHANGED', liveState => {
+        for (const dbo of dbMapped) {
+          const idx = liveState.orders.findIndex(o => o.id === dbo.id || (o.paymentRequestKey && o.paymentRequestKey === dbo.paymentRequestKey));
+          if (idx >= 0) {
+            liveState.orders[idx] = { ...liveState.orders[idx], ...dbo };
+          } else {
+            liveState.orders.unshift(dbo);
+          }
         }
-      }
+      });
 
       // Đưa các đơn hàng thật từ Supabase PostgreSQL lên đầu danh sách
       const seenKeys = new Set(dbMapped.flatMap(d => [d.paymentRequestKey, d.id].filter(Boolean) as string[]));

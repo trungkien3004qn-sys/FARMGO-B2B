@@ -43,21 +43,14 @@ function validDate(value: string, now: string) {
     parsed.toISOString().slice(0, 10) === value && value >= date.format(new Date(now)), 'Chọn ngày hợp lệ, từ hôm nay trở đi.');
 }
 
-export async function getPreorderMarket(view: 'buyer' | 'seller') {
-  const state = readState();
-  const seller = view === 'seller';
-  const activeUser = getActiveUserForRole(seller ? 'SUPPLIER' : 'BUYER');
-  const own = activeUser?.id || (seller ? state.session.activeSupplierId : state.session.activeCustomerId);
-
-  let allLots = lotsFor(state);
-  let allOrders = state.preorders ?? [];
-  let allRequests = state.harvestRequests ?? [];
-
+async function hydratePreorderMarket(): Promise<void> {
+  if (typeof window === 'undefined' || typeof fetch !== 'function') return;
   try {
     const remote = await api.getPreorderMarket();
-    if (remote) {
+    if (!remote) return;
+    await mutate('DATA_CHANGED', state => {
       const lotMap = new Map<string, HarvestLot>();
-      for (const l of allLots) lotMap.set(l.id, l);
+      for (const l of lotsFor(state)) lotMap.set(l.id, l);
       for (const l of (remote.lots || [])) {
         lotMap.set(l.id, {
           id: l.id,
@@ -77,10 +70,10 @@ export async function getPreorderMarket(view: 'buyer' | 'seller') {
           completedAt: l.completedAt || undefined,
         });
       }
-      allLots = [...lotMap.values()];
+      state.harvestLots = [...lotMap.values()];
 
       const orderMap = new Map<string, Preorder>();
-      for (const o of allOrders) orderMap.set(o.id, o);
+      for (const o of (state.preorders ?? [])) orderMap.set(o.id, o);
       for (const o of (remote.orders || [])) {
         orderMap.set(o.id, {
           id: o.id,
@@ -96,10 +89,10 @@ export async function getPreorderMarket(view: 'buyer' | 'seller') {
           depositedAt: o.depositedAt || undefined,
         });
       }
-      allOrders = [...orderMap.values()];
+      state.preorders = [...orderMap.values()];
 
       const reqMap = new Map<string, HarvestRequest>();
-      for (const r of allRequests) reqMap.set(r.id, r);
+      for (const r of (state.harvestRequests ?? [])) reqMap.set(r.id, r);
       for (const r of (remote.requests || [])) {
         reqMap.set(r.id, {
           id: r.id,
@@ -110,11 +103,23 @@ export async function getPreorderMarket(view: 'buyer' | 'seller') {
           note: r.note || '',
         });
       }
-      allRequests = [...reqMap.values()];
-    }
+      state.harvestRequests = [...reqMap.values()];
+    });
   } catch {
     /* Fallback to local demoStore when offline */
   }
+}
+
+export async function getPreorderMarket(view: 'buyer' | 'seller') {
+  await hydratePreorderMarket();
+  const state = readState();
+  const seller = view === 'seller';
+  const activeUser = getActiveUserForRole(seller ? 'SUPPLIER' : 'BUYER');
+  const own = activeUser?.id || (seller ? state.session.activeSupplierId : state.session.activeCustomerId);
+
+  const allLots = lotsFor(state);
+  const allOrders = state.preorders ?? [];
+  const allRequests = state.harvestRequests ?? [];
 
   const orders = allOrders;
   const owned = orders.filter(order => order.customerId === own);
@@ -199,6 +204,9 @@ export async function completeHarvestLot(id: string) {
 }
 
 export async function createPreorder(lotId: string, quantityKg: number, requestKey: string) {
+  if (!lotsFor(readState()).some(row => row.id === lotId)) {
+    await hydratePreorderMarket();
+  }
   const activeBuyer = getActiveUserForRole('BUYER');
   const order = await mutate('DATA_CHANGED', state => {
     const customerId = activeBuyer?.id || entity(state.customers, state.session.activeCustomerId ?? '').id;
@@ -240,7 +248,10 @@ export async function createPreorder(lotId: string, quantityKg: number, requestK
       quantityKg,
       requestKey,
     });
-    if (remoteOrder?.id) return remoteOrder as Preorder;
+    if (remoteOrder?.id) {
+      await hydratePreorderMarket();
+      return remoteOrder as Preorder;
+    }
   } catch {
     /* keep local copy if offline */
   }
@@ -248,6 +259,9 @@ export async function createPreorder(lotId: string, quantityKg: number, requestK
 }
 
 export async function confirmPreorder(id: string, method: 'OTP' | 'QR', code: string) {
+  if (!(readState().preorders ?? []).some(row => row.id === id)) {
+    await hydratePreorderMarket();
+  }
   const order = await mutate('DATA_CHANGED', state => {
     check(method === 'QR' || (method === 'OTP' && code === preorderOtp), 'Mã OTP mô phỏng chưa đúng.');
     const found = (state.preorders ?? []).find(row => row.id === id);
@@ -271,13 +285,18 @@ export async function confirmPreorder(id: string, method: 'OTP' | 'QR', code: st
 }
 
 export async function depositPreorder(id: string) {
+  const snap = readState();
+  const existingOrder = (snap.preorders ?? []).find(row => row.id === id);
+  if (!existingOrder || !lotsFor(snap).some(row => row.id === existingOrder.lotId)) {
+    await hydratePreorderMarket();
+  }
   const order = await mutate('DATA_CHANGED', state => {
     const orders = state.preorders ?? [];
     const found = entity(orders, id);
     actor(state, 'CUSTOMER', found.customerId);
-    if (found.status === 'DEPOSITED' || found.status === 'SELLER_CONFIRMED') return found;
+    if (found.status === 'DEPOSITED' || found.status === 'SELLER_ACCEPTED' || found.status === 'SELLER_CONFIRMED') return found;
     check(found.status === 'CONFIRMED', 'Xác nhận đơn trước khi đặt cọc.');
-    const lot = entity(state.harvestLots ?? [], found.lotId);
+    const lot = entity(lotsFor(state), found.lotId);
     check(!lot.completedAt, 'Lô đã đóng nhận đặt trước.');
     check(found.quantityKg <= saleableKg(lot.expectedKg, lot.lossPercent) - reservedKg(depositedFor(orders, lot.id)),
       'Lượng còn lại không đủ. Chưa ghi nhận tiền cọc.');
@@ -298,6 +317,9 @@ export async function depositPreorder(id: string) {
 }
 
 export async function sellerAcceptPreorder(id: string) {
+  if (!(readState().preorders ?? []).some(row => row.id === id)) {
+    await hydratePreorderMarket();
+  }
   const updated = await mutate('DATA_CHANGED', state => {
     const orders = state.preorders ?? [];
     const found = orders.find(row => row.id === id);
@@ -317,6 +339,9 @@ export async function sellerAcceptPreorder(id: string) {
 }
 
 export async function sellerConfirmPreorder(id: string) {
+  if (!(readState().preorders ?? []).some(row => row.id === id)) {
+    await hydratePreorderMarket();
+  }
   const updated = await mutate('DATA_CHANGED', state => {
     const orders = state.preorders ?? [];
     const found = orders.find(row => row.id === id);
