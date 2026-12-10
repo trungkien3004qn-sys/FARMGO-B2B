@@ -17,7 +17,7 @@ export function DemoModeBanner() {
       if (active) setBackendOnline(ok);
     };
     void check();
-    const timer = setInterval(check, 10000);
+    const timer = setInterval(check, 60000);
     return () => {
       active = false;
       clearInterval(timer);

@@ -7,7 +7,12 @@ import { getActiveUserForRole, subscribeAuth } from './services/authService';
 import { hydrateSharedStateFromBackend } from './services/syncClient';
 import { syncAllJourneysFromBackend } from './services/orderJourneyService';
 import { syncAllPricingLotsFromBackend } from './services/pricingService';
-import { hydrateBuyerWalletFromDb } from './services/walletService';
+import {
+  hydrateBuyerWalletFromDb,
+  hydrateDriverWalletFromDb,
+  hydrateSupplierWalletFromDb,
+} from './services/walletService';
+import { hydrateProductReviewsFromDb } from './mocks/productReviews';
 
 const SupplierDashboard = lazy(() =>
   import('./pages/supplier/SupplierDashboard').then(m => ({ default: m.SupplierDashboard }))
@@ -80,22 +85,25 @@ export default function App() {
     return subscribeAuth(sync);
   }, []);
 
-  // Tự động đồng bộ dữ liệu thời gian thực từ Supabase PostgreSQL giữa các thiết bị & phân hệ
+  // Tự động đồng bộ dữ liệu từ Supabase PostgreSQL (nhẹ nhàng, không spam request gây nghẽn)
   useEffect(() => {
-    const runGlobalSync = () => {
+    const runGlobalSync = (force = false) => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      void hydrateSharedStateFromBackend();
-      void syncAllJourneysFromBackend();
+      void hydrateSharedStateFromBackend(force);
+      void syncAllJourneysFromBackend(force);
       void syncAllPricingLotsFromBackend();
+      void hydrateProductReviewsFromDb(force);
       const user = getStoredUser();
       if (user?.role === 'BUYER') {
         void hydrateBuyerWalletFromDb(user.id);
+      } else if (user?.role === 'SUPPLIER') {
+        void hydrateSupplierWalletFromDb(user.id);
+      } else if (user?.role === 'DRIVER') {
+        void hydrateDriverWalletFromDb(user.id);
       }
     };
-    void hydrateSharedStateFromBackend(true);
-    void syncAllJourneysFromBackend();
-    void syncAllPricingLotsFromBackend();
-    const timer = setInterval(runGlobalSync, 6000);
+    runGlobalSync(true);
+    const timer = setInterval(() => runGlobalSync(false), 20000);
     return () => clearInterval(timer);
   }, []);
 

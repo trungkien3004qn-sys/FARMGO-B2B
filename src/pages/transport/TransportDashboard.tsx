@@ -334,9 +334,10 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
     });
     const unsubJourney = subscribeOrderJourneys(() => setJourneyTick(t => t + 1));
     const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
       void loadData();
       void syncAllJourneysFromBackend();
-    }, 4000);
+    }, 12000);
     return () => {
       unsubDemo();
       unsubJourney();

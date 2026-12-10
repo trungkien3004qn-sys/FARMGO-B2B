@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDemoData } from '../../components/shared/useDemoData';
 import * as api from '../../services/demoService';
 import { getActiveUserForRole } from '../../services/authService';
@@ -103,6 +103,39 @@ export function SellerProfile() {
 
   const f = form ?? defaults;
   const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void fetch(`${API_BASE_URL}/supplier-profiles`, { signal: AbortSignal.timeout(8000) })
+      .then(res => (res.ok ? res.json() : null))
+      .then((rows: any[] | null) => {
+        if (!active || !Array.isArray(rows)) return;
+        const remote = rows.find(r => r.userId === resolvedSupplierId);
+        if (!remote) return;
+        setForm(prev => {
+          const base = prev ?? defaults;
+          const merged: FormState = {
+            ...base,
+            farmName: remote.businessName || base.farmName,
+            ownerName: remote.contactName || base.ownerName,
+            phone: remote.phone || base.phone,
+            taxCode: remote.taxCode || base.taxCode,
+            gardenAddress: remote.address || base.gardenAddress,
+            story: remote.description || base.story,
+          };
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(merged));
+          } catch {
+            /* ignore */
+          }
+          return merged;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [resolvedSupplierId, storageKey]);
 
   const handleSave = () => {
     try {

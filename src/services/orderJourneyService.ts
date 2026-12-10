@@ -522,22 +522,42 @@ export async function syncOrderJourneyFromBackend(rawOrderId: string): Promise<O
   return null;
 }
 
-export async function syncAllJourneysFromBackend(): Promise<void> {
-  try {
-    const res = await fetch(`${API_BASE_URL}/journeys`);
-    if (!res.ok) return;
-    const list = (await res.json()) as OrderJourneyState[];
-    if (!Array.isArray(list) || !list.length) return;
-    const all = readAllJourneys();
-    for (const item of list) {
-      if (item?.orderId && item?.milestones) {
-        all[normalizeOrderId(item.orderId)] = item;
+let lastJourneySyncAt = 0;
+let inflightJourneySync: Promise<void> | null = null;
+
+export async function syncAllJourneysFromBackend(force = false): Promise<void> {
+  if (typeof window === 'undefined' || typeof fetch !== 'function') return;
+  const now = Date.now();
+  if (!force && now - lastJourneySyncAt < 4000) return;
+  if (inflightJourneySync) return inflightJourneySync;
+
+  inflightJourneySync = (async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/journeys`, {
+        signal: AbortSignal.timeout(12000),
+      });
+      lastJourneySyncAt = Date.now();
+      if (!res.ok) return;
+      const list = (await res.json()) as OrderJourneyState[];
+      if (!Array.isArray(list) || !list.length) return;
+      const all = readAllJourneys();
+      const before = JSON.stringify(all);
+      for (const item of list) {
+        if (item?.orderId && item?.milestones) {
+          all[normalizeOrderId(item.orderId)] = item;
+        }
       }
+      if (JSON.stringify(all) !== before) {
+        writeAllJourneys(all);
+      }
+    } catch {
+      // Offline fallback
     }
-    writeAllJourneys(all);
-  } catch {
-    // Offline fallback
-  }
+  })().finally(() => {
+    inflightJourneySync = null;
+  });
+
+  return inflightJourneySync;
 }
 
 /**

@@ -303,6 +303,41 @@ export function saveSupplierWallet(wallet: SupplierWallet): void {
   }
 }
 
+export async function hydrateSupplierWalletFromDb(supplierId: string = 'supplier-1'): Promise<SupplierWallet> {
+  const local = getSupplierWallet(supplierId);
+  try {
+    const remote = await api.getWallet(supplierId);
+    if (remote && typeof remote.availableBalanceVnd === 'number') {
+      const txs: WalletTransaction[] = Array.isArray(remote.transactions)
+        ? remote.transactions.map((t: any) => ({
+            id: t.id,
+            timestamp: t.createdAt || new Date().toISOString(),
+            type: t.type,
+            amountVnd: t.amountVnd,
+            description: t.description,
+            status: t.status || 'SUCCESS',
+            referenceId: t.referenceId || undefined,
+          }))
+        : local.transactions;
+      const withdrawn = txs
+        .filter(t => t.type === 'WITHDRAW')
+        .reduce((sum, t) => sum + Math.abs(t.amountVnd), 0);
+      const merged: SupplierWallet = {
+        supplierId,
+        availableBalanceVnd: remote.availableBalanceVnd,
+        pendingEscrowVnd: remote.pendingEscrowVnd || 0,
+        totalWithdrawnVnd: withdrawn,
+        transactions: txs,
+      };
+      saveSupplierWallet(merged);
+      return merged;
+    }
+  } catch {
+    /* keep local cache if offline */
+  }
+  return local;
+}
+
 // Nhà vườn mua phân bón vi sinh HTX bằng tiền trong ví FarmGoPay
 export function purchaseBioFertilizerWithWallet(
   supplierId: string,
@@ -443,6 +478,45 @@ export function saveDriverWallet(wallet: DriverWallet): void {
   } catch (err) {
     console.error('Không thể lưu trạng thái ví tài xế:', err);
   }
+}
+
+export async function hydrateDriverWalletFromDb(driverId: string = 'usr-driver-01'): Promise<DriverWallet> {
+  const local = getDriverWallet(driverId);
+  try {
+    const remote = await api.getWallet(driverId);
+    if (remote && typeof remote.availableBalanceVnd === 'number') {
+      const txs: WalletTransaction[] = Array.isArray(remote.transactions)
+        ? remote.transactions.map((t: any) => ({
+            id: t.id,
+            timestamp: t.createdAt || new Date().toISOString(),
+            type: t.type,
+            amountVnd: t.amountVnd,
+            description: t.description,
+            status: t.status || 'SUCCESS',
+            referenceId: t.referenceId || undefined,
+          }))
+        : local.transactions;
+      const earned = txs
+        .filter(t => t.type === 'SETTLEMENT')
+        .reduce((sum, t) => sum + Math.max(0, t.amountVnd), 0);
+      const withdrawn = txs
+        .filter(t => t.type === 'WITHDRAW')
+        .reduce((sum, t) => sum + Math.abs(t.amountVnd), 0);
+      const merged: DriverWallet = {
+        ...local,
+        driverId,
+        availableBalanceVnd: remote.availableBalanceVnd,
+        totalEarnedVnd: Math.max(local.totalEarnedVnd, earned),
+        totalWithdrawnVnd: withdrawn,
+        transactions: txs,
+      };
+      saveDriverWallet(merged);
+      return merged;
+    }
+  } catch {
+    /* keep local cache if offline */
+  }
+  return local;
 }
 
 export function withdrawDriverWallet(

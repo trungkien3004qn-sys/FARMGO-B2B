@@ -79,8 +79,66 @@ export function clearStoredAuth() {
   }
 }
 
+const inflightGets = new Map<string, Promise<any>>();
+const getCache = new Map<string, { data: any; expiresAt: number }>();
+const GET_CACHE_TTL_MS = 3000;
+
+export function clearApiGetCache() {
+  getCache.clear();
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
+  const method = (options.method || 'GET').toUpperCase();
+  const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+
+  if (method !== 'GET') {
+    getCache.clear();
+  } else {
+    const cacheKey = `${token || 'anon'}:${url}`;
+    const cached = getCache.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      return cached.data as T;
+    }
+    const existing = inflightGets.get(cacheKey);
+    if (existing) {
+      return existing as Promise<T>;
+    }
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(options.headers as Record<string, string>),
+    };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const promise = (async () => {
+      const signal =
+        options.signal ||
+        (typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+          ? AbortSignal.timeout(15000)
+          : undefined);
+      const response = await fetch(url, { ...options, headers, signal });
+      if (!response.ok) {
+        let errorMsg = `Lỗi máy chủ (${response.status})`;
+        try {
+          const errorData = await response.json();
+          errorMsg = errorData.message || errorMsg;
+        } catch {
+          // ignore JSON parse error
+        }
+        throw new Error(errorMsg);
+      }
+      const data = await response.json();
+      getCache.set(cacheKey, { data, expiresAt: Date.now() + GET_CACHE_TTL_MS });
+      return data as T;
+    })().finally(() => {
+      inflightGets.delete(cacheKey);
+    });
+
+    inflightGets.set(cacheKey, promise);
+    return promise;
+  }
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
@@ -90,8 +148,13 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
-  const response = await fetch(url, { ...options, headers });
+  const signal =
+    options.signal ||
+    (typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+      ? AbortSignal.timeout(20000)
+      : undefined);
+
+  const response = await fetch(url, { ...options, headers, signal });
 
   if (!response.ok) {
     let errorMsg = `Lỗi máy chủ (${response.status})`;

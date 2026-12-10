@@ -1,3 +1,5 @@
+import { API_BASE_URL } from '../services/apiClient';
+
 export interface ReviewResponse {
   message: string;
   respondedAt: string;
@@ -178,4 +180,66 @@ export function subscribeReviews(callback: () => void): () => void {
   return () => {
     listeners.delete(callback);
   };
+}
+
+let lastReviewsHydrateAt = 0;
+
+export async function hydrateProductReviewsFromDb(force = false): Promise<CustomerReview[]> {
+  const local = getStoredReviews();
+  if (typeof window === 'undefined' || typeof fetch !== 'function') return local;
+  if (!force && Date.now() - lastReviewsHydrateAt < 15000) return local;
+  try {
+    const res = await fetch(`${API_BASE_URL}/reviews`, {
+      signal: AbortSignal.timeout(8000),
+    });
+    lastReviewsHydrateAt = Date.now();
+    if (!res.ok) return local;
+    const remote = (await res.json()) as any[];
+    if (!Array.isArray(remote) || remote.length === 0) return local;
+    const map = new Map<string, CustomerReview>();
+    for (const r of local) map.set(r.id, r);
+    for (const r of remote) {
+      map.set(r.id, {
+        id: r.id,
+        productId: r.productId,
+        productName: r.productName || r.productId,
+        supplierId: r.supplierId || 'supplier-1',
+        customerName: r.reviewerName || 'Khách hàng F&B',
+        customerBusiness: r.reviewerName || 'Khách hàng F&B',
+        rating: Number(r.rating) || 5,
+        comment: r.comment || '',
+        createdAt: r.createdAt || new Date().toISOString(),
+      });
+    }
+    const merged = [...map.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (JSON.stringify(merged) !== JSON.stringify(local)) {
+      saveAllReviews(merged);
+    }
+    return merged;
+  } catch {
+    return local;
+  }
+}
+
+export async function addCustomerReviewToDb(review: Omit<CustomerReview, 'id' | 'createdAt'>): Promise<CustomerReview> {
+  const localItem: CustomerReview = {
+    ...review,
+    id: `rev-${Date.now().toString().slice(-6)}`,
+    createdAt: new Date().toISOString(),
+  };
+  const next = [localItem, ...getStoredReviews()];
+  saveAllReviews(next);
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    void fetch(`${API_BASE_URL}/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        productId: review.productId,
+        reviewerName: review.customerBusiness || review.customerName,
+        rating: review.rating,
+        comment: review.comment,
+      }),
+    }).catch(() => {});
+  }
+  return localItem;
 }

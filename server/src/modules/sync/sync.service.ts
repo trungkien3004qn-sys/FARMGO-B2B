@@ -3,7 +3,14 @@ import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
 export class SyncService {
+  private bootstrapCache: { data: any; expiresAt: number } | null = null;
+  private bootstrapInflight: Promise<any> | null = null;
+
   constructor(private prisma: PrismaService) {}
+
+  private invalidateCache() {
+    this.bootstrapCache = null;
+  }
 
   private parseJson<T>(raw: string | null | undefined, fallback: T): T {
     if (!raw) return fallback;
@@ -15,42 +22,57 @@ export class SyncService {
   }
 
   async getBootstrap() {
-    const [
-      profiles,
-      qualityReviews,
-      claims,
-      withdrawals,
-      allocations,
-      ledger,
-      greenPickups,
-      greenVouchers,
-      htxProducts,
-      htxOrders,
-      addresses,
-      shipments,
-      confirmations,
-      fund,
-    ] = await Promise.all([
-      this.prisma.businessProfileRecord.findMany({ orderBy: { updatedAt: 'desc' } }),
-      this.prisma.productQualityReview.findMany({ orderBy: { updatedAt: 'desc' } }),
-      this.prisma.platformClaim.findMany({ orderBy: { updatedAt: 'desc' } }),
-      this.prisma.platformWithdrawal.findMany({ orderBy: { updatedAt: 'desc' } }),
-      this.prisma.escrowAllocation.findMany({ include: { order: { select: { orderCode: true } } } }),
-      this.prisma.ledgerEntry.findMany({ orderBy: { createdAt: 'desc' }, take: 200 }),
-      this.prisma.platformGreenPickup.findMany({ orderBy: { updatedAt: 'desc' } }),
-      this.prisma.platformGreenVoucher.findMany({ orderBy: { createdAt: 'desc' } }),
-      this.prisma.htxCatalogItem.findMany({ orderBy: { id: 'asc' } }),
-      this.prisma.htxCatalogOrder.findMany({ orderBy: { updatedAt: 'desc' } }),
-      this.prisma.customerAddress.findMany({ orderBy: { createdAt: 'asc' } }),
-      this.prisma.platformShipment.findMany({ orderBy: { updatedAt: 'desc' } }),
-      this.prisma.supplierConfirmationRecord.findMany({ orderBy: { updatedAt: 'desc' } }),
-      this.prisma.platformFundRecord.findUnique({
-        where: { id: 'default' },
-        include: { transactions: { orderBy: { timestamp: 'desc' }, take: 100 } },
-      }),
-    ]);
+    const now = Date.now();
+    if (this.bootstrapCache && now < this.bootstrapCache.expiresAt) {
+      return this.bootstrapCache.data;
+    }
+    if (this.bootstrapInflight) {
+      return this.bootstrapInflight;
+    }
 
-    return {
+    this.bootstrapInflight = (async () => {
+      // Batch 1 (7 queries — stays safely inside connection_limit=10 pool)
+      const [
+        profiles,
+        qualityReviews,
+        claims,
+        withdrawals,
+        allocations,
+        ledger,
+        greenPickups,
+      ] = await Promise.all([
+        this.prisma.businessProfileRecord.findMany({ orderBy: { updatedAt: 'desc' } }),
+        this.prisma.productQualityReview.findMany({ orderBy: { updatedAt: 'desc' } }),
+        this.prisma.platformClaim.findMany({ orderBy: { updatedAt: 'desc' } }),
+        this.prisma.platformWithdrawal.findMany({ orderBy: { updatedAt: 'desc' } }),
+        this.prisma.escrowAllocation.findMany({ include: { order: { select: { orderCode: true } } }, take: 150 }),
+        this.prisma.ledgerEntry.findMany({ orderBy: { createdAt: 'desc' }, take: 150 }),
+        this.prisma.platformGreenPickup.findMany({ orderBy: { updatedAt: 'desc' } }),
+      ]);
+
+      // Batch 2 (7 queries)
+      const [
+        greenVouchers,
+        htxProducts,
+        htxOrders,
+        addresses,
+        shipments,
+        confirmations,
+        fund,
+      ] = await Promise.all([
+        this.prisma.platformGreenVoucher.findMany({ orderBy: { createdAt: 'desc' } }),
+        this.prisma.htxCatalogItem.findMany({ orderBy: { id: 'asc' } }),
+        this.prisma.htxCatalogOrder.findMany({ orderBy: { updatedAt: 'desc' } }),
+        this.prisma.customerAddress.findMany({ orderBy: { createdAt: 'asc' } }),
+        this.prisma.platformShipment.findMany({ orderBy: { updatedAt: 'desc' }, take: 100 }),
+        this.prisma.supplierConfirmationRecord.findMany({ orderBy: { updatedAt: 'desc' }, take: 100 }),
+        this.prisma.platformFundRecord.findUnique({
+          where: { id: 'default' },
+          include: { transactions: { orderBy: { timestamp: 'desc' }, take: 100 } },
+        }),
+      ]);
+
+      const payload = {
       profiles: profiles.map((p) => {
         const extra = this.parseJson<Record<string, any>>(p.payloadJson, {});
         return {
@@ -209,10 +231,18 @@ export class SyncService {
             transactions: fund.transactions,
           }
         : null,
-    };
+      };
+      this.bootstrapCache = { data: payload, expiresAt: Date.now() + 3000 };
+      return payload;
+    })().finally(() => {
+      this.bootstrapInflight = null;
+    });
+
+    return this.bootstrapInflight;
   }
 
   async upsertProfile(id: string, body: any) {
+    this.invalidateCache();
     const {
       role,
       businessName,
@@ -276,6 +306,7 @@ export class SyncService {
   }
 
   async upsertQualityReview(productId: string, body: any) {
+    this.invalidateCache();
     return this.prisma.productQualityReview.upsert({
       where: { productId },
       create: {
@@ -303,6 +334,7 @@ export class SyncService {
   }
 
   async upsertClaim(id: string, body: any) {
+    this.invalidateCache();
     return this.prisma.platformClaim.upsert({
       where: { id },
       create: {
@@ -336,6 +368,7 @@ export class SyncService {
   }
 
   async upsertWithdrawal(id: string, body: any) {
+    this.invalidateCache();
     const requestKey = body.requestKey || id;
     return this.prisma.platformWithdrawal.upsert({
       where: { id },
@@ -358,6 +391,7 @@ export class SyncService {
   }
 
   async upsertGreenPickup(id: string, body: any) {
+    this.invalidateCache();
     return this.prisma.platformGreenPickup.upsert({
       where: { id },
       create: {
@@ -385,6 +419,7 @@ export class SyncService {
   }
 
   async upsertGreenVoucher(id: string, body: any) {
+    this.invalidateCache();
     const requestKey = body.requestKey || id;
     return this.prisma.platformGreenVoucher.upsert({
       where: { id },
@@ -402,6 +437,7 @@ export class SyncService {
   }
 
   async upsertHtxProduct(id: string, body: any) {
+    this.invalidateCache();
     return this.prisma.htxCatalogItem.upsert({
       where: { id },
       create: {
@@ -429,6 +465,7 @@ export class SyncService {
   }
 
   async upsertHtxOrder(id: string, body: any) {
+    this.invalidateCache();
     return this.prisma.htxCatalogOrder.upsert({
       where: { id },
       create: {
@@ -448,6 +485,7 @@ export class SyncService {
   }
 
   async upsertAddress(id: string, body: any) {
+    this.invalidateCache();
     return this.prisma.customerAddress.upsert({
       where: { id },
       create: {
@@ -466,6 +504,7 @@ export class SyncService {
   }
 
   async upsertShipment(id: string, body: any) {
+    this.invalidateCache();
     return this.prisma.platformShipment.upsert({
       where: { id },
       create: {
@@ -493,6 +532,7 @@ export class SyncService {
   }
 
   async upsertConfirmation(id: string, body: any) {
+    this.invalidateCache();
     return this.prisma.supplierConfirmationRecord.upsert({
       where: { id },
       create: {
@@ -522,6 +562,7 @@ export class SyncService {
     description: string;
     timestamp?: string;
   }) {
+    this.invalidateCache();
     await this.prisma.platformFundRecord.upsert({
       where: { id: 'default' },
       create: { id: 'default' },

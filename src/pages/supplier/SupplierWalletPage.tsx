@@ -1,6 +1,6 @@
 import { AccessibleDialog } from '../../components/shared/AccessibleDialog';
 import { useState, useEffect } from 'react';
-import { getSupplierWallet, withdrawSupplierWallet, type SupplierWallet } from '../../services/walletService';
+import { getSupplierWallet, hydrateSupplierWalletFromDb, withdrawSupplierWallet, type SupplierWallet } from '../../services/walletService';
 import { useDemoData } from '../../components/shared/useDemoData';
 import * as api from '../../services/demoService';
 import { money } from '../../components/shared/useCatalog';
@@ -20,6 +20,7 @@ export function SupplierWalletPage() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
+    void hydrateSupplierWalletFromDb(supplierId).then(setWallet);
     const handleUpdate = () => {
       setWallet(getSupplierWallet(supplierId));
     };

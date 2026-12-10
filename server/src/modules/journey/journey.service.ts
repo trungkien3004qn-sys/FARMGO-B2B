@@ -183,16 +183,32 @@ export class JourneyService implements OnModuleInit {
   }
 
   async listAll() {
-    const orders = await this.prisma.order.findMany({
+    const existingJourneys = await this.prisma.orderJourney.findMany({
       orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: {
+        milestones: {
+          orderBy: { stepNumber: 'asc' },
+          include: { media: { orderBy: { uploadedAt: 'asc' } } },
+        },
+      },
+    });
+    const existingCodes = new Set(existingJourneys.map(j => j.orderCode));
+
+    const recentOrders = await this.prisma.order.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 50,
       select: { orderCode: true },
     });
-    const results = [];
-    for (const o of orders) {
-      const j = await this.ensureJourney(o.orderCode);
-      if (j) results.push(this.formatJourney(j));
-    }
-    return results;
+    const missingCodes = recentOrders
+      .map(o => o.orderCode)
+      .filter(code => !existingCodes.has(code));
+
+    const createdJourneys = missingCodes.length
+      ? (await Promise.all(missingCodes.map(code => this.ensureJourney(code)))).filter(Boolean)
+      : [];
+
+    return [...createdJourneys, ...existingJourneys].map(j => this.formatJourney(j));
   }
 
   async getByOrderCode(rawOrderCode: string) {

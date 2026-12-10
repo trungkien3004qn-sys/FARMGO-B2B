@@ -34,7 +34,7 @@ function mergeById<Item extends { id: string }>(local: Item[], remote: Item[]): 
 export async function hydrateSharedStateFromBackend(force = false): Promise<boolean> {
   if (!isBrowser()) return false;
   const now = Date.now();
-  if (!force && now - lastBootstrapAt < 2500) return false;
+  if (!force && now - lastBootstrapAt < 10000) return false;
   if (inflightBootstrap) return inflightBootstrap;
 
   inflightBootstrap = (async () => {

@@ -97,9 +97,10 @@ export function CarrierDashboard({
     const unsubJourney = subscribeOrderJourneys(() => setJourneyTick(t => t + 1));
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
     const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
       void loadData();
       void syncAllJourneysFromBackend();
-    }, 4000);
+    }, 12000);
     return () => {
       unsubDemo();
       unsubJourney();
