@@ -41,6 +41,9 @@ const OrderDossierPage = lazy(() =>
 const OrderHistoryArchivePage = lazy(() =>
   import('./pages/OrderHistoryArchivePage').then(m => ({ default: m.OrderHistoryArchivePage }))
 );
+const PartnerPurchaseHistoryPage = lazy(() =>
+  import('./pages/PartnerPurchaseHistoryPage').then(m => ({ default: m.PartnerPurchaseHistoryPage }))
+);
 const UnifiedAuthPage = lazy(() =>
   import('./pages/auth/UnifiedAuthPage').then(m => ({ default: m.UnifiedAuthPage }))
 );
@@ -123,7 +126,8 @@ export default function App() {
     location.pathname.startsWith('/farm') ||
     location.pathname.startsWith('/order-farms') ||
     location.pathname.startsWith('/order-dossier') ||
-    location.pathname.startsWith('/order-history')
+    location.pathname.startsWith('/order-history') ||
+    location.pathname.startsWith('/partner-history')
   ) {
     return (
       <div className="app-container">
@@ -136,6 +140,8 @@ export default function App() {
               <Route path="/order-farms/:orderId" element={<OrderFarmsQrPage />} />
               <Route path="/order-dossier/:orderId" element={<OrderDossierPage />} />
               <Route path="/order-history" element={<OrderHistoryArchivePage />} />
+              <Route path="/partner-history/:buyerId/:supplierId" element={<PartnerPurchaseHistoryPage />} />
+              <Route path="/partner-history" element={<PartnerPurchaseHistoryPage />} />
             </Routes>
           </Suspense>
         </main>

@@ -135,9 +135,14 @@ export function OrderHistoryArchivePage() {
         <button type="button" className="btn-secondary" onClick={() => navigate(-1)}>
           ← Quay lại
         </button>
-        <button type="button" className="btn-secondary" onClick={() => void loadHistory()}>
-          <LucideIcon name="refreshCw" size={14} /> Làm mới
-        </button>
+        <div className="dossier-toolbar-actions">
+          <Link to="/partner-history/customer-1/supplier-1" className="btn-primary">
+            <LucideIcon name="qrCode" size={14} /> QR Lịch sử Bốn Mùa &amp; Chú Sáu
+          </Link>
+          <button type="button" className="btn-secondary" onClick={() => void loadHistory()}>
+            <LucideIcon name="refreshCw" size={14} /> Làm mới
+          </button>
+        </div>
       </div>
 
       <header className="dossier-hero">

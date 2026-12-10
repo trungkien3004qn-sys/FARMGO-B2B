@@ -5,14 +5,34 @@ interface SmartQrCodeProps {
   url: string;
   farmName: string;
   size?: number;
+  badgeText?: string;
+  calloutTitle?: string;
+  calloutSubtitle?: string;
+  footerNote?: string;
+  printButtonLabel?: string;
+  showDownloadButton?: boolean;
+  downloadFileName?: string;
 }
 
-export function SmartQrCode({ url, farmName, size = 220 }: SmartQrCodeProps) {
+export function SmartQrCode({
+  url,
+  farmName,
+  size = 220,
+  badgeText = 'HỒ SƠ NHÀ VƯỜN',
+  calloutTitle = 'QUÉT MÃ XEM HỒ SƠ NÔNG TRẠI',
+  calloutSubtitle = 'Xem thông tin vùng trồng và hồ sơ nhà vườn.',
+  footerNote = 'Tem dán thùng nông sản sỉ FARMGO B2B · Tiêu chuẩn F&B',
+  printButtonLabel = 'Tải tem in dán thùng hàng',
+  showDownloadButton = false,
+  downloadFileName = 'farmgo-qr.png',
+}: SmartQrCodeProps) {
   const [copied, setCopied] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [imageState, setImageState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
   const [attempt, setAttempt] = useState(0);
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&margin=10&data=${encodeURIComponent(url)}`;
+  const downloadQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=16&format=png&data=${encodeURIComponent(url)}`;
   useEffect(() => {
     setImageState('loading');
     const timer = window.setTimeout(() => setImageState(current => current === 'loading' ? 'error' : current), 8000);
@@ -28,12 +48,41 @@ export function SmartQrCode({ url, farmName, size = 220 }: SmartQrCodeProps) {
     }).catch(() => setMessage('Không sao chép được tự động. Hãy chọn đường dẫn và sao chép thủ công.'));
   };
 
+  const handleDownloadPng = async () => {
+    if (imageState !== 'ready' || downloading) return;
+    setMessage('');
+    setDownloading(true);
+    try {
+      const response = await fetch(downloadQrUrl);
+      if (!response.ok) throw new Error('QR_DOWNLOAD_FAILED');
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = downloadFileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      window.open(downloadQrUrl, '_blank', 'noopener,noreferrer');
+      setMessage('Đã mở ảnh QR ở tab mới để bạn lưu về máy.');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const handlePrint = () => {
     if (imageState !== 'ready') return;
     const printWindow = window.open('', '_blank');
     if (!printWindow) { setMessage('Trình duyệt đã chặn cửa sổ in. Hãy cho phép cửa sổ bật lên và thử lại.'); return; }
     const htmlEntities: Record<string, string> = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
-    const safeFarmName = farmName.replace(/[&<>"']/g, value => htmlEntities[value]);
+    const escapeHtml = (input: string) => input.replace(/[&<>"']/g, value => htmlEntities[value]);
+    const safeFarmName = escapeHtml(farmName);
+    const safeBadgeText = escapeHtml(badgeText);
+    const safeCalloutTitle = escapeHtml(calloutTitle);
+    const safeCalloutSubtitle = escapeHtml(calloutSubtitle);
+    const safeFooterNote = escapeHtml(footerNote);
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
@@ -57,13 +106,13 @@ export function SmartQrCode({ url, farmName, size = 220 }: SmartQrCodeProps) {
           <div class="label-box">
             <div class="brand-header">FARMGO · Nông Sản Minh Bạch</div>
             <div class="farm-name">${safeFarmName}</div>
-            <div class="badge">HỒ SƠ NHÀ VƯỜN</div>
+            <div class="badge">${safeBadgeText}</div>
             <div class="qr-frame">
-              <img src="${qrUrl}" alt="Mã QR Nhà Vườn" />
+              <img src="${qrUrl}" alt="Mã QR ${safeFarmName}" />
             </div>
-            <div class="scan-callout">QUÉT MÃ XEM HỒ SƠ NÔNG TRẠI</div>
-            <div class="sub-desc">Xem thông tin vùng trồng và hồ sơ nhà vườn.</div>
-            <div class="footer-note">Tem dán thùng nông sản sỉ FARMGO B2B · Tiêu chuẩn F&B</div>
+            <div class="scan-callout">${safeCalloutTitle}</div>
+            <div class="sub-desc">${safeCalloutSubtitle}</div>
+            <div class="footer-note">${safeFooterNote}</div>
           </div>
           <script>
             window.onload = function() { window.print(); }
@@ -108,6 +157,18 @@ export function SmartQrCode({ url, farmName, size = 220 }: SmartQrCodeProps) {
           >
             {copied ? <><LucideIcon name="check" size={14} /> Đã sao chép link!</> : <><LucideIcon name="clipboardList" size={14} /> Sao chép liên kết</>}
           </button>
+
+          {showDownloadButton && (
+            <button
+              type="button"
+              className="btn-qr-action btn-copy-link"
+              onClick={() => void handleDownloadPng()}
+              disabled={imageState !== 'ready' || downloading}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <LucideIcon name="download" size={14} /> {downloading ? 'Đang tải PNG...' : 'Tải ảnh QR (PNG)'}
+            </button>
+          )}
           
           <button 
             type="button" 
@@ -116,7 +177,7 @@ export function SmartQrCode({ url, farmName, size = 220 }: SmartQrCodeProps) {
             disabled={imageState !== 'ready'}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
-            <LucideIcon name="printer" size={14} /> Tải tem in dán thùng hàng
+            <LucideIcon name="printer" size={14} /> {printButtonLabel}
           </button>
         </div>
       </div>

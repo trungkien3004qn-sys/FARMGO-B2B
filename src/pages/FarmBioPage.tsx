@@ -309,6 +309,13 @@ export function FarmBioPage() {
           <button type="button" className="btn-open-qr" onClick={() => setShowQrModal(true)} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
             <LucideIcon name="qrCode" size={16} /> Mở mã QR dán thùng
           </button>
+          <Link
+            to={`/partner-history/customer-1/${encodeURIComponent(supplier?.id || 'supplier-1')}`}
+            className="btn-share-bio"
+            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', textDecoration: 'none' }}
+          >
+            <LucideIcon name="clipboardList" size={16} /> QR Lịch sử mua hàng với Bốn Mùa
+          </Link>
         </div>
 
         <footer className="farm-bio-footer">
