@@ -5,6 +5,7 @@ import { QualityPage } from '../QualityPage';
 import { SellerProfile } from './SellerProfile';
 import { SellerOrders } from './SellerOrders';
 import { SellerReviews } from './SellerReviews';
+import { SellerMessagesPage } from './SellerMessagesPage';
 import { SellerClaims } from './SellerClaims';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ListingsPage } from './ListingsPage';
@@ -22,6 +23,7 @@ export function SupplierDashboard() {
         <Route path="history" element={<RoleOrderHistoryPage role="SUPPLIER" />} />
         <Route path="wallet" element={<SupplierWalletPage />} />
         <Route path="reviews" element={<SellerReviews />} />
+        <Route path="messages" element={<SellerMessagesPage />} />
         <Route path="finance" element={<FinancePage />} />
         <Route path="claims" element={<SellerClaims />} />
         <Route path="profile" element={<SellerProfile />} />

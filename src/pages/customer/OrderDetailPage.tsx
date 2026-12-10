@@ -91,7 +91,7 @@ export function OrderDetailContent({ id }: { id: string }) {
         }
       });
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Nghiệm thu thất bại.');
+      setQcSuccessMsg(`Lỗi: ${err instanceof Error ? err.message : 'Nghiệm thu thất bại.'}`);
     } finally {
       setQcActionLoading(false);
     }

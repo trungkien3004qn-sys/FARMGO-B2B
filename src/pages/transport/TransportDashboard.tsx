@@ -12,6 +12,7 @@ import {
   driverDeliverOrder,
 } from '../../services/demoService';
 import { getDriverWallet, withdrawDriverWallet, type DriverWallet } from '../../services/walletService';
+import { pushClaimToBackend } from '../../services/syncClient';
 import { getActiveUserForRole } from '../../services/authService';
 import { ErrorMessage, LoadingSpinner } from '../../components/shared/Feedback';
 import { LucideIcon } from '../../components/shared/LucideIcon';
@@ -181,6 +182,7 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
 
   // 3 Modals
   const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [withdrawAmountVnd, setWithdrawAmountVnd] = useState(200000);
   const [appealDisputeId, setAppealDisputeId] = useState<string | null>(null);
   const [appealCategory, setAppealCategory] = useState(APPEAL_CATEGORIES[0]);
   const [appealReasonText, setAppealReasonText] = useState('');
@@ -450,33 +452,55 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
   const handleSubmitReturnClaim = (e: React.FormEvent) => {
     e.preventDefault();
     const matched = myAssignedOrders.find(o => o.id === returnOrderId);
+    const liveOrder = data.orders.find(o => o.id.toUpperCase() === returnOrderId.toUpperCase());
+    const claimId = `RET-${Date.now().toString().slice(-6)}`;
+    const reasonText = returnReason.trim() || 'Chờ kiểm duyệt tình trạng hàng hóa';
     setReturns(prev => [
       {
-        id: `RET-${Math.floor(1000 + Math.random() * 9000)}`,
+        id: claimId,
         orderId: returnOrderId,
         storeName: matched?.storeName || 'Bốn Mùa – Four Seasons Quy Nhơn',
         address: matched?.address || 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai',
-        reason: returnReason.trim() || 'Chờ kiểm duyệt tình trạng hàng hóa',
+        reason: reasonText,
         status: 'pending',
         freightAction: 'ADMIN ĐANG ĐIỀU TRA NGUYÊN NHÂN (Vườn hay Nhà xe)',
       },
       ...prev,
     ]);
+    // Đồng bộ báo cáo sự cố lên bảng PlatformClaim trên Supabase để Admin xử lý
+    pushClaimToBackend({
+      id: claimId,
+      orderId: liveOrder?.id || returnOrderId,
+      customerId: liveOrder?.customerId || 'customer-1',
+      supplierId: liveOrder?.items?.[0]?.supplierId || 'supplier-1',
+      lines: (liveOrder?.items || []).slice(0, 1).map(it => ({
+        productId: it.productId,
+        quantityKg: it.quantityKg,
+      })),
+      reason: `[Báo cáo sự cố từ Tài xế ${carrierName}] ${reasonText}`,
+      images: [],
+      status: 'OPEN',
+      submittedAt: new Date().toISOString(),
+    });
     setReturnModalOpen(false);
-    showToast('Đã gửi báo cáo sự cố kèm ảnh xác thực thành công! Admin sẽ phân định trách nhiệm trong 12h.');
+    showToast('Đã gửi báo cáo sự cố lên hệ thống Supabase! Admin có thể xem và phân định trách nhiệm trong 12h.');
   };
 
   const handleWithdrawWallet = () => {
-    const res = withdrawDriverWallet('usr-driver-01', 500000, 'Vietcombank', '8821');
+    const amount = Math.round(Number(withdrawAmountVnd) || 0);
+    const driverId = activeDriver?.id || 'usr-driver-01';
+    const res = withdrawDriverWallet(driverId, amount, 'Vietcombank', '8821');
     if (res.success) {
-      setWalletBalance(prev => Math.max(0, prev - 500000));
+      const updated = getDriverWallet(driverId);
+      setDriverWallet(updated);
+      setWalletBalance(updated.availableBalanceVnd);
       setWalletTransactions(prev => [
         {
           id: `TXN-${Math.floor(1000 + Math.random() * 9000)}`,
           type: 'debit',
-          title: 'Rút tiền về tài khoản Vietcombank •••• 8821',
-          detail: 'Chuyển khoản nhanh NAPAS 24/7.',
-          amount: -500000,
+          title: `Rút ${formatVnd(amount)} về Vietcombank •••• 8821`,
+          detail: 'Chuyển khoản nhanh NAPAS 24/7 (Đã đồng bộ Supabase).',
+          amount: -amount,
           time: 'Vừa xong',
         },
         ...prev,
@@ -1436,11 +1460,30 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
               <strong style={{ fontSize: '0.82rem', color: '#475569', textTransform: 'uppercase' }}>
-                Lịch Sử Biến Động Số Dư Ví
+                Rút thu nhập về Ngân hàng (NAPAS 24/7)
               </strong>
-              <button type="button" className="btn-lh-primary" onClick={handleWithdrawWallet}>
-                Rút 500.000đ về Ngân hàng (NAPAS 24/7)
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <input
+                  type="number"
+                  min={50000}
+                  step={50000}
+                  max={Math.max(50000, walletBalance)}
+                  value={withdrawAmountVnd}
+                  onChange={e => setWithdrawAmountVnd(Number(e.target.value))}
+                  aria-label="Số tiền muốn rút (VNĐ)"
+                  style={{
+                    width: '140px',
+                    padding: '7px 10px',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    fontSize: '0.86rem',
+                    fontWeight: 700,
+                  }}
+                />
+                <button type="button" className="btn-lh-primary" onClick={handleWithdrawWallet}>
+                  Rút {formatVnd(Math.max(0, withdrawAmountVnd))}
+                </button>
+              </div>
             </div>
 
             <div className="logihub-tx-list">

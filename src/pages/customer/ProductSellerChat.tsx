@@ -15,7 +15,7 @@ const maxMessageLength = 1000;
 
 interface ChatState {
   draft: string;
-  messages: { text: string; sentAt: number }[];
+  messages: { text: string; sentAt: number; senderRole?: string; senderName?: string }[];
 }
 
 function readChat(key: string): ChatState {
@@ -67,7 +67,12 @@ export function ProductSellerChat({ product, customerId, supplier = product?.sup
       if (active && Array.isArray(remote) && remote.length > 0) {
         setChat(current => ({
           ...current,
-          messages: remote.map(m => ({ text: m.text, sentAt: m.sentAt })),
+          messages: remote.map(m => ({
+            text: m.text,
+            sentAt: m.sentAt,
+            senderRole: m.senderRole,
+            senderName: m.senderName,
+          })),
         }));
       }
     };
@@ -89,18 +94,21 @@ export function ProductSellerChat({ product, customerId, supplier = product?.sup
     const text = chat.draft.trim();
     if (!text) return;
     const sentAt = Date.now();
+    const user = getStoredUser();
     setChat(current => ({
       draft: '',
-      messages: [...current.messages, { text, sentAt }],
+      messages: [
+        ...current.messages,
+        { text, sentAt, senderRole: user?.role || 'BUYER', senderName: user?.name || 'Bốn Mùa – Four Seasons Quy Nhơn' },
+      ],
     }));
-    const user = getStoredUser();
     void sendChatMessageToBackend({
       conversationKey: storageKey,
       customerId,
       supplierId: supplier?.id || 'supplier-1',
       productId: product?.id ?? null,
       senderRole: user?.role || 'BUYER',
-      senderName: user?.name || 'Khách hàng F&B',
+      senderName: user?.name || 'Bốn Mùa – Four Seasons Quy Nhơn',
       text,
       sentAt,
     });
@@ -148,14 +156,35 @@ export function ProductSellerChat({ product, customerId, supplier = product?.sup
 
           <p id={noticeId} className="seller-chat-notice">Tin nhắn được đồng bộ trực tiếp tới nhà cung cấp trên hệ thống FARMGO.</p>
           <div className="seller-chat-history" ref={history} role="log" aria-label="Tin nhắn" tabIndex={0}>
-            {chat.messages.map((message, index) => (
-              <div className="seller-chat-message" key={message.sentAt + '-' + index}>
-                <div>{message.text}</div>
-                <time dateTime={new Date(message.sentAt).toISOString()}>
-                  {new Date(message.sentAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                </time>
-              </div>
-            ))}
+            {chat.messages.map((message, index) => {
+              const isSellerReply = message.senderRole === 'SUPPLIER';
+              return (
+                <div
+                  className="seller-chat-message"
+                  key={message.sentAt + '-' + index}
+                  style={
+                    isSellerReply
+                      ? {
+                          alignSelf: 'flex-start',
+                          background: '#ffffff',
+                          color: '#0f172a',
+                          border: '1px solid #cbd5e1',
+                        }
+                      : undefined
+                  }
+                >
+                  {isSellerReply && (
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#15803d', marginBottom: '2px' }}>
+                      {message.senderName || supplier?.name || 'Nhà Vườn Chú Sáu'}
+                    </div>
+                  )}
+                  <div>{message.text}</div>
+                  <time dateTime={new Date(message.sentAt).toISOString()}>
+                    {new Date(message.sentAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                  </time>
+                </div>
+              );
+            })}
           </div>
           <div className="seller-chat-questions" role="group" aria-label="Câu hỏi gợi ý">
             {(product ? questions : ['Nhà vườn đang có những mặt hàng nào?', 'Có thể giao khi nào?']).map(question => (

@@ -29,6 +29,20 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  @Post('change-password')
+  @ApiOperation({ summary: 'Đổi mật khẩu tài khoản thật trên Supabase PostgreSQL' })
+  changePassword(
+    @Body()
+    body: {
+      email?: string;
+      userId?: string;
+      oldPassword: string;
+      newPassword: string;
+    },
+  ) {
+    return this.authService.changePassword(body);
+  }
+
   @Get('profile')
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()

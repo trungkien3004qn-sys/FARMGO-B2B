@@ -1,4 +1,4 @@
-import { api, clearStoredAuth, getStoredToken, getStoredUser, setStoredAuth, type BackendUser } from './apiClient';
+import { API_BASE_URL, api, clearStoredAuth, getStoredToken, getStoredUser, setStoredAuth, type BackendUser } from './apiClient';
 import { CANONICAL_ACCOUNTS } from '../constants/canonicalAccounts';
 import { setDemoSession } from './demoService';
 import { signInDemoPortal, signOutDemoPortal } from './portalSessionService';
@@ -447,6 +447,47 @@ export function updateStoredUserProfile(patch: Partial<BackendUser>): void {
   const token = getStoredToken() || `demo-token-${current.id}`;
   setStoredAuth(token, updated);
   notifyAuthChanged();
+}
+
+export async function changeUserPassword(input: {
+  oldPassword: string;
+  newPassword: string;
+}): Promise<{ ok: boolean; message: string }> {
+  const current = getStoredUser();
+  if (!current) {
+    throw new Error('Bạn chưa đăng nhập.');
+  }
+  const res = await fetch(`${API_BASE_URL}/auth/change-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      userId: current.id,
+      email: current.email,
+      oldPassword: input.oldPassword,
+      newPassword: input.newPassword,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(
+      Array.isArray(data?.message)
+        ? data.message.join(', ')
+        : data?.message || 'Đổi mật khẩu thất bại. Kiểm tra lại mật khẩu hiện tại.'
+    );
+  }
+  // Cập nhật mật khẩu local fallback nếu trùng tài khoản cục bộ
+  try {
+    const accounts = readLocalAccounts();
+    const next = accounts.map(acc =>
+      acc.email.toLowerCase() === current.email.toLowerCase()
+        ? { ...acc, password: input.newPassword }
+        : acc
+    );
+    localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
+  return { ok: true, message: data?.message || 'Đã cập nhật mật khẩu thành công.' };
 }
 
 export async function signOutAll(): Promise<void> {

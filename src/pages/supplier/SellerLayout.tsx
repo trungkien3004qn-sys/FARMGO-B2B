@@ -42,6 +42,7 @@ export function SellerLayout({ children }: { children: ReactNode }) {
     ['/supplier/preorders', 'sprout', 'Đăng bán trước thu hoạch'],
     ['/supplier/quality', 'shieldCheck', 'Chất lượng & QC'],
     ['/supplier/claims', 'alertTriangle', 'Khiếu nại & bồi thường'],
+    ['/supplier/messages', 'messageCircle', 'Tin nhắn khách hàng'],
     ['/supplier/reviews', 'star', 'Đánh giá & phản hồi'],
     ['/supplier/profile', 'building', 'Thông tin nhà vườn'],
   ];

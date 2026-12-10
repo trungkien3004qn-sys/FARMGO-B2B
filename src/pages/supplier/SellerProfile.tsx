@@ -112,16 +112,26 @@ export function SellerProfile() {
         if (!active || !Array.isArray(rows)) return;
         const remote = rows.find(r => r.userId === resolvedSupplierId);
         if (!remote) return;
+        let parsedBio: Partial<FormState> = {};
+        if (typeof remote.description === 'string' && remote.description.trim().startsWith('{')) {
+          try {
+            parsedBio = JSON.parse(remote.description);
+          } catch {
+            parsedBio = { story: remote.description };
+          }
+        } else if (remote.description) {
+          parsedBio = { story: remote.description };
+        }
         setForm(prev => {
           const base = prev ?? defaults;
           const merged: FormState = {
             ...base,
+            ...parsedBio,
             farmName: remote.businessName || base.farmName,
             ownerName: remote.contactName || base.ownerName,
             phone: remote.phone || base.phone,
             taxCode: remote.taxCode || base.taxCode,
             gardenAddress: remote.address || base.gardenAddress,
-            story: remote.description || base.story,
           };
           try {
             localStorage.setItem(storageKey, JSON.stringify(merged));
@@ -149,7 +159,18 @@ export function SellerProfile() {
           phone: f.phone,
           taxCode: f.taxCode,
           address: f.gardenAddress,
-          description: f.story,
+          description: JSON.stringify({
+            tagline: f.tagline,
+            story: f.story,
+            farmScale: f.farmScale,
+            altitude: f.altitude,
+            foundedYear: f.foundedYear,
+            vietGapCode: f.vietGapCode,
+            vietGapExpiry: f.vietGapExpiry,
+            facebookUrl: f.facebookUrl,
+            zaloUrl: f.zaloUrl,
+            tiktokUrl: f.tiktokUrl,
+          }),
         }),
       }).catch(() => {});
       void api.saveBusinessProfile({

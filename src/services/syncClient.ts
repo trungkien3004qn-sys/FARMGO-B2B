@@ -284,6 +284,13 @@ export async function fetchChatMessages(conversationKey: string): Promise<Remote
   );
 }
 
+export async function fetchSupplierChatMessages(supplierId: string): Promise<RemoteChatMessage[] | null> {
+  return syncRequest<RemoteChatMessage[]>(
+    `/sync/chat?supplierId=${encodeURIComponent(supplierId)}`,
+    { method: 'GET', signal: AbortSignal.timeout(6000) }
+  );
+}
+
 export async function sendChatMessageToBackend(
   payload: Omit<RemoteChatMessage, 'id'>
 ): Promise<RemoteChatMessage | null> {

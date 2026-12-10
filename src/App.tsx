@@ -85,8 +85,10 @@ export default function App() {
     return subscribeAuth(sync);
   }, []);
 
-  // Tự động đồng bộ dữ liệu từ Supabase PostgreSQL (nhẹ nhàng, không spam request gây nghẽn)
+  // Tự động đồng bộ dữ liệu từ Supabase PostgreSQL (bỏ qua trên /login và /register để tăng tốc màn hình đầu)
+  const isAuthRoute = location.pathname === '/login' || location.pathname === '/register';
   useEffect(() => {
+    if (isAuthRoute) return;
     const runGlobalSync = (force = false) => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       void hydrateSharedStateFromBackend(force);
@@ -105,7 +107,7 @@ export default function App() {
     runGlobalSync(true);
     const timer = setInterval(() => runGlobalSync(false), 20000);
     return () => clearInterval(timer);
-  }, []);
+  }, [isAuthRoute]);
 
   // 1. Trang Đăng nhập / Đăng ký chung
   if (location.pathname === '/login' || location.pathname === '/register') {

@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useDemoData } from '../components/shared/useDemoData';
 import * as api from '../services/demoService';
+import { API_BASE_URL } from '../services/apiClient';
 import { useCatalog, money } from '../components/shared/useCatalog';
 import { FruitPhoto } from '../components/shared/FruitPhoto';
 import { LoadingSpinner, ErrorMessage } from '../components/shared/Feedback';
@@ -45,22 +46,57 @@ export function FarmBioPage() {
   const supplier = state.data?.suppliers.find(s => s.id === targetId) || state.data?.suppliers[0];
   const profile = state.data?.profiles.find(p => p.id === (supplier?.id || targetId));
 
-  // Load custom profile if saved by seller
+  const [remoteBio, setRemoteBio] = useState<Partial<FarmBioData> | null>(null);
+  const resolvedId = supplier?.id || targetId;
+
+  useEffect(() => {
+    let active = true;
+    void fetch(`${API_BASE_URL}/supplier-profiles`, { signal: AbortSignal.timeout(8000) })
+      .then(res => (res.ok ? res.json() : null))
+      .then((rows: any[] | null) => {
+        if (!active || !Array.isArray(rows)) return;
+        const remote = rows.find(r => r.userId === resolvedId) || rows[0];
+        if (!remote) return;
+        let parsed: Partial<FarmBioData> = {};
+        if (typeof remote.description === 'string' && remote.description.trim().startsWith('{')) {
+          try {
+            parsed = JSON.parse(remote.description);
+          } catch {
+            parsed = { story: remote.description };
+          }
+        } else if (remote.description) {
+          parsed = { story: remote.description };
+        }
+        setRemoteBio({
+          ...parsed,
+          farmName: remote.businessName || parsed.farmName,
+          ownerName: remote.contactName || parsed.ownerName,
+          phone: remote.phone || parsed.phone,
+          gardenAddress: remote.address || parsed.gardenAddress,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [resolvedId]);
+
+  // Load custom profile synced from Supabase (with local fallback)
   const storageKey = `farmgo-seller-profile-${supplier?.id || 'default'}`;
   const customBio: FarmBioData = useMemo(() => {
+    let localSaved: Partial<FarmBioData> | null = null;
     try {
-      const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
-      if (saved) return saved;
+      localSaved = JSON.parse(localStorage.getItem(storageKey) || 'null');
     } catch {
       /* ignore */
     }
 
-    return {
+    const base: FarmBioData = {
       farmName: supplier?.name || profile?.businessName || 'Nhà Vườn Chú Sáu',
       tagline: 'Chuyên canh nông sản cao nguyên Gia Lai đạt chuẩn VietGAP cho chuỗi F&B',
-      ownerName: profile?.contactName || supplier?.name || 'Chủ vườn FARMGO',
+      ownerName: profile?.contactName || supplier?.name || 'Nhà Vườn Chú Sáu',
       phone: supplier?.phone || profile?.phone || '0918 234 567',
-      gardenAddress: supplier?.gardenAddress || profile?.address || 'Gia Lai, Việt Nam',
+      gardenAddress: supplier?.gardenAddress || profile?.address || 'Thôn 2, Xã Ia Băng, Tỉnh Gia Lai',
       farmScale: profile?.farmAreaHa ? `${profile.farmAreaHa} Hecta` : '5 Hecta',
       altitude: 'Cao nguyên Gia Lai (700m – 900m)',
       foundedYear: '2018',
@@ -70,7 +106,12 @@ export function FarmBioPage() {
       zaloUrl: `https://zalo.me/${(supplier?.phone || profile?.phone || '0918234567').replace(/\D/g, '')}`,
       tiktokUrl: 'https://tiktok.com/@farmgo.gialai',
     };
-  }, [storageKey, supplier, profile]);
+    return {
+      ...base,
+      ...(localSaved || {}),
+      ...(remoteBio || {}),
+    };
+  }, [storageKey, supplier, profile, remoteBio]);
 
   const farmProducts = useMemo(() => {
     return products.filter(p => p.supplierId === (supplier?.id || 'supplier-1'));

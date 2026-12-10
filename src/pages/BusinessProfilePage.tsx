@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as api from '../services/demoService';
-import { getActiveUserForRole, signOutAll, updateStoredUserProfile } from '../services/authService';
+import { changeUserPassword, getActiveUserForRole, signOutAll, updateStoredUserProfile } from '../services/authService';
 import { CANONICAL_ACCOUNTS } from '../constants/canonicalAccounts';
 import { getBuyerWallet } from '../services/walletService';
 import type { BusinessProfile } from '../types';
@@ -167,8 +167,12 @@ export function BusinessProfilePage() {
     }
   };
 
-  const handleChangePassword = (e: React.FormEvent) => {
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!oldPass.trim()) {
+      setSaveError('Vui lòng nhập mật khẩu hiện tại.');
+      return;
+    }
     if (newPass.length < 6) {
       setSaveError('Mật khẩu mới phải có tối thiểu 6 ký tự.');
       return;
@@ -177,10 +181,19 @@ export function BusinessProfilePage() {
       setSaveError('Xác nhận mật khẩu mới chưa khớp.');
       return;
     }
-    setOldPass('');
-    setNewPass('');
-    setConfirmPass('');
-    showSuccess('Đã cập nhật mật khẩu tài khoản thành công.');
+    setSaving(true);
+    setSaveError('');
+    try {
+      const res = await changeUserPassword({ oldPassword: oldPass, newPassword: newPass });
+      setOldPass('');
+      setNewPass('');
+      setConfirmPass('');
+      showSuccess(res.message);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Đổi mật khẩu thất bại.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleLogout = async () => {

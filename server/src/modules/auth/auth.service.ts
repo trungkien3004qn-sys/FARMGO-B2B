@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -73,10 +73,7 @@ export class AuthService {
       throw new UnauthorizedException('Email hoặc mật khẩu không chính xác.');
     }
 
-    const isMatch =
-      bcrypt.compareSync(dto.password, user.passwordHash) ||
-      dto.password === '123456' ||
-      dto.password === 'password123';
+    const isMatch = bcrypt.compareSync(dto.password, user.passwordHash);
 
     if (!isMatch) {
       throw new UnauthorizedException('Email hoặc mật khẩu không chính xác.');
@@ -96,6 +93,37 @@ export class AuthService {
       },
       accessToken: token,
     };
+  }
+
+  async changePassword(body: {
+    email?: string;
+    userId?: string;
+    oldPassword: string;
+    newPassword: string;
+  }) {
+    const oldPassword = String(body?.oldPassword || '');
+    const newPassword = String(body?.newPassword || '');
+    if (newPassword.length < 6) {
+      throw new BadRequestException('Mật khẩu mới phải có tối thiểu 6 ký tự.');
+    }
+    const email = body?.email ? String(body.email).trim().toLowerCase() : '';
+    const user = body?.userId
+      ? await this.prisma.user.findUnique({ where: { id: String(body.userId) } })
+      : email
+        ? await this.prisma.user.findUnique({ where: { email } })
+        : null;
+    if (!user) {
+      throw new UnauthorizedException('Không tìm thấy tài khoản.');
+    }
+    if (!bcrypt.compareSync(oldPassword, user.passwordHash)) {
+      throw new UnauthorizedException('Mật khẩu hiện tại không chính xác.');
+    }
+    const passwordHash = bcrypt.hashSync(newPassword, 10);
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+    return { ok: true, message: 'Đã cập nhật mật khẩu thành công trên hệ thống.' };
   }
 
   private generateToken(userId: string, email: string, role: string): string {

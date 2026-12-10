@@ -1,22 +1,28 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import type { Order, OrderStatus, Shipment } from '../../types';
+import type { Customer, DeliveryAddress, Order, OrderStatus, Shipment } from '../../types';
 import {
   getAllOrders,
+  getCustomers,
+  getDeliveryAddresses,
   getShipments,
   advanceOrderStatus,
   subscribeDemoData,
 } from '../../services/demoService';
 import { isOrderArchived, subscribeOrderJourneys, syncAllJourneysFromBackend } from '../../services/orderJourneyService';
 import { StatusBadge } from '../../components/shared/StatusBadge';
+import { OrderJourneyTracker } from '../../components/shared/OrderJourneyTracker';
 import { LoadingSpinner, ErrorMessage } from '../../components/shared/Feedback';
 import { EmptyState } from '../../components/shared/EmptyState';
-import { HubProductThumbnail } from '../../components/shared/HubProductPhotos';
 import { LucideIcon } from '../../components/shared/LucideIcon';
+import { CANONICAL_ACCOUNTS } from '../../constants/canonicalAccounts';
 
 export function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [addresses, setAddresses] = useState<DeliveryAddress[]>([]);
   const [shipments, setShipments] = useState<Shipment[]>([]);
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [journeyRev, setJourneyRev] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -26,12 +32,16 @@ export function AdminOrdersPage() {
     try {
       setLoading(true);
       setError(null);
-      const [ordList, shipList] = await Promise.all([
+      const [ordList, shipList, custList] = await Promise.all([
         getAllOrders(),
         getShipments(),
+        getCustomers(),
       ]);
+      const addrLists = await Promise.all(custList.map(c => getDeliveryAddresses(c.id)));
       setOrders(ordList);
       setShipments(shipList);
+      setCustomers(custList);
+      setAddresses(addrLists.flat());
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Lỗi tải danh sách đơn hàng.';
       setError(msg);
@@ -99,84 +109,125 @@ export function AdminOrdersPage() {
       )}
 
       {!loading && !error && activeOrders.length > 0 && (
-        <div className="card">
-          <div className="table-responsive">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Mã đơn</th>
-                  <th>Khách hàng</th>
-                  <th>Mặt hàng</th>
-                  <th>Tổng tiền</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác Admin</th>
-                </tr>
-              </thead>
-              <tbody>
-                {activeOrders.map((order) => {
-                  const assignedShipment = shipments.find((s) => s.orderIds.includes(order.id));
+        <div className="fg-ol-list">
+          {activeOrders.map(order => {
+            const assignedShipment = shipments.find(s => s.orderIds.includes(order.id));
+            const customer = customers.find(c => c.id === order.customerId);
+            const addr = addresses.find(a => a.id === order.deliveryAddressId || a.customerId === order.customerId);
+            const customerName = customer?.businessName || CANONICAL_ACCOUNTS.BUYER.name;
+            const customerAddress = addr?.address || CANONICAL_ACCOUNTS.BUYER.address;
+            const totalKg = order.items.reduce((sum, i) => sum + i.quantityKg, 0);
+            const firstItem = order.items[0];
+            const extraCount = Math.max(0, order.items.length - 1);
+            const isOpen = expandedOrderId === order.id;
+            const placedDate = order.placedAt
+              ? new Date(order.placedAt).toLocaleDateString('vi-VN')
+              : '—';
 
-                  return (
-                    <tr key={order.id}>
-                      <td><strong>#{order.id}</strong></td>
-                      <td>
-                        <div><strong>{order.customerId}</strong></div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Đ/c: {order.deliveryAddressId}</div>
-                      </td>
-                      <td>
-                        {order.items.map((i) => (
-                          <div key={i.productId} className="hub-product-line" style={{ fontSize: '0.85rem' }}>
-                            <HubProductThumbnail id={i.productId} name={i.productName} />
-                            <span>{i.productName} × <strong>{i.quantityKg}kg</strong></span>
-                          </div>
-                        ))}
-                      </td>
-                      <td>
-                        <strong>{order.totalVnd.toLocaleString('vi-VN')} đ</strong>
-                      </td>
-                      <td>
-                        <StatusBadge status={order.status} />
-                        {assignedShipment && (
-                          <div style={{ fontSize: '0.75rem', color: '#0369a1', marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            <LucideIcon name="truck" size={13} /> Tuyến: {assignedShipment.routeLabel}
-                          </div>
+            return (
+              <article
+                key={order.id}
+                className={`fg-ol-item ${isOpen ? 'is-open' : ''}`}
+              >
+                <button
+                  type="button"
+                  className="fg-ol-summary"
+                  aria-expanded={isOpen}
+                  onClick={() => setExpandedOrderId(prev => (prev === order.id ? null : order.id))}
+                >
+                  <div className="fg-ol-main">
+                    <div className="fg-ol-top">
+                      <span className="fg-ol-id">#{order.id}</span>
+                      <StatusBadge status={order.status} />
+                    </div>
+                    <div className="fg-ol-meta">
+                      <span className="fg-ol-product">
+                        {totalKg.toLocaleString('vi-VN')} kg {firstItem?.productName || 'Nông sản'}
+                        {extraCount > 0 ? ` (+${extraCount} món)` : ''}
+                      </span>
+                      <span className="fg-ol-sep">·</span>
+                      <span>{customerName}</span>
+                    </div>
+                  </div>
+                  <div className="fg-ol-right">
+                    <div className="fg-ol-price-col">
+                      <span className="fg-ol-price">{order.totalVnd.toLocaleString('vi-VN')}đ</span>
+                      <span className="fg-ol-date">{placedDate}</span>
+                    </div>
+                    <span className="fg-ol-chevron" aria-hidden="true">
+                      <LucideIcon name="chevronDown" size={16} />
+                    </span>
+                  </div>
+                </button>
+
+                {isOpen && (
+                  <div className="fg-ol-body">
+                    <div className="fg-ol-detail-grid">
+                      <section>
+                        <h3>Người mua</h3>
+                        <p><b>{customerName}</b></p>
+                        <p>{customerAddress}</p>
+                      </section>
+                      <section>
+                        <h3>Mặt hàng ({order.items.length} món)</h3>
+                        <ul>
+                          {order.items.map(i => (
+                            <li key={i.productId || i.productName}>
+                              <b>{i.productName}</b>
+                              <span>{i.quantityKg.toLocaleString('vi-VN')} kg · {i.lineTotalVnd.toLocaleString('vi-VN')}đ</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                      <section>
+                        <h3>Điều phối &amp; Tuyến</h3>
+                        {assignedShipment ? (
+                          <p>
+                            <LucideIcon name="truck" size={13} /> <b>{assignedShipment.routeLabel}</b>
+                          </p>
+                        ) : (
+                          <p>{order.status === 'PLACED' ? 'Chờ Nhà vườn & ĐVVC tiếp nhận' : 'Đang điều phối vận chuyển'}</p>
                         )}
-                      </td>
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                          <Link
-                            to={`/order-dossier/${encodeURIComponent(order.id)}`}
-                            className="btn-secondary"
-                            style={{ padding: '4px 10px', minHeight: '34px', fontSize: '0.8rem' }}
+                      </section>
+                    </div>
+
+                    <div className="fg-ol-actions">
+                      <span className="fg-ol-actions-meta">Mã đơn: <b>#{order.id}</b></span>
+                      <div className="fg-ol-actions-btns">
+                        <Link
+                          to={`/order-dossier/${encodeURIComponent(order.id)}`}
+                          className="btn-secondary"
+                        >
+                          <LucideIcon name="clipboardList" size={13} /> Hồ sơ đơn
+                        </Link>
+                        {!assignedShipment && order.status === 'SUPPLIER_CONFIRMED' && (
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            onClick={() => void handleAdvanceStatus(order.id, 'AT_HUB')}
                           >
-                            <LucideIcon name="clipboardList" size={13} /> Hồ sơ
-                          </Link>
-                          {assignedShipment ? (
-                            <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'inline-flex', alignItems: 'center', gap: '4px' }} title="Đơn đã gán chuyến; chuyển trạng thái qua màn hình Điều phối chuyến">
-                              <LucideIcon name="lock" size={12} /> Khóa chuyển lẻ (Theo chuyến)
-                            </span>
-                          ) : order.status === 'SUPPLIER_CONFIRMED' ? (
-                            <button
-                              type="button"
-                              className="btn-primary"
-                              style={{ padding: '4px 8px', minHeight: '34px', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                              onClick={() => handleAdvanceStatus(order.id, 'AT_HUB')}
-                            >
-                              <LucideIcon name="inbox" size={13} /> Xác nhận Nhập Hub
-                            </button>
-                          ) : order.status === 'PLACED' ? (
-                            <span style={{ fontSize: '0.75rem', color: '#f59e0b' }}>
-                              Chờ ĐVVC tiếp nhận
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            <LucideIcon name="inbox" size={13} /> Xác nhận Nhập Hub
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <OrderJourneyTracker
+                      orderId={order.id}
+                      role="ADMIN"
+                      actorName={CANONICAL_ACCOUNTS.ADMIN.name}
+                      orderStatus={order.status}
+                      placedAt={order.placedAt}
+                      cancelReason={order.cancelReason}
+                      cancelledAt={order.cancelledAt}
+                      compact
+                      onOrderUpdated={() => void loadData()}
+                    />
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

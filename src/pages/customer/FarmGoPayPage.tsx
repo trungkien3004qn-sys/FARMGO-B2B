@@ -14,6 +14,7 @@ export function FarmGoPayPage() {
   const [topUpAmount, setTopUpAmount] = useState(1000000);
   const [customAmount, setCustomAmount] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [topUpError, setTopUpError] = useState<string | null>(null);
 
   useEffect(() => {
     const handleUpdate = () => {
@@ -25,9 +26,10 @@ export function FarmGoPayPage() {
 
   const handleTopUp = (e: React.FormEvent) => {
     e.preventDefault();
+    setTopUpError(null);
     const finalAmount = customAmount ? Number(customAmount) : topUpAmount;
     if (!finalAmount || finalAmount < 50000) {
-      alert('Số tiền nạp tối thiểu là 50.000đ');
+      setTopUpError('Số tiền nạp tối thiểu là 50.000đ.');
       return;
     }
     const updated = topUpBuyerWallet(wallet.customerId, finalAmount, 'Chuyển khoản VietQR tức thì');
@@ -54,6 +56,11 @@ export function FarmGoPayPage() {
       {notice && (
         <div className="wallet-alert-success" role="status">
           <span><LucideIcon name="check" size={16} /> {notice}</span>
+        </div>
+      )}
+      {topUpError && (
+        <div className="fg-feedback is-error" role="alert">
+          {topUpError}
         </div>
       )}
 

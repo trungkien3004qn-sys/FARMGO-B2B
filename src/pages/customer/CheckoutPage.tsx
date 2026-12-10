@@ -8,7 +8,6 @@ import {
   BUYER_CHECKOUT_VOUCHERS,
   getBusinessProfiles,
   getDeliveryAddresses,
-  saveCustomDeliveryAddress,
   quoteCheckout,
   placeOrder,
   subscribeDemoData,
@@ -110,30 +109,6 @@ export function CheckoutPage() {
 
   const [addresses, setAddresses] = useState<DeliveryAddress[]>([]);
   const [addressId, setAddressId] = useState('');
-  const [addressMode, setAddressMode] = useState<'saved' | 'custom'>('saved');
-  const [manualAddress, setManualAddress] = useState({
-    label: '',
-    address: '',
-    phone: '',
-  });
-
-  const handleCustomAddressChange = async (field: 'label' | 'address' | 'phone', val: string) => {
-    const next = { ...manualAddress, [field]: val };
-    setManualAddress(next);
-    if (next.address.trim().length >= 3) {
-      try {
-        const saved = await saveCustomDeliveryAddress({
-          customerId: cart.customerId || 'customer-1',
-          label: next.label.trim() || 'Địa chỉ nhập tay',
-          address: next.address.trim(),
-        });
-        setAddresses(prev => [saved, ...prev.filter(a => a.id !== saved.id)]);
-        setAddressId(saved.id);
-      } catch (err) {
-        console.error(err);
-      }
-    }
-  };
   const [quoteState, setQuoteState] = useState<{
     key: string;
     value?: CheckoutQuote;
@@ -498,109 +473,38 @@ export function CheckoutPage() {
           {/* Delivery Address Section */}
           <section className="taste-checkout-card">
             <div className="checkout-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-              <h2><LucideIcon name="mapPin" size={18} /> Địa chỉ giao nhận &amp; Cơ sở nhận hàng</h2>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => setAddressMode('saved')}
-                  style={{
-                    padding: '5px 12px',
-                    borderRadius: '8px',
-                    border: addressMode === 'saved' ? '1.5px solid #16a34a' : '1px solid #cbd5e1',
-                    background: addressMode === 'saved' ? '#f0fdf4' : '#fff',
-                    color: addressMode === 'saved' ? '#15803d' : '#64748b',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  📍 Địa chỉ có sẵn
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAddressMode('custom')}
-                  style={{
-                    padding: '5px 12px',
-                    borderRadius: '8px',
-                    border: addressMode === 'custom' ? '1.5px solid #16a34a' : '1px solid #cbd5e1',
-                    background: addressMode === 'custom' ? '#f0fdf4' : '#fff',
-                    color: addressMode === 'custom' ? '#15803d' : '#64748b',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  ✍️ Nhập tay địa chỉ mới
-                </button>
-              </div>
+              <h2><LucideIcon name="mapPin" size={18} /> Địa chỉ giao nhận duy nhất của tài khoản</h2>
+              <Link
+                to="/customer/profile"
+                style={{ fontSize: '0.82rem', fontWeight: 600, color: '#15803d', textDecoration: 'none' }}
+              >
+                Cập nhật tại Hồ sơ ›
+              </Link>
             </div>
 
-            {addressMode === 'saved' ? (
-              <div className="address-cards-grid">
-                {addresses.map(address => (
-                  <label
-                    key={address.id}
-                    className={`taste-address-card ${addressId === address.id ? 'is-selected' : ''}`}
-                  >
-                    <input
-                      type="radio"
-                      name="address"
-                      checked={addressId === address.id}
-                      onChange={() => setAddressId(address.id)}
-                      disabled={submitting}
-                    />
-                    <div className="address-card-body">
-                      <div className="address-label-row">
-                        <strong className="address-label-title">{address.label}</strong>
-                        {addressId === address.id && <span className="default-pill">Đang chọn</span>}
-                      </div>
-                      <p className="address-text">{address.address}</p>
-                    </div>
-                  </label>
-                ))}
-              </div>
-            ) : (
-              <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '12px', border: '1.5px dashed #cbd5e1' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '12px' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
-                      Tên quán / Cơ sở F&amp;B *
-                    </label>
-                    <input
-                      value={manualAddress.label}
-                      onChange={e => handleCustomAddressChange('label', e.target.value)}
-                      placeholder="Ví dụ: Bốn Mùa – Four Seasons Quy Nhơn"
-                      style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', boxSizing: 'border-box' }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
-                      Số điện thoại nhận hàng
-                    </label>
-                    <input
-                      value={manualAddress.phone}
-                      onChange={e => handleCustomAddressChange('phone', e.target.value)}
-                      placeholder="Ví dụ: 0901234567"
-                      style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', boxSizing: 'border-box' }}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
-                    Địa chỉ chi tiết nhận hàng (Số nhà, đường, phường, quận, TP) *
-                  </label>
+            <div className="address-cards-grid">
+              {addresses.map(address => (
+                <label
+                  key={address.id}
+                  className={`taste-address-card ${addressId === address.id ? 'is-selected' : ''}`}
+                >
                   <input
-                    value={manualAddress.address}
-                    onChange={e => handleCustomAddressChange('address', e.target.value)}
-                    placeholder="Ví dụ: Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai"
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', boxSizing: 'border-box' }}
+                    type="radio"
+                    name="address"
+                    checked={addressId === address.id}
+                    onChange={() => setAddressId(address.id)}
+                    disabled={submitting}
                   />
-                  <small style={{ color: '#16a34a', display: 'block', marginTop: '6px', fontWeight: 500 }}>
-                    💡 Địa chỉ nhập tay sẽ được tự động áp dụng trực tiếp cho đơn hàng này.
-                  </small>
-                </div>
-              </div>
-            )}
+                  <div className="address-card-body">
+                    <div className="address-label-row">
+                      <strong className="address-label-title">{address.label}</strong>
+                      <span className="default-pill">Địa chỉ chuẩn</span>
+                    </div>
+                    <p className="address-text">{address.address}</p>
+                  </div>
+                </label>
+              ))}
+            </div>
           </section>
 
           {/* F&B Tax Code Info */}

@@ -28,7 +28,7 @@ import { loadMediaObjectUrl, resolveMediaUrl, type StoredMediaMeta } from '../..
 import { LucideIcon } from './LucideIcon';
 import './order-journey-tracker.css';
 
-export type JourneyViewerRole = 'BUYER' | 'CARRIER' | 'SELLER' | 'DRIVER';
+export type JourneyViewerRole = 'BUYER' | 'CARRIER' | 'SELLER' | 'DRIVER' | 'ADMIN';
 
 interface OrderJourneyTrackerProps {
   orderId: string;
@@ -722,6 +722,7 @@ export function OrderJourneyTracker({
   const [selectedDriverId, setSelectedDriverId] = useState(DISPATCHABLE_DRIVERS[0].id);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [copiedOtp, setCopiedOtp] = useState('');
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [orderFarms, setOrderFarms] = useState<
@@ -817,6 +818,7 @@ export function OrderJourneyTracker({
   const waitExpired = isCarrierWaitExpired(journey, nowMs);
 
   const handleCarrierAccept = () => {
+    setActionError('');
     try {
       const updated = carrierAcceptAndAssignDriver(orderId, {
         carrierId: actorId || 'carrier-1',
@@ -826,12 +828,13 @@ export function OrderJourneyTracker({
       setJourney(updated);
       onOrderUpdated?.();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Không thể tiếp nhận đơn.');
+      setActionError(err instanceof Error ? err.message : 'Không thể tiếp nhận đơn.');
     }
   };
 
   const handleSellerPack = async () => {
     setBusy(true);
+    setActionError('');
     try {
       const updated = await sellerConfirmPacking(
         orderId,
@@ -841,7 +844,7 @@ export function OrderJourneyTracker({
       setJourney(updated);
       onOrderUpdated?.();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Chưa thể xác nhận đóng gói.');
+      setActionError(err instanceof Error ? err.message : 'Chưa thể xác nhận đóng gói.');
     } finally {
       setBusy(false);
     }
@@ -1066,6 +1069,11 @@ export function OrderJourneyTracker({
         </>
       ) : (
         <>
+      {actionError && (
+        <div className="fg-feedback is-error" role="alert" style={{ margin: '0 0 10px' }}>
+          {actionError}
+        </div>
+      )}
       <div className="ojt-stepper ojt-stepper-7" role="list" aria-label="Tiến độ 7 mốc vận chuyển">
         {ORDER_MILESTONES.map((def, idx) => {
           const rec = journey.milestones[def.key];

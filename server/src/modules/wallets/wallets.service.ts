@@ -112,7 +112,7 @@ export class WalletsService {
   async upsertSupplierProfile(userId: string, body: any) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) return null;
-    return this.prisma.supplierProfileRecord.upsert({
+    const saved = await this.prisma.supplierProfileRecord.upsert({
       where: { userId },
       create: {
         userId,
@@ -121,7 +121,7 @@ export class WalletsService {
         phone: body.phone || user.phone,
         taxCode: body.taxCode || null,
         address: body.address || user.address,
-        regionLabel: body.regionLabel || 'Gia Lai',
+        regionLabel: body.regionLabel || body.address || 'Thôn 2, Xã Ia Băng, Tỉnh Gia Lai',
         cccd: body.cccd || null,
         farmAreaHa: body.farmAreaHa != null ? Number(body.farmAreaHa) : null,
         capacityKg: body.capacityKg != null ? Math.round(Number(body.capacityKg)) : null,
@@ -136,7 +136,7 @@ export class WalletsService {
         phone: body.phone || undefined,
         taxCode: body.taxCode || undefined,
         address: body.address || undefined,
-        regionLabel: body.regionLabel || undefined,
+        regionLabel: body.regionLabel || body.address || undefined,
         cccd: body.cccd || undefined,
         farmAreaHa: body.farmAreaHa != null ? Number(body.farmAreaHa) : undefined,
         capacityKg: body.capacityKg != null ? Math.round(Number(body.capacityKg)) : undefined,
@@ -146,5 +146,18 @@ export class WalletsService {
         status: body.status || undefined,
       },
     });
+    if (body.businessName || body.address || body.phone) {
+      await this.prisma.user
+        .update({
+          where: { id: userId },
+          data: {
+            ...(body.businessName ? { name: body.businessName, companyName: body.businessName } : {}),
+            ...(body.address ? { address: body.address } : {}),
+            ...(body.phone ? { phone: body.phone } : {}),
+          },
+        })
+        .catch(() => {});
+    }
+    return saved;
   }
 }
