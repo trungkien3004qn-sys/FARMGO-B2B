@@ -8,8 +8,8 @@
   "scripts": {
     "build": "npx prisma generate && (nest build || tsc -p tsconfig.build.json)",
     "format": "prettier --write \"src/**/*.ts\"",
-    "start": "node --env-file=.env dist/src/main.js",
-    "start:prod": "npx prisma db push --skip-generate && node dist/src/main.js",
+    "start": "node --env-file-if-exists=.env dist/src/main.js",
+    "start:prod": "npx prisma db push --skip-generate && node --env-file-if-exists=.env dist/src/main.js",
     "start:dev": "ts-node -r tsconfig-paths/register src/main.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma db push",
