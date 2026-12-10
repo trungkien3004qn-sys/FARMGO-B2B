@@ -6,6 +6,7 @@ import App from './App.tsx'
 import './index.css'
 import './styles/interface.css'
 import './styles/motion-kit.css'
+import './styles/mobile-responsive.css'
 import { initAutoAnimate } from './utils/autoAnimate.ts'
 
 initAutoAnimate();

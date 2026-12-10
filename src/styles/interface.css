@@ -92,7 +92,9 @@ body .btn-primary:disabled,body .btn-secondary:disabled { color:var(--fg-muted);
 .seller-shell .btn-primary { background:var(--fg-brand) !important; color:#fff !important; box-shadow:none !important; }
 .seller-shell .btn-primary:disabled { background:var(--fg-surface) !important; color:var(--fg-muted) !important; }
 .customer-store .market-card .qty-stepper-box input { flex:1 1 64px; width:64px; min-width:44px; padding:8px 0; text-align:center; }
-:is(.freso-admin-shell,.seller-shell,.transport-portal,.htx-layout,.farm-bio-viewport) :is(button,input:not([type=checkbox],[type=radio]),select,textarea) { min-height:44px !important; }
+@media (min-width: 769px) {
+  :is(.freso-admin-shell,.seller-shell,.transport-portal,.htx-layout,.farm-bio-viewport) :is(button,input:not([type=checkbox],[type=radio]),select,textarea) { min-height:44px !important; }
+}
 
 /* Supplier workspace */
 .seller-shell { grid-template-columns:260px minmax(0,1fr); color:var(--fg-ink); background:var(--fg-surface); }
