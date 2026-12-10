@@ -1,0 +1,339 @@
+/* ============================================================================
+   FARMGO B2B — Unified Compact Accordion Order List (Desktop & Mobile)
+   Collapsed rows show concise essentials; clicking expands details & milestones.
+   ============================================================================ */
+
+.fg-ol-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fg-ol-item {
+  background: #ffffff;
+  border: 1px solid #dce5de;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.fg-ol-item:hover {
+  border-color: #9ec5ad;
+}
+
+.fg-ol-item.is-open {
+  border-color: #166534;
+  box-shadow: 0 6px 20px rgba(22, 101, 52, 0.08);
+}
+
+.fg-ol-item.is-cancelled {
+  border-left: 3px solid #dc2626;
+}
+
+.fg-ol-summary {
+  width: 100%;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  margin: 0;
+  padding: 12px 16px;
+  border: 0;
+  background: #ffffff;
+  color: #172d24;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font: inherit;
+  transition: background-color 0.15s ease;
+}
+
+.fg-ol-summary:hover {
+  background: #f6fbf7;
+}
+
+.fg-ol-item.is-open > .fg-ol-summary {
+  background: #f2f9f4;
+  border-bottom: 1px solid #dce8df;
+}
+
+.fg-ol-main {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fg-ol-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.fg-ol-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #14532d;
+  letter-spacing: -0.01em;
+}
+
+.fg-ol-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  background: #e6f3e8;
+  color: #14532d;
+}
+
+.fg-ol-badge.is-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.fg-ol-badge.is-preparing {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.fg-ol-badge.is-transport {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+
+.fg-ol-badge.is-tracking {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.fg-ol-badge.is-done {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.fg-ol-badge.is-cancelled {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.fg-ol-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 0.84rem;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.fg-ol-product {
+  color: #0f172a;
+  font-weight: 650;
+}
+
+.fg-ol-sep {
+  color: #cbd5e1;
+}
+
+.fg-ol-right {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fg-ol-price-col {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.fg-ol-price {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #15803d;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fg-ol-date {
+  font-size: 0.76rem;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.fg-ol-chevron {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #edf5ef;
+  color: #14532d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, background-color 0.15s ease;
+}
+
+.fg-ol-item.is-open .fg-ol-chevron {
+  transform: rotate(180deg);
+  background: #166534;
+  color: #ffffff;
+}
+
+.fg-ol-body {
+  padding: 14px 16px 16px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fg-ol-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 18px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f8faf9;
+  border: 1px solid #e5ede7;
+}
+
+.fg-ol-detail-grid h3,
+.fg-ol-detail-grid small.fg-ol-col-title {
+  display: block;
+  margin: 0 0 5px;
+  font-size: 0.72rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #64748b;
+}
+
+.fg-ol-detail-grid p,
+.fg-ol-detail-grid ul {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #1e293b;
+  line-height: 1.45;
+}
+
+.fg-ol-detail-grid ul {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fg-ol-detail-grid li b {
+  color: #14532d;
+}
+
+.fg-ol-detail-grid li span {
+  display: block;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.fg-ol-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-top: 2px;
+}
+
+.fg-ol-actions-meta {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.fg-ol-actions-btns {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 768px) {
+  .fg-ol-list {
+    gap: 7px;
+  }
+
+  .fg-ol-item {
+    border-radius: 10px;
+  }
+
+  .fg-ol-summary {
+    padding: 10px 11px !important;
+    gap: 8px !important;
+    align-items: flex-start !important;
+  }
+
+  .fg-ol-id {
+    font-size: 0.84rem !important;
+  }
+
+  .fg-ol-badge {
+    font-size: 0.68rem !important;
+    padding: 2px 7px !important;
+  }
+
+  .fg-ol-meta {
+    font-size: 0.76rem !important;
+    gap: 2px 6px !important;
+  }
+
+  .fg-ol-right {
+    gap: 7px !important;
+  }
+
+  .fg-ol-price {
+    font-size: 0.86rem !important;
+  }
+
+  .fg-ol-date {
+    font-size: 0.68rem !important;
+  }
+
+  .fg-ol-chevron {
+    width: 24px !important;
+    height: 24px !important;
+  }
+
+  .fg-ol-body {
+    padding: 10px 11px 12px !important;
+    gap: 10px !important;
+  }
+
+  .fg-ol-detail-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+    padding: 10px !important;
+  }
+
+  .fg-ol-actions {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .fg-ol-actions-btns {
+    width: 100%;
+    margin-left: 0;
+    gap: 6px !important;
+  }
+}

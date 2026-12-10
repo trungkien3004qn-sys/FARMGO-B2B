@@ -337,7 +337,7 @@ export function OrdersPage() {
                 )}
               </div>
             ) : (
-              <div className="buyer-ov-order-list">
+              <div className="fg-ol-list">
                 {visibleOrders.map(order => {
                   const totalKg = order.items.reduce((sum, i) => sum + i.quantityKg, 0);
                   const firstItem = order.items[0];
@@ -353,82 +353,117 @@ export function OrdersPage() {
                   const detailPath = `/customer/orders/${order.id}`;
                   const totalSaved =
                     (order.shippingDiscountVnd ?? 0) + (order.orderDiscountVnd ?? 0);
+                  const isOpen = expandedJourneyId === order.id;
+                  const isCancelled = order.status === 'CANCELLED';
+                  const deliveryLabel = order.deliveryDate
+                    ? `Giao ${order.deliveryDate.split('-').reverse().join('/')} · ${order.deliverySlot === 'AFTERNOON' ? '13:00–15:00' : '05:00–07:00'}`
+                    : placedDate;
 
                   return (
-                    <article className="buyer-ov-order-row" key={order.id}>
-                      <div className="ov-order-top">
-                        <strong className="ov-order-code">
-                          {order.id.toUpperCase()} ({placedDate})
-                        </strong>
-                        <StatusBadge status={order.status} />
-                      </div>
-
-                      <div className="ov-order-mid">
-                        <div className="ov-order-desc">
-                          <strong>
-                            {totalKg.toLocaleString('vi-VN')} kg {firstItem?.productName || 'Nông sản B2B'}
-                            {extraCount > 0 ? ` (+${extraCount} mặt hàng)` : ''}
-                          </strong>
-                          <span>Nhà vườn: {supplierLabel}</span>
-                          {totalSaved > 0 && (
-                            <span className="ov-order-voucher-tag">
-                              Đã áp dụng Voucher -{money(totalSaved)}
+                    <article
+                      className={`fg-ol-item ${isOpen ? 'is-open' : ''} ${isCancelled ? 'is-cancelled' : ''}`}
+                      key={order.id}
+                    >
+                      <button
+                        type="button"
+                        className="fg-ol-summary"
+                        aria-expanded={isOpen}
+                        onClick={() =>
+                          setExpandedJourneyId(prev => (prev === order.id ? null : order.id))
+                        }
+                      >
+                        <div className="fg-ol-main">
+                          <div className="fg-ol-top">
+                            <span className="fg-ol-id">{order.id.toUpperCase()}</span>
+                            <StatusBadge status={order.status} />
+                          </div>
+                          <div className="fg-ol-meta">
+                            <span className="fg-ol-product">
+                              {totalKg.toLocaleString('vi-VN')} kg {firstItem?.productName || 'Nông sản B2B'}
+                              {extraCount > 0 ? ` (+${extraCount} món)` : ''}
                             </span>
-                          )}
+                            <span className="fg-ol-sep">·</span>
+                            <span>{supplierLabel}</span>
+                          </div>
                         </div>
-                        <div className="ov-order-price">{money(order.totalVnd)}</div>
-                      </div>
+                        <div className="fg-ol-right">
+                          <div className="fg-ol-price-col">
+                            <span className="fg-ol-price">{money(order.totalVnd)}</span>
+                            <span className="fg-ol-date">{deliveryLabel}</span>
+                          </div>
+                          <span className="fg-ol-chevron" aria-hidden="true">
+                            <LucideIcon name="chevronDown" size={16} />
+                          </span>
+                        </div>
+                      </button>
 
-                      <div className="ov-order-foot">
-                        <span className="ov-order-delivery">
-                          {order.deliveryDate
-                            ? `Lịch giao: ${order.deliveryDate.split('-').reverse().join('/')} · ${order.deliverySlot === 'AFTERNOON' ? '13:00–15:00' : '05:00–07:00'}`
-                            : 'Giao hàng B2B'}
-                        </span>
-                        <div className="ov-order-actions">
-                          <button
-                            type="button"
-                            className="btn-ov-outline is-sm"
-                            onClick={() =>
-                              setExpandedJourneyId(prev => (prev === order.id ? null : order.id))
-                            }
-                          >
-                            {expandedJourneyId === order.id
-                              ? 'Ẩn hành trình'
-                              : order.status === 'CANCELLED'
-                                ? 'Xem lý do hủy (2 mốc)'
-                                : 'Theo dõi 7 mốc'}
-                          </button>
-                          {data.isBuyer && canClaim(order, data.claims, data.now) && (
-                            <Link
-                              className="btn-ov-outline is-sm"
-                              to={`/customer/claims?orderId=${encodeURIComponent(order.id)}`}
-                            >
-                              Gửi khiếu nại
-                            </Link>
-                          )}
-                          <Link
-                            className="btn-ov-detail"
-                            to={detailPath}
-                            aria-haspopup="dialog"
-                            onClick={event => openDetail(event, order.id)}
-                          >
-                            Xem chi tiết ›
-                          </Link>
+                      {isOpen && (
+                        <div className="fg-ol-body">
+                          <div className="fg-ol-detail-grid">
+                            <section>
+                              <h3>Nhà vườn</h3>
+                              <p><b>{supplierLabel}</b></p>
+                              <p>Đặt ngày: {placedDate}</p>
+                            </section>
+                            <section>
+                              <h3>Sản phẩm ({order.items.length} món)</h3>
+                              <ul>
+                                {order.items.map(item => (
+                                  <li key={item.productId || item.productName}>
+                                    <b>{item.productName}</b>
+                                    <span>{item.quantityKg.toLocaleString('vi-VN')} kg · {money(item.lineTotalVnd)}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </section>
+                            <section>
+                              <h3>Giao nhận &amp; Thanh toán</h3>
+                              <p>{deliveryLabel}</p>
+                              <p>Tổng cộng: <b>{money(order.totalVnd)}</b></p>
+                              {totalSaved > 0 && (
+                                <p style={{ color: '#15803d', fontWeight: 600 }}>
+                                  Voucher giảm -{money(totalSaved)}
+                                </p>
+                              )}
+                            </section>
+                          </div>
+
+                          <div className="fg-ol-actions">
+                            <span className="fg-ol-actions-meta">
+                              Mã đơn: <b>{order.id.toUpperCase()}</b>
+                            </span>
+                            <div className="fg-ol-actions-btns">
+                              {data.isBuyer && canClaim(order, data.claims, data.now) && (
+                                <Link
+                                  className="btn-ov-outline is-sm"
+                                  to={`/customer/claims?orderId=${encodeURIComponent(order.id)}`}
+                                >
+                                  Gửi khiếu nại
+                                </Link>
+                              )}
+                              <Link
+                                className="btn-ov-detail"
+                                to={detailPath}
+                                aria-haspopup="dialog"
+                                onClick={event => openDetail(event, order.id)}
+                              >
+                                Xem chi tiết đơn ›
+                              </Link>
+                            </div>
+                          </div>
+
+                          <OrderJourneyTracker
+                            orderId={order.id}
+                            role="BUYER"
+                            actorName={businessName}
+                            orderStatus={order.status}
+                            placedAt={order.placedAt}
+                            cancelReason={order.cancelReason}
+                            cancelledAt={order.cancelledAt}
+                            compact
+                            onOrderUpdated={() => void s.refresh()}
+                          />
                         </div>
-                      </div>
-                      {(expandedJourneyId === order.id || filter.key === 'cancelled') && (
-                        <OrderJourneyTracker
-                          orderId={order.id}
-                          role="BUYER"
-                          actorName={businessName}
-                          orderStatus={order.status}
-                          placedAt={order.placedAt}
-                          cancelReason={order.cancelReason}
-                          cancelledAt={order.cancelledAt}
-                          compact
-                          onOrderUpdated={() => void s.refresh()}
-                        />
                       )}
                     </article>
                   );

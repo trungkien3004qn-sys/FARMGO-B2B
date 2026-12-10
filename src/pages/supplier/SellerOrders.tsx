@@ -265,9 +265,9 @@ export function SellerOrders() {
     kind: 'regular' | 'preorder';
     refundLabel: string;
   } | null>(null);
-  const [expandedJourneyIds, setExpandedJourneyIds] = useState<Record<string, boolean>>({});
-  const toggleJourney = (orderId: string) =>
-    setExpandedJourneyIds(prev => ({ ...prev, [orderId]: prev[orderId] === undefined ? false : !prev[orderId] }));
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const toggleOrder = (orderId: string) =>
+    setExpandedOrderId(prev => (prev === orderId ? null : orderId));
 
   useEffect(() => {
     const paramTab = searchParams.get('tab');
@@ -277,6 +277,7 @@ export function SellerOrders() {
 
   const switchSourceTab = (next: 'regular' | 'preorder') => {
     setOrderSourceTab(next);
+    setExpandedOrderId(null);
     const nextParams = new URLSearchParams(searchParams);
     if (next === 'preorder') nextParams.set('tab', 'preorder');
     else nextParams.delete('tab');
@@ -449,143 +450,168 @@ export function SellerOrders() {
                   : stage === 'preparing'
                     ? 'Đang chuẩn bị hàng'
                     : 'Chờ xác nhận';
+            const isOpen = expandedOrderId === po.id;
+            const harvestLabel = lot?.harvestDate
+              ? `Thu hoạch ${lot.harvestDate.split('-').reverse().join('/')}`
+              : `Lô ${po.lotId}`;
             return (
-              <article className="seller-order seller-order-card seller-panel" key={po.id} aria-label={`Đơn đặt trước ${po.id}`}>
-                <header className="seller-order-card-head">
-                  <div className="seller-order-card-id">
-                    <h2>{po.id}</h2>
-                    <span className="seller-order-status" data-stage={stage}>
-                      {statusText}
+              <article
+                className={`fg-ol-item ${isOpen ? 'is-open' : ''} ${isCancelledPo ? 'is-cancelled' : ''}`}
+                key={po.id}
+                aria-label={`Đơn đặt trước ${po.id}`}
+                style={{ marginBottom: '8px' }}
+              >
+                <button
+                  type="button"
+                  className="fg-ol-summary"
+                  aria-expanded={isOpen}
+                  onClick={() => toggleOrder(po.id)}
+                >
+                  <div className="fg-ol-main">
+                    <div className="fg-ol-top">
+                      <span className="fg-ol-id">{po.id}</span>
+                      <span className={`fg-ol-badge is-${isCancelledPo ? 'cancelled' : stage}`}>
+                        {statusText}
+                      </span>
+                    </div>
+                    <div className="fg-ol-meta">
+                      <span className="fg-ol-product">
+                        {quantity.format(po.quantityKg)} kg {lot?.productName || po.lotId}
+                      </span>
+                      <span className="fg-ol-sep">·</span>
+                      <span>{customerName}</span>
+                    </div>
+                  </div>
+                  <div className="fg-ol-right">
+                    <div className="fg-ol-price-col">
+                      <span className="fg-ol-price">{money(po.totalVnd)}</span>
+                      <span className="fg-ol-date">{harvestLabel}</span>
+                    </div>
+                    <span className="fg-ol-chevron" aria-hidden="true">
+                      <LucideIcon name="chevronDown" size={16} />
                     </span>
                   </div>
-                  {lot?.harvestDate && (
-                    <p>Dự kiến thu hoạch <time dateTime={lot.harvestDate}>{lot.harvestDate.split('-').reverse().join('/')}</time></p>
-                  )}
-                </header>
+                </button>
 
-                <div className="seller-order-card-grid">
-                  <section>
-                    <h3>Khách hàng</h3>
-                    <p><b>{customerName}</b></p>
-                    <p>Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai</p>
-                  </section>
-                  <section>
-                    <h3>Sản phẩm và số lượng</h3>
-                    <ul>
-                      <li>
-                        <b>{lot?.productName || po.lotId} ({lot?.title || po.lotId})</b>
-                        <span>{quantity.format(po.quantityKg)} kg · {money(po.totalVnd)}</span>
-                      </li>
-                    </ul>
-                    <p style={{ marginTop: '6px', color: '#15803d', fontWeight: 600 }}>
-                      Ký quỹ 10%: {money(po.depositVnd)}
-                    </p>
-                  </section>
-                  <section>
-                    <h3>Trạng thái xử lý</h3>
-                    <p style={{ color: isCancelledPo ? '#b91c1c' : isPrepared ? '#15803d' : '#b45309', fontWeight: 600 }}>
-                      {isCancelledPo
-                        ? `Đơn hàng đã bị hủy${po.cancelReason ? ` do ${po.cancelReason}` : ''}`
-                        : isPrepared
-                          ? 'Đã chuyển ĐVVC điều phối giao hàng'
-                          : isAccepted
-                            ? 'Đang thu hoạch & chuẩn bị hàng'
-                            : 'Đơn đặt trước mới, chờ xác nhận'}
-                    </p>
-                  </section>
-                </div>
+                {isOpen && (
+                  <div className="fg-ol-body">
+                    <div className="fg-ol-detail-grid">
+                      <section>
+                        <h3>Khách hàng</h3>
+                        <p><b>{customerName}</b></p>
+                        <p>Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai</p>
+                      </section>
+                      <section>
+                        <h3>Sản phẩm và số lượng</h3>
+                        <ul>
+                          <li>
+                            <b>{lot?.productName || po.lotId} ({lot?.title || po.lotId})</b>
+                            <span>{quantity.format(po.quantityKg)} kg · {money(po.totalVnd)}</span>
+                          </li>
+                        </ul>
+                        <p style={{ marginTop: '6px', color: '#15803d', fontWeight: 600 }}>
+                          Ký quỹ 10%: {money(po.depositVnd)}
+                        </p>
+                      </section>
+                      <section>
+                        <h3>Trạng thái xử lý</h3>
+                        <p style={{ color: isCancelledPo ? '#b91c1c' : isPrepared ? '#15803d' : '#b45309', fontWeight: 600 }}>
+                          {isCancelledPo
+                            ? `Đơn hàng đã bị hủy${po.cancelReason ? ` do ${po.cancelReason}` : ''}`
+                            : isPrepared
+                              ? 'Đã chuyển ĐVVC điều phối giao hàng'
+                              : isAccepted
+                                ? 'Đang thu hoạch & chuẩn bị hàng'
+                                : 'Đơn đặt trước mới, chờ xác nhận'}
+                        </p>
+                      </section>
+                    </div>
 
-                <footer>
-                  <span>Mã đơn: <b>{po.id}</b> · Mã lô: <b>{po.lotId}</b></span>
-                  <div className="seller-order-card-actions">
-                    {!isCancelledPo && stage === 'pending' && (
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        disabled={s.busy}
-                        onClick={() => {
-                          setPreorderNotice('');
-                          void s.run(async () => {
-                            await preorderApi.sellerAcceptPreorder(po.id);
-                            await s.refresh();
-                            setPreorderNotice(`Đã xác nhận đơn #${po.id}. Chuyển sang Đang chuẩn bị hàng.`);
-                          });
-                        }}
-                      >
-                        <LucideIcon name="check" size={14} /> Xác nhận đơn
-                      </button>
-                    )}
-                    {stage === 'preparing' && (
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        disabled={s.busy}
-                        onClick={() => {
-                          setPreorderNotice('');
-                          void s.run(async () => {
-                            await preorderApi.sellerConfirmPreorder(po.id);
-                            await syncAllJourneysFromBackend();
-                            await s.refresh();
-                            setPreorderNotice(`Đã chuẩn bị xong hàng cho đơn #${po.id} và chuyển ĐVVC.`);
-                          });
-                        }}
-                      >
-                        <LucideIcon name="truck" size={14} /> Xác nhận đã chuẩn bị hàng
-                      </button>
-                    )}
-                    {!isCancelledPo && (stage === 'pending' || stage === 'preparing') && (
-                      <button
-                        type="button"
-                        disabled={s.busy}
-                        onClick={() =>
-                          setCancelTarget({
-                            orderId: po.id,
-                            kind: 'preorder',
-                            refundLabel: `tiền cọc 10% (${money(po.depositVnd)})`,
-                          })
-                        }
-                        style={{
-                          padding: '8px 13px',
-                          borderRadius: '8px',
-                          border: '1px solid #fca5a5',
-                          background: '#fef2f2',
-                          color: '#b91c1c',
-                          fontWeight: 600,
-                          fontSize: '0.84rem',
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                        }}
-                      >
-                        <LucideIcon name="x" size={14} /> Hủy đơn
-                      </button>
-                    )}
-                    {isPrepared && (
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        onClick={() => toggleJourney(po.id)}
-                      >
-                        <LucideIcon name="truck" size={14} />{' '}
-                        {expandedJourneyIds[po.id] === false ? 'Hiện hành trình 7 mốc' : 'Ẩn hành trình 7 mốc'}
-                      </button>
+                    <div className="fg-ol-actions">
+                      <span className="fg-ol-actions-meta">
+                        Mã đơn: <b>{po.id}</b> · Mã lô: <b>{po.lotId}</b>
+                      </span>
+                      <div className="fg-ol-actions-btns">
+                        {!isCancelledPo && stage === 'pending' && (
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            disabled={s.busy}
+                            onClick={() => {
+                              setPreorderNotice('');
+                              void s.run(async () => {
+                                await preorderApi.sellerAcceptPreorder(po.id);
+                                await s.refresh();
+                                setPreorderNotice(`Đã xác nhận đơn #${po.id}. Chuyển sang Đang chuẩn bị hàng.`);
+                              });
+                            }}
+                          >
+                            <LucideIcon name="check" size={14} /> Xác nhận đơn
+                          </button>
+                        )}
+                        {stage === 'preparing' && (
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            disabled={s.busy}
+                            onClick={() => {
+                              setPreorderNotice('');
+                              void s.run(async () => {
+                                await preorderApi.sellerConfirmPreorder(po.id);
+                                await syncAllJourneysFromBackend();
+                                await s.refresh();
+                                setPreorderNotice(`Đã chuẩn bị xong hàng cho đơn #${po.id} và chuyển ĐVVC.`);
+                              });
+                            }}
+                          >
+                            <LucideIcon name="truck" size={14} /> Xác nhận đã chuẩn bị hàng
+                          </button>
+                        )}
+                        {!isCancelledPo && (stage === 'pending' || stage === 'preparing') && (
+                          <button
+                            type="button"
+                            disabled={s.busy}
+                            onClick={() =>
+                              setCancelTarget({
+                                orderId: po.id,
+                                kind: 'preorder',
+                                refundLabel: `tiền cọc 10% (${money(po.depositVnd)})`,
+                              })
+                            }
+                            style={{
+                              padding: '8px 13px',
+                              borderRadius: '8px',
+                              border: '1px solid #fca5a5',
+                              background: '#fef2f2',
+                              color: '#b91c1c',
+                              fontWeight: 600,
+                              fontSize: '0.84rem',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                            }}
+                          >
+                            <LucideIcon name="x" size={14} /> Hủy đơn
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {(isPrepared || isCancelledPo) && (
+                      <OrderJourneyTracker
+                        orderId={po.id}
+                        role="SELLER"
+                        supplierId={lot?.supplierId || id}
+                        actorName={sellerActorName}
+                        orderStatus={isCancelledPo ? 'CANCELLED' : linkedOrder?.status || 'SUPPLIER_CONFIRMED'}
+                        cancelReason={po.cancelReason}
+                        cancelledAt={po.cancelledAt}
+                        compact
+                        onOrderUpdated={() => void s.refresh()}
+                      />
                     )}
                   </div>
-                </footer>
-
-                {(isPrepared || isCancelledPo) && expandedJourneyIds[po.id] !== false && (
-                  <OrderJourneyTracker
-                    orderId={po.id}
-                    role="SELLER"
-                    supplierId={lot?.supplierId || id}
-                    actorName={sellerActorName}
-                    orderStatus={isCancelledPo ? 'CANCELLED' : linkedOrder?.status || 'SUPPLIER_CONFIRMED'}
-                    cancelReason={po.cancelReason}
-                    cancelledAt={po.cancelledAt}
-                    compact
-                    onOrderUpdated={() => void s.refresh()}
-                  />
                 )}
               </article>
             );
@@ -628,124 +654,167 @@ export function SellerOrders() {
           : stage === 'transport'
             ? shipment?.status === 'ASSIGNED' ? 'Đã phân công chuyến' : 'Đã tới điểm gom'
             : current.label;
+        const isOpen = expandedOrderId === order.id;
+        const totalKg = items.reduce((sum, item) => sum + item.quantityKg, 0);
+        const firstItem = items[0];
+        const customerName =
+          customers.find(customer => customer.id === order.customerId)?.businessName ||
+          'Bốn Mùa – Four Seasons Quy Nhơn';
+        const dateLabel = order.deliveredAt
+          ? `Giao ${dateTime.format(new Date(order.deliveredAt))}`
+          : order.deliveryDate
+            ? `${order.deliveryDate.split('-').reverse().join('/')}${slot ? ` · ${slot}` : ''}`
+            : dateTime.format(new Date(order.placedAt));
+        const badgeVariant = isCancelledOrder
+          ? 'cancelled'
+          : order.status === 'DELIVERED'
+            ? 'done'
+            : stage;
         return (
-          <article className="seller-order seller-order-card seller-panel" key={order.id} aria-label={`Đơn ${order.id}`}>
-            <header className="seller-order-card-head">
-              <div className="seller-order-card-id">
-                <h2>{order.id}</h2>
-                <span className="seller-order-status" data-stage={stage}>{statusLabel}</span>
-              </div>
-              {order.deliveredAt ? (
-                <p>Đã giao <time dateTime={order.deliveredAt}>{dateTime.format(new Date(order.deliveredAt))}</time></p>
-              ) : order.deliveryDate && (
-                <p>Lịch giao <time dateTime={order.deliveryDate}>{order.deliveryDate.split('-').reverse().join('/')}</time>{slot && ` · ${slot}`}</p>
-              )}
-            </header>
-            <div className="seller-order-card-grid">
-              <section>
-                <h3>Khách hàng</h3>
-                <p><b>{customers.find(customer => customer.id === order.customerId)?.businessName || 'Bốn Mùa – Four Seasons Quy Nhơn'}</b></p>
-                <p>{address?.address || 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai'}</p>
-              </section>
-              <section>
-                <h3>Sản phẩm và số lượng</h3>
-                <ul>
-                  {items.map(item => (
-                    <li key={item.productId || Math.random()}>
-                      <b>{item.productName}</b>
-                      <span>{quantity.format(item.quantityKg)} kg · {money(item.lineTotalVnd)}</span>
-                    </li>
-                  ))}
-                </ul>
-                {items.length > 1 && <p>Tổng <b>{quantity.format(items.reduce((sum, item) => sum + item.quantityKg, 0))} kg</b> · <b>{money(items.reduce((sum, item) => sum + item.lineTotalVnd, 0))}</b></p>}
-              </section>
-              <section>
-                <h3>Tài xế và phương tiện</h3>
-                {shipment?.driverName ? (
-                  <>
-                    <p><b>🚗 {shipment.driverName}</b></p>
-                    {shipment.vehiclePlate && <p>Biển số: {shipment.vehiclePlate}</p>}
-                    {shipment.trackingLabel && <p style={{ color: '#0284c7', fontSize: '0.85rem' }}>{shipment.trackingLabel}</p>}
-                  </>
-                ) : stage === 'preparing' ? (
-                  <p style={{ color: '#d97706', fontWeight: 600, fontSize: '0.9rem' }}>
-                    ⏳ Đã đóng gói · Chờ tài xế nhận đơn trên sàn B2B Pool...
-                  </p>
-                ) : confirmation?.vehiclePlate ? (
-                  <p>Xe về điểm gom <b>{confirmation.vehiclePlate}</b></p>
-                ) : <p>Chưa có thông tin xe</p>}
-              </section>
-            </div>
-            <footer>
-              <span>Mã đơn: <b>{order.id}</b> · Đặt lúc <time dateTime={order.placedAt}>{dateTime.format(new Date(order.placedAt))}</time></span>
-              <div className="seller-order-card-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => toggleJourney(order.id)}
-                >
-                  <LucideIcon name="truck" size={14} />{' '}
-                  {expandedJourneyIds[order.id] === false ? 'Hiện hành trình 7 mốc' : 'Ẩn hành trình 7 mốc'}
-                </button>
-                {canShowHandover && <HandoverButton orderId={order.id} />}
-                {!isCancelledOrder && stage === 'pending' && (
-                  <button
-                    className="btn-primary"
-                    disabled={s.busy}
-                    onClick={() => void s.run(() => api.confirmOrderDirectly(order.id, items[0]?.supplierId || id))}
-                  >
-                    <LucideIcon name="check" size={14} /> Xác nhận đơn hàng
-                  </button>
-                )}
-                {!isCancelledOrder && (stage === 'pending' || stage === 'preparing') && !isCarrierAccepted(order.id, order.status) && (
-                  <button
-                    type="button"
-                    disabled={s.busy}
-                    onClick={() =>
-                      setCancelTarget({
-                        orderId: order.id,
-                        kind: 'regular',
-                        refundLabel: `toàn bộ tiền đơn hàng (${money(order.totalVnd)})`,
-                      })
-                    }
-                    style={{
-                      padding: '8px 13px',
-                      borderRadius: '8px',
-                      border: '1px solid #fca5a5',
-                      background: '#fef2f2',
-                      color: '#b91c1c',
-                      fontWeight: 600,
-                      fontSize: '0.84rem',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                    }}
-                  >
-                    <LucideIcon name="x" size={14} /> Hủy đơn
-                  </button>
-                )}
-                {order.status === 'DELIVERED' && (
-                  <span style={{ color: '#16a34a', fontWeight: 600, fontSize: '0.85rem' }}>
-                    {(order as any).qcStatus === 'APPROVED' ? '✅ Đã nghiệm thu & Tiền đã về ví' : '📦 Đã giao tới quán · Chờ quán nghiệm thu'}
+          <article
+            className={`fg-ol-item ${isOpen ? 'is-open' : ''} ${isCancelledOrder ? 'is-cancelled' : ''}`}
+            key={order.id}
+            aria-label={`Đơn ${order.id}`}
+            style={{ marginBottom: '8px' }}
+          >
+            <button
+              type="button"
+              className="fg-ol-summary"
+              aria-expanded={isOpen}
+              onClick={() => toggleOrder(order.id)}
+            >
+              <div className="fg-ol-main">
+                <div className="fg-ol-top">
+                  <span className="fg-ol-id">{order.id}</span>
+                  <span className={`fg-ol-badge is-${badgeVariant}`}>{statusLabel}</span>
+                </div>
+                <div className="fg-ol-meta">
+                  <span className="fg-ol-product">
+                    {quantity.format(totalKg)} kg {firstItem?.productName || 'Nông sản B2B'}
+                    {items.length > 1 ? ` (+${items.length - 1} món)` : ''}
                   </span>
-                )}
-                <Link className="btn-secondary" to="/supplier/demand">Chi tiết cung ứng</Link>
+                  <span className="fg-ol-sep">·</span>
+                  <span>{customerName}</span>
+                </div>
               </div>
-            </footer>
-            {expandedJourneyIds[order.id] !== false && (
-              <OrderJourneyTracker
-                orderId={order.id}
-                role="SELLER"
-                supplierId={items[0]?.supplierId || id}
-                actorName={suppliers.find(sup => sup.id === (items[0]?.supplierId || id))?.name || 'Nhà vườn FARMGO'}
-                orderStatus={isCancelledOrder ? 'CANCELLED' : order.status}
-                placedAt={order.placedAt}
-                cancelReason={order.cancelReason}
-                cancelledAt={order.cancelledAt}
-                compact
-                onOrderUpdated={() => void s.refresh()}
-              />
+              <div className="fg-ol-right">
+                <div className="fg-ol-price-col">
+                  <span className="fg-ol-price">{money(order.totalVnd)}</span>
+                  <span className="fg-ol-date">{dateLabel}</span>
+                </div>
+                <span className="fg-ol-chevron" aria-hidden="true">
+                  <LucideIcon name="chevronDown" size={16} />
+                </span>
+              </div>
+            </button>
+
+            {isOpen && (
+              <div className="fg-ol-body">
+                <div className="fg-ol-detail-grid">
+                  <section>
+                    <h3>Khách hàng</h3>
+                    <p><b>{customerName}</b></p>
+                    <p>{address?.address || 'Đường Xuân Diệu, P. Lê Lợi, TP. Quy Nhơn, Gia Lai'}</p>
+                  </section>
+                  <section>
+                    <h3>Sản phẩm và số lượng</h3>
+                    <ul>
+                      {items.map(item => (
+                        <li key={item.productId || Math.random()}>
+                          <b>{item.productName}</b>
+                          <span>{quantity.format(item.quantityKg)} kg · {money(item.lineTotalVnd)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {items.length > 1 && (
+                      <p style={{ marginTop: '6px' }}>
+                        Tổng <b>{quantity.format(totalKg)} kg</b> · <b>{money(items.reduce((sum, item) => sum + item.lineTotalVnd, 0))}</b>
+                      </p>
+                    )}
+                  </section>
+                  <section>
+                    <h3>Tài xế và phương tiện</h3>
+                    {shipment?.driverName ? (
+                      <>
+                        <p><b>🚗 {shipment.driverName}</b></p>
+                        {shipment.vehiclePlate && <p>Biển số: {shipment.vehiclePlate}</p>}
+                        {shipment.trackingLabel && <p style={{ color: '#0284c7', fontSize: '0.85rem' }}>{shipment.trackingLabel}</p>}
+                      </>
+                    ) : stage === 'preparing' ? (
+                      <p style={{ color: '#d97706', fontWeight: 600, fontSize: '0.85rem' }}>
+                        ⏳ Đã đóng gói · Chờ tài xế nhận đơn trên sàn B2B Pool...
+                      </p>
+                    ) : confirmation?.vehiclePlate ? (
+                      <p>Xe về điểm gom <b>{confirmation.vehiclePlate}</b></p>
+                    ) : <p>Chưa có thông tin xe</p>}
+                  </section>
+                </div>
+
+                <div className="fg-ol-actions">
+                  <span className="fg-ol-actions-meta">
+                    Mã đơn: <b>{order.id}</b> · Đặt lúc <time dateTime={order.placedAt}>{dateTime.format(new Date(order.placedAt))}</time>
+                  </span>
+                  <div className="fg-ol-actions-btns">
+                    {canShowHandover && <HandoverButton orderId={order.id} />}
+                    {!isCancelledOrder && stage === 'pending' && (
+                      <button
+                        className="btn-primary"
+                        disabled={s.busy}
+                        onClick={() => void s.run(() => api.confirmOrderDirectly(order.id, items[0]?.supplierId || id))}
+                      >
+                        <LucideIcon name="check" size={14} /> Xác nhận đơn hàng
+                      </button>
+                    )}
+                    {!isCancelledOrder && (stage === 'pending' || stage === 'preparing') && !isCarrierAccepted(order.id, order.status) && (
+                      <button
+                        type="button"
+                        disabled={s.busy}
+                        onClick={() =>
+                          setCancelTarget({
+                            orderId: order.id,
+                            kind: 'regular',
+                            refundLabel: `toàn bộ tiền đơn hàng (${money(order.totalVnd)})`,
+                          })
+                        }
+                        style={{
+                          padding: '8px 13px',
+                          borderRadius: '8px',
+                          border: '1px solid #fca5a5',
+                          background: '#fef2f2',
+                          color: '#b91c1c',
+                          fontWeight: 600,
+                          fontSize: '0.84rem',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                        }}
+                      >
+                        <LucideIcon name="x" size={14} /> Hủy đơn
+                      </button>
+                    )}
+                    {order.status === 'DELIVERED' && (
+                      <span style={{ color: '#16a34a', fontWeight: 600, fontSize: '0.85rem' }}>
+                        {(order as any).qcStatus === 'APPROVED' ? '✅ Đã nghiệm thu & Tiền đã về ví' : '📦 Đã giao tới quán · Chờ quán nghiệm thu'}
+                      </span>
+                    )}
+                    <Link className="btn-secondary" to="/supplier/demand">Chi tiết cung ứng</Link>
+                  </div>
+                </div>
+
+                <OrderJourneyTracker
+                  orderId={order.id}
+                  role="SELLER"
+                  supplierId={items[0]?.supplierId || id}
+                  actorName={suppliers.find(sup => sup.id === (items[0]?.supplierId || id))?.name || 'Nhà vườn FARMGO'}
+                  orderStatus={isCancelledOrder ? 'CANCELLED' : order.status}
+                  placedAt={order.placedAt}
+                  cancelReason={order.cancelReason}
+                  cancelledAt={order.cancelledAt}
+                  compact
+                  onOrderUpdated={() => void s.refresh()}
+                />
+              </div>
             )}
           </article>
         );

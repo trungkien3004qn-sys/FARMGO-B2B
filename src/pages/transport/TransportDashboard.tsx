@@ -1209,73 +1209,91 @@ export function TransportDashboard({ session, onSignOut }: { session: PortalSess
                   );
                 }
 
-                return visibleDeliveries.map((order, idx) => {
-                  const isDone = order.status === 'completed';
-                  const isExpanded =
-                    expandedJourneyOrderId === order.id ||
-                    (expandedJourneyOrderId === null && idx === 0);
-                  const liveOrder = data.orders.find(o => o.id.toUpperCase() === order.id);
-                  return (
-                    <div key={order.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <div className={`logihub-order-row ${isDone ? 'is-done' : ''}`} style={{ borderBottom: 'none' }}>
-                        <div className="logihub-order-info">
-                          <div className="logihub-order-title-line">
-                            <span className="logihub-code-pill">{order.id}</span>
-                            <h4>{order.storeName}</h4>
-                            <span className={`logihub-pill-badge ${isDone ? 'is-green' : ''}`}>
-                              {isDone ? 'ĐÃ GIAO XONG' : 'ĐANG GIAO'}
-                            </span>
-                          </div>
-                          <p>
-                            <strong>Địa chỉ quán:</strong> {order.address}
-                          </p>
-                          <p>
-                            Hàng hóa: {order.items} | Trọng lượng: <strong>{order.weightKg}kg</strong>
-                          </p>
-                        </div>
-
-                        <div className="logihub-order-right">
-                          <div className="logihub-order-money">
-                            <div>
-                              Phí cước: <strong className="is-fee">{formatVnd(order.fee)}</strong>
-                            </div>
-                            <div>
-                              Tiền COD thu hộ: <strong className="is-cod">{formatVnd(order.cod)}</strong>
-                            </div>
-                          </div>
+                return (
+                  <div className="fg-ol-list" style={{ padding: '10px' }}>
+                    {visibleDeliveries.map(order => {
+                      const isDone = order.status === 'completed';
+                      const isExpanded = expandedJourneyOrderId === order.id;
+                      const liveOrder = data.orders.find(o => o.id.toUpperCase() === order.id);
+                      return (
+                        <article
+                          key={order.id}
+                          className={`fg-ol-item ${isExpanded ? 'is-open' : ''}`}
+                        >
                           <button
                             type="button"
-                            className="btn-lh-secondary"
+                            className="fg-ol-summary"
+                            aria-expanded={isExpanded}
                             onClick={() =>
-                              setExpandedJourneyOrderId(prev => (prev === order.id ? '' : order.id))
+                              setExpandedJourneyOrderId(prev => (prev === order.id ? null : order.id))
                             }
                           >
-                            <LucideIcon name="mapPin" size={14} />{' '}
-                            {isExpanded ? 'Ẩn 7 mốc GPS/Ảnh' : 'Xác nhận 7 mốc'}
+                            <div className="fg-ol-main">
+                              <div className="fg-ol-top">
+                                <span className="fg-ol-id">{order.id}</span>
+                                <span className={`fg-ol-badge ${isDone ? 'is-done' : 'is-tracking'}`}>
+                                  {isDone ? 'Đã giao xong' : 'Đang giao'}
+                                </span>
+                              </div>
+                              <div className="fg-ol-meta">
+                                <span className="fg-ol-product">
+                                  {order.weightKg} kg · {order.items}
+                                </span>
+                                <span className="fg-ol-sep">·</span>
+                                <span>{order.storeName}</span>
+                              </div>
+                            </div>
+                            <div className="fg-ol-right">
+                              <div className="fg-ol-price-col">
+                                <span className="fg-ol-price">{formatVnd(order.fee)}</span>
+                                <span className="fg-ol-date">COD {formatVnd(order.cod)}</span>
+                              </div>
+                              <span className="fg-ol-chevron" aria-hidden="true">
+                                <LucideIcon name="chevronDown" size={16} />
+                              </span>
+                            </div>
                           </button>
-                        </div>
-                      </div>
 
-                      {isExpanded && (
-                        <div style={{ padding: '0 18px 18px' }}>
-                          <OrderJourneyTracker
-                            orderId={liveOrder?.id || order.id}
-                            role="DRIVER"
-                            actorName={activeDriver?.name || carrierName}
-                            orderStatus={liveOrder?.status}
-                            placedAt={liveOrder?.placedAt}
-                            compact
-                            onOrderUpdated={() => {
-                              setJourneyTick(t => t + 1);
-                              void loadData();
-                              showToast(`Đã cập nhật mốc vận chuyển & tọa độ GPS cho đơn #${order.id}!`);
-                            }}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  );
-                });
+                          {isExpanded && (
+                            <div className="fg-ol-body">
+                              <div className="fg-ol-detail-grid">
+                                <div>
+                                  <small className="fg-ol-col-title">Điểm giao hàng</small>
+                                  <p><strong>{order.storeName}</strong></p>
+                                  <p style={{ color: '#64748b', fontSize: '0.8rem' }}>{order.address}</p>
+                                </div>
+                                <div>
+                                  <small className="fg-ol-col-title">Hàng hóa</small>
+                                  <p><strong>{order.weightKg} kg</strong></p>
+                                  <p>{order.items}</p>
+                                </div>
+                                <div>
+                                  <small className="fg-ol-col-title">Cước &amp; Thu hộ</small>
+                                  <p>Phí cước: <strong style={{ color: '#15803d' }}>{formatVnd(order.fee)}</strong></p>
+                                  <p>COD thu hộ: <strong>{formatVnd(order.cod)}</strong></p>
+                                </div>
+                              </div>
+
+                              <OrderJourneyTracker
+                                orderId={liveOrder?.id || order.id}
+                                role="DRIVER"
+                                actorName={activeDriver?.name || carrierName}
+                                orderStatus={liveOrder?.status}
+                                placedAt={liveOrder?.placedAt}
+                                compact
+                                onOrderUpdated={() => {
+                                  setJourneyTick(t => t + 1);
+                                  void loadData();
+                                  showToast(`Đã cập nhật mốc vận chuyển & tọa độ GPS cho đơn #${order.id}!`);
+                                }}
+                              />
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                );
               })()}
             </section>
           </>

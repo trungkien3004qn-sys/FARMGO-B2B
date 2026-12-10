@@ -291,78 +291,114 @@ export function CarrierDashboard({
                 </p>
               </div>
             ) : (
-              <div className="carrier-order-list">
+              <div className="fg-ol-list">
                 {pendingOrders.map(item => {
                   const selectedDriver =
                     driverSelections[item.order.id] || DISPATCHABLE_DRIVERS[0].id;
+                  const isOpen = expandedOrderId === item.order.id;
+                  const firstItem = item.order.items[0];
+                  const extraCount = Math.max(0, item.order.items.length - 1);
                   return (
-                    <article key={item.order.id} className="carrier-order-card">
-                      <div className="carrier-order-head">
-                        <div className="carrier-order-id">
-                          <strong>#{item.order.id}</strong>
-                          <span className={`carrier-wait-pill ${item.isExpired ? 'is-expired' : ''}`}>
-                            <LucideIcon name="clock" size={13} />{' '}
-                            {item.isExpired
-                              ? 'Quá hạn 30 phút chờ'
-                              : `Còn ${formatCountdown(item.remainingMs)} để nhận`}
+                    <article
+                      key={item.order.id}
+                      className={`fg-ol-item ${isOpen ? 'is-open' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        className="fg-ol-summary"
+                        aria-expanded={isOpen}
+                        onClick={() =>
+                          setExpandedOrderId(prev => (prev === item.order.id ? null : item.order.id))
+                        }
+                      >
+                        <div className="fg-ol-main">
+                          <div className="fg-ol-top">
+                            <span className="fg-ol-id">#{item.order.id}</span>
+                            <span className={`carrier-wait-pill ${item.isExpired ? 'is-expired' : ''}`}>
+                              <LucideIcon name="clock" size={12} />{' '}
+                              {item.isExpired
+                                ? 'Quá hạn 30p'
+                                : `Còn ${formatCountdown(item.remainingMs)}`}
+                            </span>
+                          </div>
+                          <div className="fg-ol-meta">
+                            <span className="fg-ol-product">
+                              {item.totalKg.toLocaleString('vi-VN')} kg {firstItem?.productName || 'Nông sản'}
+                              {extraCount > 0 ? ` (+${extraCount} món)` : ''}
+                            </span>
+                            <span className="fg-ol-sep">·</span>
+                            <span>
+                              {item.supplierNames.join(', ')} → {item.customer?.businessName || 'Khách hàng F&B'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="fg-ol-right">
+                          <div className="fg-ol-price-col">
+                            <span className="fg-ol-price">{formatVnd(item.order.shippingFeeVnd)}</span>
+                            <span className="fg-ol-date">Đơn {formatVnd(item.order.totalVnd)}</span>
+                          </div>
+                          <span className="fg-ol-chevron" aria-hidden="true">
+                            <LucideIcon name="chevronDown" size={16} />
                           </span>
                         </div>
-                        <div className="carrier-order-money">
-                          <span>Phí ship: <strong>{formatVnd(item.order.shippingFeeVnd)}</strong></span>
-                          <span>Tổng đơn: <strong>{formatVnd(item.order.totalVnd)}</strong></span>
-                        </div>
-                      </div>
+                      </button>
 
-                      <div className="carrier-order-grid">
-                        <div>
-                          <small>Nhà vườn lấy hàng</small>
-                          <p><strong>{item.supplierNames.join(', ')}</strong></p>
-                        </div>
-                        <div>
-                          <small>Người mua nhận hàng</small>
-                          <p><strong>{item.customer?.businessName || 'Khách hàng F&B'}</strong></p>
-                          <span>{item.address?.address || 'TP. Hồ Chí Minh'}</span>
-                        </div>
-                        <div>
-                          <small>Hàng hóa &amp; Khối lượng</small>
-                          <p>
-                            <strong>{item.totalKg.toLocaleString('vi-VN')} kg</strong> ·{' '}
-                            {item.order.items.map(i => `${i.quantityKg}kg ${i.productName}`).join(', ')}
-                          </p>
-                        </div>
-                      </div>
+                      {isOpen && (
+                        <div className="fg-ol-body">
+                          <div className="fg-ol-detail-grid">
+                            <div>
+                              <small className="fg-ol-col-title">Nhà vườn lấy hàng</small>
+                              <p><strong>{item.supplierNames.join(', ')}</strong></p>
+                            </div>
+                            <div>
+                              <small className="fg-ol-col-title">Người mua nhận hàng</small>
+                              <p><strong>{item.customer?.businessName || 'Khách hàng F&B'}</strong></p>
+                              <p style={{ color: '#64748b', fontSize: '0.8rem' }}>
+                                {item.address?.address || 'TP. Hồ Chí Minh'}
+                              </p>
+                            </div>
+                            <div>
+                              <small className="fg-ol-col-title">Hàng hóa &amp; Khối lượng</small>
+                              <p>
+                                <strong>{item.totalKg.toLocaleString('vi-VN')} kg</strong> ·{' '}
+                                {item.order.items.map(i => `${i.quantityKg}kg ${i.productName}`).join(', ')}
+                              </p>
+                            </div>
+                          </div>
 
-                      <div className="carrier-dispatch-bar">
-                        <div className="carrier-select-group">
-                          <label htmlFor={`carrier-driver-${item.order.id}`}>
-                            Phân công tài xế:
-                          </label>
-                          <select
-                            id={`carrier-driver-${item.order.id}`}
-                            value={selectedDriver}
-                            onChange={e =>
-                              setDriverSelections(prev => ({
-                                ...prev,
-                                [item.order.id]: e.target.value,
-                              }))
-                            }
-                          >
-                            {DISPATCHABLE_DRIVERS.map(d => (
-                              <option key={d.id} value={d.id}>
-                                {d.name} · {d.vehiclePlate} ({d.routeArea})
-                              </option>
-                            ))}
-                          </select>
+                          <div className="carrier-dispatch-bar">
+                            <div className="carrier-select-group">
+                              <label htmlFor={`carrier-driver-${item.order.id}`}>
+                                Phân công tài xế:
+                              </label>
+                              <select
+                                id={`carrier-driver-${item.order.id}`}
+                                value={selectedDriver}
+                                onChange={e =>
+                                  setDriverSelections(prev => ({
+                                    ...prev,
+                                    [item.order.id]: e.target.value,
+                                  }))
+                                }
+                              >
+                                {DISPATCHABLE_DRIVERS.map(d => (
+                                  <option key={d.id} value={d.id}>
+                                    {d.name} · {d.vehiclePlate} ({d.routeArea})
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn-primary"
+                              onClick={() => handleDispatch(item.order.id)}
+                            >
+                              <LucideIcon name="check" size={15} />
+                              Nhận đơn &amp; Điều phối tài xế (Gửi Nhà vườn)
+                            </button>
+                          </div>
                         </div>
-                        <button
-                          type="button"
-                          className="btn-primary"
-                          onClick={() => handleDispatch(item.order.id)}
-                        >
-                          <LucideIcon name="check" size={15} />
-                          Nhận đơn &amp; Điều phối tài xế (Gửi Nhà vườn)
-                        </button>
-                      </div>
+                      )}
                     </article>
                   );
                 })}
@@ -389,63 +425,90 @@ export function CarrierDashboard({
                 <p>Hãy chuyển sang tab "Đơn chờ tiếp nhận" để nhận đơn và phân công tài xế.</p>
               </div>
             ) : (
-              <div className="carrier-order-list">
+              <div className="fg-ol-list">
                 {dispatchedOrders.map(item => {
-                  const isExpanded =
-                    expandedOrderId === item.order.id ||
-                    (expandedOrderId === null && dispatchedOrders[0]?.order.id === item.order.id);
+                  const isExpanded = expandedOrderId === item.order.id;
+                  const firstItem = item.order.items[0];
+                  const extraCount = Math.max(0, item.order.items.length - 1);
                   return (
-                    <article key={item.order.id} className="carrier-order-card">
-                      <div className="carrier-order-head">
-                        <div className="carrier-order-id">
-                          <strong>#{item.order.id}</strong>
-                          <span className="carrier-dispatched-pill">
-                            <LucideIcon name="truck" size={13} />{' '}
-                            {item.journey.assignedDriverName || 'Đã phân công tài xế'}
+                    <article
+                      key={item.order.id}
+                      className={`fg-ol-item ${isExpanded ? 'is-open' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        className="fg-ol-summary"
+                        aria-expanded={isExpanded}
+                        onClick={() =>
+                          setExpandedOrderId(prev => (prev === item.order.id ? null : item.order.id))
+                        }
+                      >
+                        <div className="fg-ol-main">
+                          <div className="fg-ol-top">
+                            <span className="fg-ol-id">#{item.order.id}</span>
+                            <span className="carrier-dispatched-pill">
+                              <LucideIcon name="truck" size={12} />{' '}
+                              {item.journey.assignedDriverName || 'Đã phân công tài xế'}
+                            </span>
+                          </div>
+                          <div className="fg-ol-meta">
+                            <span className="fg-ol-product">
+                              {item.totalKg.toLocaleString('vi-VN')} kg {firstItem?.productName || 'Nông sản'}
+                              {extraCount > 0 ? ` (+${extraCount} món)` : ''}
+                            </span>
+                            <span className="fg-ol-sep">·</span>
+                            <span>
+                              {item.supplierNames.join(', ')} → {item.customer?.businessName || 'Khách hàng F&B'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="fg-ol-right">
+                          <div className="fg-ol-price-col">
+                            <span className="fg-ol-price">{formatVnd(item.order.totalVnd)}</span>
+                            <span className="fg-ol-date">{item.totalKg} kg</span>
+                          </div>
+                          <span className="fg-ol-chevron" aria-hidden="true">
+                            <LucideIcon name="chevronDown" size={16} />
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          onClick={() =>
-                            setExpandedOrderId(prev => (prev === item.order.id ? '' : item.order.id))
-                          }
-                        >
-                          {isExpanded ? 'Ẩn hành trình 7 mốc' : 'Xem hành trình 7 mốc'}
-                        </button>
-                      </div>
-
-                      <div className="carrier-order-grid">
-                        <div>
-                          <small>Nhà vườn</small>
-                          <p><strong>{item.supplierNames.join(', ')}</strong></p>
-                        </div>
-                        <div>
-                          <small>Người mua</small>
-                          <p><strong>{item.customer?.businessName || 'Khách hàng F&B'}</strong></p>
-                        </div>
-                        <div>
-                          <small>Khối lượng &amp; Tổng tiền</small>
-                          <p>
-                            <strong>{item.totalKg} kg</strong> · {formatVnd(item.order.totalVnd)}
-                          </p>
-                        </div>
-                      </div>
+                      </button>
 
                       {isExpanded && (
-                        <OrderJourneyTracker
-                          orderId={item.order.id}
-                          role="CARRIER"
-                          actorId={carrierId}
-                          actorName={carrierName}
-                          orderStatus={item.order.status}
-                          placedAt={item.order.placedAt}
-                          compact
-                          onOrderUpdated={() => {
-                            setJourneyTick(t => t + 1);
-                            void loadData();
-                          }}
-                        />
+                        <div className="fg-ol-body">
+                          <div className="fg-ol-detail-grid">
+                            <div>
+                              <small className="fg-ol-col-title">Nhà vườn</small>
+                              <p><strong>{item.supplierNames.join(', ')}</strong></p>
+                            </div>
+                            <div>
+                              <small className="fg-ol-col-title">Người mua</small>
+                              <p><strong>{item.customer?.businessName || 'Khách hàng F&B'}</strong></p>
+                              {item.address?.address && (
+                                <p style={{ color: '#64748b', fontSize: '0.8rem' }}>{item.address.address}</p>
+                              )}
+                            </div>
+                            <div>
+                              <small className="fg-ol-col-title">Khối lượng &amp; Tổng tiền</small>
+                              <p>
+                                <strong>{item.totalKg} kg</strong> · {formatVnd(item.order.totalVnd)}
+                              </p>
+                            </div>
+                          </div>
+
+                          <OrderJourneyTracker
+                            orderId={item.order.id}
+                            role="CARRIER"
+                            actorId={carrierId}
+                            actorName={carrierName}
+                            orderStatus={item.order.status}
+                            placedAt={item.order.placedAt}
+                            compact
+                            onOrderUpdated={() => {
+                              setJourneyTick(t => t + 1);
+                              void loadData();
+                            }}
+                          />
+                        </div>
                       )}
                     </article>
                   );

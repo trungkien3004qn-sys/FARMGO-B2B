@@ -4,6 +4,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import * as api from '../services/preorderService';
 import { OrderJourneyTracker } from '../components/shared/OrderJourneyTracker';
+import { LucideIcon } from '../components/shared/LucideIcon';
 import { useDemoData } from '../components/shared/useDemoData';
 import { ErrorMessage, LoadingSpinner } from '../components/shared/Feedback';
 import { FruitPhoto } from '../components/shared/FruitPhoto';
@@ -103,6 +104,7 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
     : linkedOrder ? { kind: 'order', id: linkedOrder.id } : undefined);
   const [filter, setFilter] = useState('all');
   const [orderFilter, setOrderFilter] = useState('all');
+  const [expandedPreorderId, setExpandedPreorderId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const requestKey = useRef('');
@@ -231,29 +233,85 @@ export function HarvestPreorders({ seller = false }: { seller?: boolean }) {
           <button key={key} type="button" aria-pressed={orderFilter === key} onClick={() => setOrderFilter(key)}>{label}</button>)}</div>
       </div>
       {!shownOrders.length && <p className="harvest-empty">Chưa có đơn trong mục này.</p>}
-      {shownOrders.map(row => {
-        const matched = data.lots.find(value => value.id === row.lotId);
-        return matched && <article className="harvest-order" data-color={matched.color} key={row.id}>
-          <OrderSummary order={row} lot={matched} />
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-            <button type="button" onClick={() => show({ kind: 'order', id: row.id })}>Chi tiết hợp đồng</button>
-          </div>
-          {(row.status === 'SELLER_CONFIRMED' || row.status === 'CANCELLED') && (
-            <div style={{ marginTop: '12px', width: '100%' }}>
-              <OrderJourneyTracker
-                orderId={row.id}
-                role="BUYER"
-                actorName="Bốn Mùa – Four Seasons Quy Nhơn"
-                orderStatus={row.status === 'CANCELLED' ? 'CANCELLED' : undefined}
-                cancelReason={row.cancelReason}
-                cancelledAt={row.cancelledAt}
-                compact
-                onOrderUpdated={() => void refresh()}
-              />
-            </div>
-          )}
-        </article>;
-      })}
+      <div className="fg-ol-list">
+        {shownOrders.map(row => {
+          const matched = data.lots.find(value => value.id === row.lotId);
+          if (!matched) return null;
+          const isOpen = expandedPreorderId === row.id;
+          const isCancelled = row.status === 'CANCELLED';
+          const badgeVariant = isCancelled
+            ? 'cancelled'
+            : row.status === 'SELLER_CONFIRMED'
+              ? 'transport'
+              : row.status === 'SELLER_ACCEPTED'
+                ? 'preparing'
+                : 'pending';
+          return (
+            <article
+              className={`fg-ol-item ${isOpen ? 'is-open' : ''} ${isCancelled ? 'is-cancelled' : ''}`}
+              key={row.id}
+            >
+              <button
+                type="button"
+                className="fg-ol-summary"
+                aria-expanded={isOpen}
+                onClick={() => setExpandedPreorderId(prev => (prev === row.id ? null : row.id))}
+              >
+                <div className="fg-ol-main">
+                  <div className="fg-ol-top">
+                    <span className="fg-ol-id">{row.id}</span>
+                    <span className={`fg-ol-badge is-${badgeVariant}`}>{statuses[row.status]}</span>
+                  </div>
+                  <div className="fg-ol-meta">
+                    <span className="fg-ol-product">
+                      {kg(row.quantityKg)} {matched.productName}
+                    </span>
+                    <span className="fg-ol-sep">·</span>
+                    <span>{matched.supplierName}</span>
+                  </div>
+                </div>
+                <div className="fg-ol-right">
+                  <div className="fg-ol-price-col">
+                    <span className="fg-ol-price">{money(row.totalVnd)}</span>
+                    <span className="fg-ol-date">Thu hoạch {day(matched.harvestDate)}</span>
+                  </div>
+                  <span className="fg-ol-chevron" aria-hidden="true">
+                    <LucideIcon name="chevronDown" size={16} />
+                  </span>
+                </div>
+              </button>
+
+              {isOpen && (
+                <div className="fg-ol-body">
+                  <OrderSummary order={row} lot={matched} />
+                  <div className="fg-ol-actions">
+                    <span className="fg-ol-actions-meta">
+                      Lô: <b>{matched.id}</b> · Ký quỹ 10%: <b>{money(row.depositVnd)}</b>
+                    </span>
+                    <div className="fg-ol-actions-btns">
+                      <button type="button" onClick={() => show({ kind: 'order', id: row.id })}>
+                        Chi tiết hợp đồng
+                      </button>
+                    </div>
+                  </div>
+                  {(row.status === 'SELLER_CONFIRMED' || row.status === 'CANCELLED') && (
+                    <OrderJourneyTracker
+                      orderId={row.id}
+                      role="BUYER"
+                      actorName="Bốn Mùa – Four Seasons Quy Nhơn"
+                      orderStatus={row.status === 'CANCELLED' ? 'CANCELLED' : undefined}
+                      cancelReason={row.cancelReason}
+                      cancelledAt={row.cancelledAt}
+                      compact
+                      onOrderUpdated={() => void refresh()}
+                    />
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
     </section>}
     {!!data.requests.length && <section className="harvest-requests"><h2>{seller ? 'Nhu cầu đặt trước từ bên mua' : 'Yêu cầu riêng của tôi'}</h2>
       {data.requests.map(row => <article className="harvest-order" key={row.id}>
