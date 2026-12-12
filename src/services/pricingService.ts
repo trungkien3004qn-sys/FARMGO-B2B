@@ -92,6 +92,8 @@ export async function syncAllPricingLotsFromBackend(): Promise<void> {
     const remoteProducts = await api.getProducts(undefined, true);
     if (!Array.isArray(remoteProducts) || remoteProducts.length === 0) return;
     mutate('DATA_CHANGED', state => {
+      const remoteIds = new Set(remoteProducts.map(bp => bp.id));
+      state.products = state.products.filter(p => remoteIds.has(p.id));
       for (const bp of remoteProducts) {
         let meta: Record<string, any> = {};
         if (bp.lotMetaJson) {
